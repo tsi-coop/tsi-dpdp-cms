@@ -21,6 +21,15 @@ TSI DPDP CMS serves two categories of adopters. Both deployment modes are descri
 - **[v0.6](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6):** operator MFA, roles and tenant isolation, a tamper-evident audit ledger, consent capture evidence, access/correction requests and nominations, purpose lifecycle, legal holds and Board breach intimation, and guidance on opaque principal IDs. See [what's new and how to upgrade](RELEASE_NOTES.md), and the full version history there.
 - **Python port:** [Intelehealth](https://intelehealth.org/), a tech nonprofit delivering quality healthcare where there is no doctor, now maintains a Python (FastAPI) port of TSI DPDP CMS for organisations that prefer a leaner Python stack. [Read more](#partners--community-ports)
 
+## Consent Manager Interoperability
+
+The DPDP Rules 2025 expect Consent Managers to run interoperable platforms, and leave the technical protocol open. We have published an early draft proposal, with working code, for how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. Every record is signed, so anyone can check it offline.
+
+- **Read the article:** [DPDP Consent Managers: A Proposed Interoperability Protocol](https://techadvisory.substack.com/p/dpdp-consent-managers-a-proposed)
+- **Specification and code:** [tsi-coop/dpdp-interop-spec](https://github.com/tsi-coop/dpdp-interop-spec)
+
+This is a separate project. It is an early draft: not a standard, and not legally reviewed. TSI DPDP CMS does not implement it yet. We would value your review and feedback.
+
 ## Learn More
 
 - [Launch Note](https://techadvisory.substack.com/p/tsi-dpdp-cms-an-open-source-consent)
