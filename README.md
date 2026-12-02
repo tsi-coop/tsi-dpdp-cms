@@ -17,18 +17,10 @@ TSI DPDP CMS serves two categories of adopters. Both deployment modes are descri
 
 ## What's New
 
+- **Interoperability proposal (early draft):** a separate project proposing how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. TSI DPDP CMS does not implement it yet. [Read more](#consent-manager-interoperability)
 - **[v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1) (latest release):** security patch for CVE-2026-114938 ("Java4Shell"), a Java vulnerability in Base64 decoding.
 - **[v0.6](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6):** operator MFA, roles and tenant isolation, a tamper-evident audit ledger, consent capture evidence, access/correction requests and nominations, purpose lifecycle, legal holds and Board breach intimation, and guidance on opaque principal IDs. See [what's new and how to upgrade](RELEASE_NOTES.md), and the full version history there.
 - **Python port:** [Intelehealth](https://intelehealth.org/), a tech nonprofit delivering quality healthcare where there is no doctor, now maintains a Python (FastAPI) port of TSI DPDP CMS for organisations that prefer a leaner Python stack. [Read more](#partners--community-ports)
-
-## Consent Manager Interoperability
-
-The DPDP Rules 2025 expect Consent Managers to run interoperable platforms, and leave the technical protocol open. We have published an early draft proposal, with working code, for how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. Every record is signed, so anyone can check it offline.
-
-- **Read the article:** [DPDP Consent Managers: A Proposed Interoperability Protocol](https://techadvisory.substack.com/p/dpdp-consent-managers-a-proposed)
-- **Specification and code:** [tsi-coop/dpdp-interop-spec](https://github.com/tsi-coop/dpdp-interop-spec)
-
-This is a separate project. It is an early draft: not a standard, and not legally reviewed. TSI DPDP CMS does not implement it yet. We would value your review and feedback.
 
 ## Learn More
 
@@ -36,12 +28,6 @@ This is a separate project. It is an early draft: not a standard, and not legall
 - [The Big Picture - Video](https://youtu.be/caQFjwrZj9w)
 - [System Design](https://github.com/tsi-coop/tsi-dpdp-cms/blob/main/docs/design/TSI%20DPDP%20Consent%20Management%20System%20-%20System%20Design5.pdf)
 - [Managing the Data Lifecycle](https://techadvisory.substack.com/p/managing-the-data-lifecycle-a-first)
-
-**Future forward proposals**
-
-- [Solving Consent Fatigue via Portable Consent Artefacts (PCA)](https://techadvisory.substack.com/p/dpdpa-solving-consent-fatigue-via)
-- [Standardized Erasure Interface for DPDP Consent Management Systems](https://techadvisory.substack.com/p/the-need-for-standardized-erasure)
-- [Visualising DPDP Consent Manager Interoperability](https://techadvisory.substack.com/p/visualizing-dpdp-consent-manager?r=1if4r7)
 
 ## Installation
 
@@ -131,6 +117,22 @@ Pick the guide for your role:
 - **Accessibility:** the Data Principal rights portal (`web/rights`) has ARIA roles, live regions, keyboard focus management, semantic form labels, and WCAG-AA color contrast.
 - **Rate limiting:** the principal OTP request/verification endpoints and the first-run bootstrap endpoint are rate-limited, both per-target and per-source-IP.
 - **Testing:** see the [Testing](#testing) section below for the regression suite and load test.
+
+## Consent Manager Interoperability
+
+The DPDP Rules 2025 expect Consent Managers to run interoperable platforms, and leave the technical protocol open. We have published an early draft proposal, with working code, for how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. Every record is signed, so anyone can check it offline.
+
+- **Read the article:** [DPDP Consent Managers: A Proposed Interoperability Protocol](https://techadvisory.substack.com/p/dpdp-consent-managers-a-proposed)
+- **Prefer to watch?** [Big Picture Video](https://youtu.be/-TPHOimWYFY) and [Concept in Action](https://youtu.be/NoJVubLimtc)
+- **Specification and code:** [tsi-coop/dpdp-interop-spec](https://github.com/tsi-coop/dpdp-interop-spec)
+
+This is a separate project. It is an early draft: not a standard, and not legally reviewed. TSI DPDP CMS does not implement it yet. We would value your review and feedback.
+
+**Related Articles**
+
+- [Solving Consent Fatigue via Portable Consent Artefacts (PCA)](https://techadvisory.substack.com/p/dpdpa-solving-consent-fatigue-via)
+- [Standardized Erasure Interface for DPDP Consent Management Systems](https://techadvisory.substack.com/p/the-need-for-standardized-erasure)
+- [Visualising DPDP Consent Manager Interoperability](https://techadvisory.substack.com/p/visualizing-dpdp-consent-manager?r=1if4r7)
 
 ## Data Portability & Non-PII Extraction
 
