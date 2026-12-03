@@ -56,3 +56,21 @@ Shipped in v0.6 and not listed: audit ledger, MFA, roles, tenant binding, consen
 ## 4. What the CMS cannot do, and does not claim
 
 Secure the fiduciary's own systems; verify a parent's or a principal's identity; erase data inside processors' systems (it tracks the request and the processor's confirmation, and the count is a claim); produce the personal data for an access request; decide the lawful basis; submit anything to the Board; or make an organisation compliant. The CMS supports compliance and provides evidence.
+
+## 5. Key action items from the v0.6 check
+
+From a check of the v0.6 scope against the code on `main` (v0.6.1), 3 December 2026. The stale policy cache, audit ledger and operator access items need no further action.
+
+| # | Priority | Action | Why | Done when |
+|---|---|---|---|---|
+| A1 | P1 | Stop copying guardian `proof_metadata` into the audit log (`Consent.java`, parental verification). Decide separately what to do about rows already written. | The audit log is append-only, so guardian proof written there cannot be erased. Needed even while ID encryption stays parked. | New audit rows carry the verification log ID only, and a test asserts it. |
+| A2 | P1 | Build re-consent: notify principals only after the new policy version is `ACTIVE`, and signal that a consent is on an older version (section 1, row 1; case P10-02). | In the v0.6 scope and not built. Old versions are archived, and principals are not asked again. | `validate_consent` reports `reconsent_needed`, the notice fires on activation, and tests cover both. |
+| A3 | P1 | Decide the 7-year retention floor (which records it applies to), then build retention policy CRUD (section 1, row 5). | In the v0.6 scope and blocked on this decision. | Decision recorded; editor enforces the floor. |
+| A4 | P1 | Decide DD-01 and DD-05 (open-ended consent and a named quarterly purpose review). | The v0.6 scope asked for this before the purpose lifecycle work; it is still open. | Decision, review owner and what the review records are written down. |
+| A5 | P2 | Show grievance reference number, channel, attachments and feedback in the DPO console (`grievances.html`). | The API and rights portal support them, but the DPO cannot see them or open an attachment in the console. | Visible and checked in a browser. |
+| A6 | P2 | Add tests for mixed-case purpose IDs and closed purposes (cases P10-01, P10-04). | Closed-purpose checks are case-sensitive and consent validation is not; the effect is not confirmed. | Tests pass, with one rule for comparing purpose IDs. |
+| A7 | P2 | Add tests for per-principal erasure scope (case P7-01) and confirm P8-01 and P8-02 are no longer reachable. | Assessed by reading the code only. | Each case has a named test or a recorded reason it cannot occur. |
+| A8 | P2 | Decide whether the CMS erases or pseudonymises its own copies, with counsel (`ErasureTargets`). | The list of principal columns is tested, but nothing acts on it. | Decision recorded, then built or listed in section 4. |
+| A9 | P3 | Update the "Not done" notes in `docs/security/consent-capture.md`. | They say the user interfaces do not show the new grievance fields; the rights portal now does. | Notes match the code. |
+
+Accepted differences from the v0.6 wording, no action unless the decision changes: principal ID encryption, HMAC lookup, console masking and audited reveal are parked (section 2); the capture path is stored in `capture_mechanism`, not `consent_mechanism`; true/false is required for each purpose named, not every declared purpose; a minor's consent is recorded before guardian verification but does not validate until verified; only the processor's claimed purge count is stored; closing a purpose always erases.
