@@ -6,8 +6,9 @@ breach intimation, and keeps a tamper-evident audit trail, for a single Data Fid
 isolated tenants.
 
 This document describes software release v0.6.1. **⚠ Gap** lines mark what is missing or partial in each
-area. References such as *Act 1*, *Eng*, *Design* and *A2* point to [Gaps and roadmap](../plan/gaps.md)
-(section 1, 2, 3 and 5), which is the source of record. Nothing here is legal advice.
+area, and [Work Plan](#work-plan) sorts the work into minor fixes, features and decisions. This document is
+the source of record for gaps. Ratings are a feature-level reading of what is built, not legal advice;
+counsel should confirm provisions and commencement dates.
 
 ## How Gaps Are Marked
 
@@ -39,12 +40,13 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔵 **Later**: No custom role management; permissions are editable only in the `roles` table (*Design*)
+- 🔵 **Later**: No custom role management; permissions are editable only in the `roles` table
 - 🔵 **Later**: no OIDC SSO or email-OTP second factor; API-key expiry sweep and persisted multi-instance OTP
-  lock-out are deferred (*Eng, Design*)
+  lock-out are deferred
 - 🔵 **Later**: Tenant isolation is enforced in application code only: no database row-level security and no
-  database-per-tenant or schema-per-tenant mode (*Eng*)
-- 🔵 **Later**: Console accessibility (WCAG-AA) is still open (*Design*)
+  database-per-tenant or schema-per-tenant mode (estimated 3-5 engineer-weeks and about 2 weeks)
+- 🔵 **Later**: No central tenant class, and no database check that non-ADMIN operators have a fiduciary
+- 🔵 **Later**: Console accessibility (WCAG-AA) is still open
 
 ## Policy, Notice & RoPA
 
@@ -62,13 +64,14 @@ evidence, or be unable to run it safely.
 **⚠ Gaps**
 
 - 🔴 **Baseline**: No re-consent support when a notice changes: no `reconsent_needed` signal and no view of principals on an
-  older version (*Act 1, A2*, P1)
-- 🔴 **Baseline**: Legitimate uses (s.7) have no first-class register; processing is handled as consent-based (*Act 2*)
-- 🔴 **Baseline**: No flag or block for tracking, behavioural monitoring or targeted advertising aimed at children (*Act 3*)
-- 🔴 **Baseline**: The policy schema does not require the withdrawal route or complaint-to-Board statement (*Act 6*)
-- 🔴 **Baseline** (decide): The open-ended consent and quarterly purpose review decisions (DD-01, DD-05) are not taken (*A4*, P1)
+  older version. Includes notifying principals once the new version is active, marking a version as needing
+  re-consent, and optional enforcement, off by default
+- 🔴 **Baseline**: Legitimate uses (s.7) have no first-class register; processing is handled as consent-based
+- 🔴 **Baseline**: No flag or block for tracking, behavioural monitoring or targeted advertising aimed at children
+- 🔴 **Baseline**: The policy schema does not require the withdrawal route or complaint-to-Board statement
+- 🔴 **Baseline** (check): Whether principals are shown the DPO contact is not confirmed
+- 🔴 **Baseline** (decide): The open-ended consent and quarterly purpose review decisions (DD-01, DD-05) are not taken
 - 🔴 **Baseline**: Purpose ID comparison differs in case sensitivity between closed-purpose checks and consent validation
-  (*A6*)
 
 ## Consent Capture & Validation
 
@@ -87,11 +90,14 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: `validate_consent` does not say that a newer policy version is active (*Act 1, A2*)
-- 🔴 **Baseline**: `consent_records` is append-only by convention, not by database rule (*Eng*)
-- 🔵 **Later**: No SDKs, packaged banner, GTM template or restricted public site key (*Design*)
+- 🔴 **Baseline**: `validate_consent` does not say that a newer policy version is active (part of re-consent)
+- 🔴 **Baseline**: `consent_records` is append-only by convention, not by database rule
+- 🔵 **Later** (prioritised on partner requests): No Website Consent Widget. The reference banner needs each
+  site to host it with its own server-side proxy; there is no restricted public site key, hosted script,
+  branding settings or embed-code generator (see [Features](#features))
+- 🔵 **Later**: No SDKs or GTM template
 - 🔵 **Later**: No interoperable portable consent standard; the wallet is a concept demo and the interoperability
-  protocol is a separate proposal (*Design*)
+  protocol is a separate proposal
 
 ## Children's Data
 
@@ -103,10 +109,10 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- ⚪ **Out of scope**: The CMS does not verify age or guardian identity (a DigiLocker / API Setu integration is on the roadmap, *Design*)
-- 🔴 **Baseline**: guardians of persons with disabilities are not modelled (*Act 3*)
-- 🔵 **Later**: the Rule exemptions for children's data are not modelled (*Act 3*)
-- 🔴 **Baseline**: Guardian `proof_metadata` is copied into the append-only audit log, where it cannot be erased (*A1*, P1)
+- ⚪ **Out of scope**: The CMS does not verify age or guardian identity (a DigiLocker / API Setu integration is on the roadmap)
+- 🔴 **Baseline**: guardians of persons with disabilities are not modelled
+- 🔵 **Later**: the Rule exemptions for children's data are not modelled
+- 🔴 **Baseline**: Guardian `proof_metadata` is copied into the append-only audit log, where it cannot be erased
 
 ## Data Principal Rights & Grievances
 
@@ -122,10 +128,9 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: The DPO console does not show the grievance reference number, channel, attachments or feedback (*A5*)
-- ⚪ **Out of scope**: The CMS holds the processing map, not the personal data, so it cannot produce an access copy (*Act 7*,
-  section 4)
-- 🔴 **Baseline**: A console withdrawal or erasure does not require a grievance reference or written reason (*Eng*)
+- 🔴 **Baseline**: The DPO console does not show the grievance reference number, channel, attachments or feedback
+- ⚪ **Out of scope**: The CMS holds the processing map, not the personal data, so it cannot produce an access copy
+- 🔴 **Baseline**: A console withdrawal or erasure does not require a grievance reference or written reason
 - ⚪ **Out of scope**: The rights portal is an evaluation aid, not a product for Data Principals
 
 ## Erasure, Retention & Legal Holds
@@ -142,12 +147,12 @@ evidence, or be unable to run it safely.
 **⚠ Gaps**
 
 - 🔴 **Baseline** (decide, then build): No retention-policy editor or 7-year audit floor setting; retention comes from the policy and RoPA
-  (*Act 5, A3*, P1)
-- 🔴 **Baseline** (decide): Whether the CMS erases or pseudonymises its own copies is an open legal decision (*Act 5, A8*)
+- 🔴 **Baseline** (decide): Whether the CMS erases or pseudonymises its own copies, and how audit records are erased, are open
+  legal decisions
 - 🔴 **Baseline**: Edge cases in erasure (metadata scrub ordering, re-key tokens, de-identify path, legal-hold race,
-  grievance attachments) are listed for review; per-principal scope tests are missing (*Eng, A7*)
-- ⚪ **Out of scope**: The CMS cannot erase data inside processors' systems; the confirmed count is a claim (section 4)
-- 🔵 **Later**: No Data Processor dashboard or processor registry with DPA tracking (*Design*)
+  grievance attachments) are listed for review; per-principal scope tests are missing
+- ⚪ **Out of scope**: The CMS cannot erase data inside processors' systems; the confirmed count is a claim
+- 🔵 **Later**: No Data Processor dashboard or processor registry with DPA tracking
 
 ## Breach Management
 
@@ -161,9 +166,9 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: Nature, location, likely impact, mitigation and person responsible are not structured fields (*Act 4*)
-- 🔴 **Baseline**: Only one Board milestone is recorded, not initial intimation and detailed report separately (*Act 4*)
-- 🔵 **Later**: No direct submission to the Data Protection Board (*Design*)
+- 🔴 **Baseline**: Nature, location, likely impact, mitigation and person responsible are not structured fields
+- 🔴 **Baseline**: Only one Board milestone is recorded, not initial intimation and detailed report separately
+- 🔵 **Later**: No direct submission to the Data Protection Board
 
 ## Audit, Evidence & Reporting
 
@@ -177,10 +182,10 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: no restore test that recomputes the audit chain (*Eng*)
-- 🔵 **Later**: no yearly partitioning or archive of the audit log (*Eng*)
-- 🔵 **Later**: DPIA and audit reports are not stored in the CMS (*Act 7*)
-- 🔵 **Later**: No access report (*Eng*)
+- 🔴 **Baseline**: no restore test that recomputes the audit chain
+- 🔵 **Later**: no yearly partitioning or archive of the audit log
+- 🔵 **Later**: DPIA and audit reports are not stored in the CMS
+- 🔵 **Later**: No access report
 
 ## Integration & Notifications
 
@@ -195,8 +200,8 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: New alert texts are English only (*Act 6*)
-- 🔴 **Baseline**: Webhooks have no host allow-list, validated-IP-only connection or redirect refusal (*Eng*)
+- 🔴 **Baseline**: New alert texts are English only
+- 🔴 **Baseline**: Webhooks have no host allow-list, validated-IP-only connection or redirect refusal
 - 🔵 **Later**: Console API functions are not fully covered by the OpenAPI spec
 
 ## Evaluation & Demonstrations
@@ -213,46 +218,63 @@ These are illustrations, not production features. The parental consent demo uses
 
 Cross-cutting items that do not belong to one feature area.
 
-| Area | Gap | Ref | Mark |
+| Area | Gap | Mark |
+|---|---|---|
+| Principal ID protection | IDs stored in plain text; use opaque IDs and encrypt disk, backups and transport. Encryption of IDs is parked by decision; `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting | ⚪ **Out of scope** (parked by decision); key rotation 🔵 **Later** |
+| Deployment safeguards | Disk encryption, TLS and backups are not enforced by the application; no cross-border restriction list or DPO residence check | ⚪ **Out of scope** |
+| CI and tests | No CI pipeline; database tests skip without a database | 🔴 **Baseline** |
+| Monitoring | No alerts for bulk reads, repeated audit reads or failed logins; no `/healthz` or job heartbeat | 🔴 **Baseline** |
+| Web hardening | Output escaping review, CSV formula injection, strict JSON rejection and per-function schemas remain | 🔴 **Baseline** |
+| Supply chain | No SBOM or dependency scan; versions not pinned beyond the POM | 🔴 **Baseline** |
+| Assurance | No pen-test suite or external report; several ISMS documents not written | 🔴 **Baseline** for the breach response runbook; 🔵 **Later** for external pen test and the rest |
+| Platform | PostgreSQL 17 / OpenJDK 21 images and scaling beyond shared-database instances are proposed | 🔵 **Later** |
+| Documentation | "Not done" notes in `docs/security/consent-capture.md` are out of date | 🔴 **Baseline** |
+
+## Work Plan
+
+### Minor fixes (0.6.x)
+
+| # | Priority | Fix | Done when |
 |---|---|---|---|
-| Principal ID protection | IDs stored in plain text; use opaque IDs and encrypt disk, backups and transport. Encryption of IDs is parked by decision; `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting | *Eng* | ⚪ **Out of scope** (parked by decision); key rotation 🔵 **Later** |
-| Deployment safeguards | Disk encryption, TLS and backups are not enforced by the application; no cross-border restriction list or DPO residence check | *Act 7* | ⚪ **Out of scope** |
-| CI and tests | No CI pipeline; database tests skip without a database | *Eng* | 🔴 **Baseline** |
-| Monitoring | No alerts for bulk reads, repeated audit reads or failed logins; no `/healthz` or job heartbeat | *Eng* | 🔴 **Baseline** |
-| Web hardening | Output escaping review, CSV formula injection, strict JSON rejection and per-function schemas remain | *Eng* | 🔴 **Baseline** |
-| Supply chain | No SBOM or dependency scan; versions not pinned beyond the POM | *Eng* | 🔴 **Baseline** |
-| Assurance | No pen-test suite or external report; several ISMS documents not written | *Eng* | 🔴 **Baseline** for the breach response runbook; 🔵 **Later** for external pen test and the rest |
-| Platform | PostgreSQL 17 / OpenJDK 21 images and scaling beyond shared-database instances are proposed | *Design* | 🔵 **Later** |
-| Documentation | "Not done" notes in `docs/security/consent-capture.md` are out of date | *A9* | 🔴 **Baseline** |
+| F1 | P1 | Stop copying guardian proof into the audit log; decide separately about rows already written | New audit rows carry the verification log ID only, and a test asserts it |
+| F2 | P2 | Show grievance reference, channel, attachments and feedback in the DPO console | Visible and checked in a browser |
+| F3 | P2 | Settle one rule for comparing purpose IDs | Mixed-case and closed-purpose tests pass |
+| F4 | P2 | Test per-principal erasure scope and review the erasure edge cases | Regression cases P7-01, P8-01 and P8-02 each have a test or a recorded reason they cannot occur |
+| F5 | P2 | Require the withdrawal route and complaint-to-Board statement in the policy schema; confirm DPO contact display | A policy without them is flagged or refused; display checked in a browser |
+| F6 | P2 | Require a grievance reference or written reason for console withdrawal or erasure | The reason is audited as an operator action |
+| F7 | P2 | Harden webhooks and the web layer | Allow-list, validated-IP connection and redirect refusal; escaping, CSV and JSON checks done |
+| F8 | P2 | Add CI, dependency scan, SBOM, health check, security alerts and an audit restore test | Each runs and is documented |
+| F9 | P3 | Update the "Not done" notes in `docs/security/consent-capture.md`; write the breach response runbook | Documents match the code |
 
-## Priority Actions
+### Features
 
-From section 5 of [Gaps and roadmap](../plan/gaps.md), checked against `main` on 3 December 2026.
-
-| # | Priority | Action | Mark |
-|---|---|---|---|
-| A1 | P1 | Stop copying guardian proof into the audit log | 🔴 **Baseline** |
-| A2 | P1 | Build re-consent | 🔴 **Baseline** |
-| A3 | P1 | Decide the 7-year retention floor, then build retention policy management | 🔴 **Baseline** |
-| A4 | P1 | Decide open-ended consent and the quarterly purpose review (DD-01, DD-05) | 🔴 **Baseline** |
-| A5 | P2 | Show grievance reference, channel, attachments and feedback in the DPO console | 🔴 **Baseline** |
-| A6 | P2 | Test mixed-case purpose IDs and closed purposes | 🔴 **Baseline** |
-| A7 | P2 | Test per-principal erasure scope | 🔴 **Baseline** |
-| A8 | P2 | Decide erasure or pseudonymisation of the CMS's own copies | 🔴 **Baseline** |
-| A9 | P3 | Update the consent capture notes | 🔴 **Baseline** |
-
-### Baseline items without an action number
-
-These are marked Baseline above but are not in A1-A9:
-
-- Legitimate-use register (s.7)
+- Website Consent Widget (planned for 0.7, partner requests): generate a branded, embeddable cookie and
+  consent banner for a registered website, using a restricted public site key with domain allow-listing and
+  rate limits. Builds on the reference banner. Design the site key first. GTM template and cookie scanning
+  follow later. See the [design note](../plan/website-consent-widget.md)
+- Re-consent when a notice changes (P1)
+- Retention-policy editor with an audit-log floor (P1, after D1)
+- Legitimate-use register
 - Children's tracking and targeted-advertising flag; guardians of persons with disabilities
-- Required Rule 3 notice items and localised alerts
+- Localised alerts
 - Structured breach fields and separate Board milestones
 - Database-enforced immutability of consent records
-- Written reason for operator-initiated withdrawal or erasure
-- Webhook hardening, web hardening, CI, dependency scan and SBOM
-- Health check, security alerts, audit restore test and breach response runbook
+
+### Decisions
+
+| # | Priority | Decision |
+|---|---|---|
+| D1 | P1 | The 7-year retention floor: which records it applies to |
+| D2 | P1 | Open-ended consent and a named quarterly purpose review (DD-01, DD-05): owner and what the review records |
+| D3 | P2 | With counsel: erasure or pseudonymisation of the CMS's own copies, and erasure of audit records |
+
+## Accepted Differences
+
+No action unless the decision changes: principal ID encryption, HMAC lookup, console masking and audited
+reveal are parked; the capture path is stored in `capture_mechanism`, not `consent_mechanism`; true/false is
+required for each purpose named, not every declared purpose; a minor's consent is recorded before guardian
+verification but does not validate until verified; only the processor's claimed purge count is stored;
+closing a purpose always erases.
 
 ## What the CMS Does Not Do
 

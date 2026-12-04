@@ -152,14 +152,6 @@
             <h1 class="text-2xl font-black text-slate-800 tracking-tight">DPO Compliance Dashboard</h1>
             <p class="text-xs font-semibold text-slate-400 mt-1">Fiduciary ID: <span id="fiduciary-id-display" class="font-mono text-slate-500">--</span></p>
         </div>
-
-        <!-- Period Filter Dropdown -->
-        <div class="flex items-center gap-3 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
-            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest pl-2">Filter Period:</span>
-            <select id="time-filter" onchange="loadDpoMetrics()" class="text-sm font-bold text-teal-700 bg-transparent outline-none cursor-pointer pr-2">
-                <!-- Populated via setupFilter script -->
-            </select>
-        </div>
     </div>
 
     <!-- Consolidated Metric Widgets Grid -->
@@ -264,35 +256,9 @@
     }
 
     /**
-     * Initializes the Month Filter dropdown for current + 3 previous months.
-     */
-    function setupFilter() {
-        const filter = document.getElementById('time-filter');
-        const options = [];
-        const now = new Date();
-
-        for (let i = 0; i < 4; i++) {
-            const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            const label = i === 0 ? "Current Month" : d.toLocaleString('default', { month: 'long', year: 'numeric' });
-
-            // Format first and last day strings (YYYY-MM-DD)
-            const firstDay = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
-            const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split('T')[0];
-
-            options.push(`<option value="${firstDay}|${lastDay}">${label}</option>`);
-        }
-        filter.innerHTML = options.join('');
-    }
-
-    /**
-     * Fetches and renders the simplified metrics based on the selected time period.
+     * Fetches and renders the all-time metrics.
      */
     async function loadDpoMetrics() {
-        const filterEl = document.getElementById('time-filter');
-        if (!filterEl.value) return;
-
-        const [start, end] = filterEl.value.split('|');
-
         try {
             const response = await fetch(API_URL_DASHBOARD, {
                 method: 'POST',
@@ -300,8 +266,9 @@
                 body: JSON.stringify({
                     "_func": "get_dpo_metrics",
                     "fiduciary_id": FIDUCIARY_ID,
-                    "start_date": start,
-                    "end_date": end
+                    // The API requires both bounds; this range covers all records.
+                    "start_date": "1970-01-01",
+                    "end_date": "9999-12-31"
                 })
             });
 
@@ -461,7 +428,6 @@
     }
 
     window.onload = () => {
-        setupFilter();
         loadDpoMetrics();
         loadPendingGrievances();
         loadBreachDeadlines();

@@ -1,0 +1,19 @@
+# Override: run an image built from this checkout instead of the published community image.
+#
+#   mvn clean package
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up --build -d
+#
+# The Dockerfile copies target/tsi_dpdp_cms.war, so build with Maven first.
+#
+# Using -f stops Compose loading docker-compose.override.yml by itself. If this machine has one
+# (see the production deployment guide), list it too:
+#   docker compose -f docker-compose.yml -f docker-compose.override.yml -f docker-compose.build.yml up --build -d
+
+services:
+  jetty_app:
+    # A fixed local name, so a source build is never tagged as the community image.
+    # This takes precedence over IMAGE_NAME in .env.
+    image: tsicoop/tsi-dpdp-cms:0.6.2-dev
+    build:
+      context: .
+      dockerfile: Dockerfile
