@@ -4,14 +4,16 @@ import java.util.Collection;
 import java.util.Map;
 
 /**
- * Permission strings are "resource:level" with level read < write < manage.
+ * Permission strings are "resource:level" with level read < write < manage, or "resource:link".
  * A held "x:write" satisfies a requirement of "x:read" or "x:write". "*" holds everything and
- * "*:read" holds read on every resource.
+ * "*:read" holds read on every resource. "link" stands apart from the levels: it covers only itself (and "read" does not
+ * follow from it), and only "x:link" or "*" covers it.
  */
 public final class Permissions {
     private Permissions() {}
 
-    private static final Map<String, Integer> LEVEL = Map.of("read", 1, "write", 2, "manage", 3);
+    private static final String LINK = "link";
+    private static final Map<String, Integer> LEVEL = Map.of("read", 1, "write", 2, "manage", 3, LINK, 0);
 
     public static boolean isWellFormed(String p) {
         if (p == null) return false;
@@ -31,7 +33,9 @@ public final class Permissions {
             if (h.equals("*")) return true;
             int j = h.indexOf(':');
             String hres = h.substring(0, j);
-            if ((hres.equals("*") || hres.equals(res)) && LEVEL.get(h.substring(j + 1)) >= need) return true;
+            String level = h.substring(j + 1);
+            if (!hres.equals("*") && !hres.equals(res)) continue;
+            if (need == 0 ? level.equals(LINK) : LEVEL.get(level) >= need) return true;
         }
         return false;
     }

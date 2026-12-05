@@ -97,6 +97,28 @@ For retention counted from collection, `consent_expiry` is `collected_at` plus t
 
 A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `visitor`, `customer` and `employee`). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy.
 
+### Apps linked to purposes
+
+The DPO can link your App to a policy and a list of its purposes (**DPO console -> App Purposes**). Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
+
+| Call | Linked App |
+|---|---|
+| `get_policy`, `get_active_policy` | The linked policy, with `data_processing_purposes` in every language limited to your purposes. Another policy is `403` |
+| `list_active_policies` | Only the linked policies |
+| `record_consent` | A purpose you are not linked to, or another policy, is `403` and nothing is recorded. Purposes you do not name keep their earlier choice |
+| `link_user` | `409` if the visitor's consent is under a policy your App is not linked to |
+| `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | Unchanged |
+
+A website App may be linked twice, for visitors and for signed-in users. `get_active_policy` then needs `audience`:
+
+```json
+{ "_func": "get_active_policy", "fiduciary_id": "<uuid>", "jurisdiction": "IN", "audience": "visitor" }
+```
+
+A single screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "purpose_b"]`; every one must be linked. A new policy version does not add purposes to your App until the DPO chooses them. Purge requests are sent to every App linked to the purpose, as well as to those that have called `validate_consent` for it.
+
+**One ID per persona is enforced.** For every App, linked or not, a call that records consent is refused (`409`) when the ID holds a current "yes" under another active policy. Use a different ID for each persona. If the other policy has been archived, the save is accepted.
+
 ### Get Active Policy
 
 ```json

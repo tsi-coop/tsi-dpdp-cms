@@ -222,6 +222,7 @@
             <div class="nav-divider" role="separator"></div>
             <a href="policies.html" class="nav-link active">Policies</a>
             <a href="ropa.html" class="nav-link">ROPA</a>
+            <a href="apps.html" class="nav-link">App Purposes</a>
             <div class="nav-divider" role="separator"></div>
             <a href="principals.html" class="nav-link">Principals</a>
             <a href="compliance.html" class="nav-link">Compliance</a>
@@ -508,7 +509,7 @@
     const AUTH_TOKEN = localStorage.getItem('authToken');
     const IS_OPERATOR = localStorage.getItem('role') === 'OPERATOR';
     if (IS_OPERATOR) {
-        document.querySelectorAll('a[href="policies.html"], a[href="settings.html"], a[href="team.html"]').forEach(el => el.remove());
+        document.querySelectorAll('a[href="policies.html"], a[href="apps.html"], a[href="settings.html"], a[href="team.html"]').forEach(el => el.remove());
         document.getElementById('add-policy-btn').style.display = 'none'; // hidden, not removed: init below still wires the (now invisible) button's onclick
     }
 

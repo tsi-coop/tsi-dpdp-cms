@@ -1145,3 +1145,31 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Expected Result:** Every call succeeds, no choice is lost and the newest record is the active one; the Hindi-only policy records consent with an expiry.
 **Automated:** `RetentionDbTest#savesAtTheSameTimeAllSucceedAndNoneIsLost`, `RetentionDbTest#aPolicyWithoutEnglishCanTakeConsent`
 **Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database)
+
+### TC-V06-37: App types, web addresses and purpose links
+**Type:** API · **Priority:** High
+**Steps:** As ADMIN set an App to website with web addresses, then try bad addresses and try as DPO; as DPO link visitor and signed-in policies with paired purposes; try another organisation's DPO, an operator, unknown purposes and wrong personas.
+**Expected Result:** Only the ADMIN sets type and addresses; only exact https origins are kept; refused links change nothing; creating and removing a link are audited; a new policy version flags new purposes and adds none.
+**Automated:** `OriginRulesTest`, `AppLinksDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit; screens checked in headless Chrome)
+
+### TC-V06-38: Client API for a linked App
+**Type:** API · **Priority:** Critical
+**Steps:** With a linked App's key call `get_policy`, `get_active_policy` (with `audience` and `purpose_ids`), `list_active_policies` and `record_consent` inside and outside the link; repeat with an unlinked App.
+**Expected Result:** The linked App gets and records only its purposes in every language; others are 403; withdrawal still works; records carry the App; the unlinked App behaves as before.
+**Automated:** `AppPurposesTest`, `AppLinksDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit; visitor read and record checked over HTTP)
+
+### TC-V06-39: One ID per persona
+**Type:** API · **Priority:** Critical
+**Steps:** Record under one policy, then grant under a second active policy with the same ID, from the API and the wallet; withdraw and retry; archive the other policy and retry.
+**Expected Result:** Refused while the other policy is active and holds a "yes"; accepted after withdrawal or archiving.
+**Automated:** `AppLinksDbTest#anIdHoldingConsentUnderAnotherActivePolicyIsRefused`
+**Last Verified:** 2026-12-05 · pass (JUnit)
+
+### TC-V06-40: Purges to linked Apps and bulk close
+**Type:** Function · **Priority:** High
+**Steps:** Raise erasure and retention purges where Apps are linked and where they have also validated; place a legal hold; bulk close by App and purpose as operator, another DPO and the DPO.
+**Expected Result:** Each App gets one request; only the DPO closes, with a note; held requests stay open; each closed request is audited.
+**Automated:** `AppLinksDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit; bulk close checked in headless Chrome)

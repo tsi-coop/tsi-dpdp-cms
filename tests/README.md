@@ -340,6 +340,8 @@ mvn test
   the same database variables.
 - `RetentionDbTest` (retention dates, concurrent saves, `db/30` backfill) needs the same database variables and
   `db/30`. It moves the `retention_baseline` date, so use a throwaway database.
+- `AppLinksDbTest` (App types and links, what a linked App may read and record, reused IDs, purge routing, bulk
+  close) needs the same database variables and `db/31`. It moves the `retention_baseline` date.
 - `PersonaDbTest` (persona list, one active policy per persona, `link_user` across policies) needs the same database
   variables and `db/29`.
 - `NominationsDbTest` (s.14 nominations) and `PurposeLifecycleDbTest` (closing a purpose, the closed-grant refusal, purge action,

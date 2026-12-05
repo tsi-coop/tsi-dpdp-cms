@@ -2,8 +2,14 @@
 
 ### Unreleased
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql` and `db/30_retention_dates.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql` and `db/31_app_purposes.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
+
+**Apps and purposes**
+- **App types and web addresses:** the administrator marks each App as website, mobile or other, and lists a website's addresses.
+- **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> App Purposes**); a website may have a visitor link and a signed-in link, with matching purposes paired. A linked App reads and records only those purposes. An App with no link behaves as before.
+- **One ID per persona (affects all integrations):** recording consent is now refused (`409`) when the ID holds a current "yes" under another active policy. Before, the earlier consent was silently switched off.
+- **Purge requests** also go to every App linked to the purpose. **Compliance Enforcement -> Close by App** closes an App's open requests for a purpose in one step, with a note; requests under a legal hold stay open.
 
 **Retention and consent fixes**
 - A retention period counted from collection no longer restarts when consent is saved again, another purpose changes, or one purpose is withdrawn. Each purpose now keeps `collected_at` and `changed_at`.

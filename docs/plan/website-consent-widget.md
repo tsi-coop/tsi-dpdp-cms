@@ -143,8 +143,9 @@ each persona** of the same person, for example one as customer and another as em
 - The **visitor** is its own persona with its own policy. Signed-in users, such as customers, have another.
 - A website with sign-in links both to one App (section 5). A website without sign-in links only the visitor
   policy.
-- A purpose meant to carry over at sign-in uses the **same purpose ID** in both policies and should be
-  described the same way. The console shows the DPO the matching purposes and both descriptions.
+- A purpose meant to carry over at sign-in has its **own ID in each policy** (two live policies cannot share
+  one). The DPO **pairs** the visitor purpose with the signed-in purpose when linking the App, with both
+  descriptions on screen, and they should describe the same thing.
 - Visitor choices are **copied** into the user's own record (section 6). The two records are never merged,
   because a consent under another policy would switch off the user's consent. For the same reason the client
   API `link_user` will refuse to link across policies.
@@ -188,6 +189,8 @@ Existing Apps get the type `other` and no link.
 - A link names a policy ID, not a version, and a list of purpose IDs from it.
 - Every App has one link. A website App may have two, marked **visitor** and **signed-in**, with different
   policies.
+- On a website App with both links, the signed-in link may **pair** its consent purposes with visitor
+  purposes, one to one. Only paired purposes are copied at sign-in (section 6).
 - A new policy version does not add purposes to an App. The console flags new purposes for the DPO to decide.
   A purpose removed from the policy drops out of the App.
 - Creating, changing and removing a link are audited.
@@ -245,7 +248,7 @@ The App's API secret never reaches the browser.
 
 ### Copying visitor choices at sign-in
 
-Copied **silently**, with no prompt. Only consent purposes linked on both sides with the same purpose ID are
+Copied **silently**, with no prompt. Only consent purposes that the DPO has paired in the App link (section 5) are
 copied. For each:
 
 | User has | Visitor chose | Result |
@@ -463,7 +466,7 @@ server and validated there; rendered as text, never as HTML.
 | Screen | Change |
 |---|---|
 | Admin: Apps | App type; web addresses for websites. API keys stay on their own Admin page |
-| DPO: Apps (new page, `web/console/dpo/apps.html`) | List of Apps with type, linked policy and widget status; link policy and purposes. The DPO cannot create Apps |
+| DPO: App Purposes (new page, `web/console/dpo/apps.html`) | List of Apps with type, linked policy and widget status; link policy and purposes. The DPO cannot create Apps |
 | DPO: Widget setup (opened from a website App) | See below |
 | DPO: Settings | **Persona list**: add and remove personas, showing which policy uses each |
 | DPO: Dashboard | Anonymous website visitors shown separately from Data Principals |
@@ -517,8 +520,8 @@ upgrade steps must say to apply them.
 | | `retention_reviews` (new) | Fiduciary, user, purpose, due date, status, confirmed by and at |
 | `db/31_app_purposes.sql` | `apps` | Add `app_type` (default `other`) |
 | | `app_origins` (new) | App, web address |
-| | `app_policy_links` (new) | App, audience (`visitor` or `signed_in`), policy ID, linked by and at. Apps that are not websites use one row |
-| | `app_purposes` (new) | App, audience, purpose ID |
+| | `app_policy_links` (new) | App, audience (`visitor` or `signed_in`), policy ID, the purposes the policy held when saved (to flag later ones), linked by and at. Apps that are not websites use one row |
+| | `app_purposes` (new) | App, audience, purpose ID; on signed-in rows, the paired visitor purpose ID |
 | | `consent_records` | Add `app_id` |
 | | `roles` | Add `apps:link` to built-in roles (also in `RolePermissions`) |
 | `db/32_widget.sql` | `consent_policies` | Add `ask_everyone_again` (default false) and `ask_again_reason` |
@@ -600,6 +603,13 @@ Done when: the reproducing tests pass and the conditions in section 19 are met.
 
 ### Step 3: Apps and purpose links
 
+**Built on 5 December 2026**, with `AppPurposesTest`, `OriginRulesTest` and `AppLinksDbTest`. Section 18
+question 1 was decided first: the DPO pairs visitor and signed-in purposes in the link. Differences from the
+list below: `record_parent_consent` records only a guardian verification, with no policy or purpose, so there
+is nothing to limit; `link_user` is also refused when the App is linked and the visitor's policy is not one of
+its own; `apps:link` is a permission of its own, held by the DPO (and the Admin); one bulk close handles up to
+500 requests; the `website-consent` example is linked through the console, as described in its README.
+
 Build:
 1. `db/31_app_purposes.sql`.
 2. `App`: type and web addresses in `create_app` and `update_app` (Admin only); `util/OriginRules.java`.
@@ -615,7 +625,6 @@ Build:
 7. `ces/CESService`: send purge requests to linked Apps as well as those found through `validate_consent`,
    without duplicates. `Compliance`: bulk close by App and purpose with a note, with its permission in
    `AccessMap` and the control in `dpo/compliance.html`.
-   without duplicates.
 8. Console: type and addresses in `admin/apps.html`; new `dpo/apps.html` with the warning before linking an
    integrated App, and flags for new purposes.
 9. Link the `website-consent` example to a subset of purposes; update the system integration guide.
@@ -789,11 +798,11 @@ to an App's purposes.
 
 ## 18. Open Questions
 
-Question 1 blocks step 3. The plan assumes the default until answered.
+Question 1 is decided. For the others the plan assumes the default until answered.
 
 | # | Question | Default assumed | Needed by |
 |---|---|---|---|
-| 1 | **Shared purpose IDs are refused today.** `publish_policy` rejects a purpose ID already used by another active or submitted policy of the fiduciary (`Policy.publishPolicyInDb`), but copying at sign-in (section 6) and the RoPA lookup (section 19) assume the visitor and signed-in policies share IDs. Map matching purposes in the App link, or relax the rule between those two policies? | Not decided. Mapping is recommended, as it leaves the rule in place | Step 3 |
+| 1 | **Shared purpose IDs are refused today.** `publish_policy` rejects a purpose ID already used by another active or submitted policy of the fiduciary (`Policy.publishPolicyInDb`), but copying at sign-in (section 6) and the RoPA lookup (section 19) assume the visitor and signed-in policies share IDs. Map matching purposes in the App link, or relax the rule between those two policies? | **Decided 5 December 2026:** the DPO pairs purposes in the App link; the rule stays | Done in step 3 |
 | 2 | Counsel: does a "yes" after withdrawal start a new period, and does the period run from when consent was recorded where collection continues? | Yes to both. An unchanged "yes" does not restart it, and there is no "renew consent" action | Step 2 |
 | 3 | How does an App with its own interface learn that a new version needs fresh consent? | It compares versions | Step 4 |
 | 4 | Counsel: minimum retention for anonymous visitor records | 365 days | Step 8 |
@@ -854,8 +863,8 @@ Each entry in `data_point_consents` gets two dates, both set by the server. No n
 | Erasure request | Immediate, as today |
 
 The period is the RoPA entry's for **that purpose in that policy** (`ropa_entries.source_purpose_id` and
-`linked_policy_ids`), falling back to the policy's. Matching the policy matters because the visitor and
-signed-in policies share purpose IDs. Today one entry's period is applied to every purpose of the fiduciary.
+`linked_policy_ids`), falling back to the policy's. Matching the policy keeps one entry's period away from
+other purposes. Today one entry's period is applied to every purpose of the fiduciary.
 
 #### Code changes
 

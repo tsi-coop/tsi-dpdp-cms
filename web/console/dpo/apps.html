@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSI DPDP CMS - App Purposes</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --tsi-primary: #006A67;
+            --tsi-accent: #008D8A;
+            --background: #f4fbf9;
+            --card-bg: #FFFFFF;
+            --radius: 0.5rem;
+        }
+
+        body {
+            background-color: var(--background);
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .primary-bg { background-color: var(--tsi-primary); }
+        .primary-text { color: var(--tsi-primary); }
+
+        .sidebar {
+            width: 250px;
+            background-color: #f8fafc;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+            padding-top: 20px;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: transform 0.3s ease-in-out;
+            transform: translateX(-250px);
+        }
+
+        .sidebar.open { transform: translateX(0); }
+
+        .nav-divider { height: 1px; background-color: #e2e8f0; margin: 10px 12px; }
+        .nav-divider:last-child, .nav-divider + .nav-divider { display: none; }
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 20px;
+            margin: 5px 0;
+            border-radius: 6px;
+            color: #4a5568;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background-color: #e5f5f4;
+            color: var(--tsi-primary);
+            font-weight: 600;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .mobile-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+
+        @media (min-width: 1024px) {
+            .sidebar { transform: translateX(0); }
+            .mobile-header { display: none; }
+            body { padding-left: 250px; }
+        }
+
+        .settings-section {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 1.5rem;
+        }
+
+        .settings-section > summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: #1e293b;
+        }
+
+        .settings-section > summary::-webkit-details-marker { display: none; }
+
+        .settings-section > summary .chevron {
+            transition: transform 0.2s ease;
+        }
+
+        .settings-section[open] > summary .chevron {
+            transform: rotate(90deg);
+        }
+
+        .settings-section-body {
+            padding: 0 20px 20px 20px;
+        }
+    </style>
+</head>
+
+<body class="flex lg:p-0">
+
+<!-- Mobile Header/Toggle -->
+<div class="mobile-header lg:hidden">
+    <button id="menu-toggle" class="p-2 rounded-md hover:bg-gray-100 primary-text">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    </button>
+    <span class="text-xl font-bold primary-text">App Purposes</span>
+    <div class="text-sm text-gray-500">DPO User</div>
+</div>
+
+<!-- Sidebar Navigation -->
+<div id="sidebar" class="sidebar lg:relative flex flex-col justify-between">
+    <div>
+        <div class="px-5 pb-6 border-b border-gray-200 lg:block hidden">
+            <span class="text-xl font-bold primary-text">TSI DPDP CMS</span>
+        </div>
+        <nav class="flex flex-col space-y-1 mt-4 px-3">
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="policies.html" class="nav-link">Policies</a>
+            <a href="ropa.html" class="nav-link">ROPA</a>
+            <a href="apps.html" class="nav-link active">App Purposes</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="principals.html" class="nav-link">Principals</a>
+            <a href="compliance.html" class="nav-link">Compliance</a>
+            <a href="grievances.html" class="nav-link">Grievances</a>
+            <a href="rights-requests.html" class="nav-link">Rights</a>
+            <a href="breach.html" class="nav-link">Breach</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="audit.html" class="nav-link">Audit</a>
+            <a href="legal.html" class="nav-link">Legal</a>
+            <a href="reports.html" class="nav-link">Reports</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="team.html" class="nav-link">Team</a>
+            <a href="settings.html" class="nav-link">Settings</a>
+        </nav>
+    </div>
+    <div class="p-3 border-t border-gray-200">
+        <div class="mt-2 text-sm text-gray-500 p-2 rounded-md hover:bg-gray-100 cursor-pointer flex justify-between items-center">
+            <span id="username" class="font-bold text-slate-700">DPO User</span>
+            <a href="#" onclick="handleLogout()"><span class="text-xs font-semibold text-red-500">Logout</span></a>
+        </div>
+    </div>
+</div>
+
+<div id="sidebar-backdrop" class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden hidden"></div>
+
+<!-- Main Content Area -->
+<main class="flex-1 p-4 lg:p-8 overflow-y-auto">
+    <div class="mb-6">
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight">App Purposes</h1>
+        <p class="text-sm text-slate-600 mt-1">Link each App to a policy and the purposes it shows and records. A linked App cannot read or record
+            anything else. An App with no link is not limited. The platform administrator creates Apps, sets their type and web addresses and issues API keys.</p>
+    </div>
+
+    <div class="card mb-6 overflow-x-auto">
+        <table class="min-w-full text-sm">
+            <thead><tr class="text-left text-[10px] uppercase text-slate-400 border-b"><th class="py-2 pr-3">App</th><th class="pr-3">Type</th><th class="pr-3">Linked policy</th><th class="pr-3">Notes</th><th></th></tr></thead>
+            <tbody id="app-rows"><tr><td colspan="5" class="py-3 text-center text-gray-500">Loading...</td></tr></tbody>
+        </table>
+    </div>
+
+    <div class="card hidden" id="editor">
+        <h2 class="text-lg font-bold text-slate-700 tracking-tight" id="editor-title"></h2>
+        <p class="text-sm text-slate-500 mb-3" id="editor-addresses"></p>
+        <p class="hidden mb-4 p-3 rounded-md bg-amber-50 border border-amber-300 text-sm text-amber-900" id="editor-warning">
+            This App has an active API key. A link takes effect at once: the integration will see only the purposes you choose, and calls
+            for other purposes or policies will be refused. Check with the team that runs it before saving.</p>
+        <div id="editor-blocks" class="space-y-6"></div>
+        <div class="flex flex-wrap gap-2 mt-6">
+            <button type="button" id="save-link" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Save link</button>
+            <button type="button" id="remove-link" class="bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md text-sm font-medium">Remove link</button>
+            <button type="button" id="close-editor" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium">Close</button>
+        </div>
+    </div>
+</main>
+
+<script>
+    const API_URL_APP = '/api/v1/admin/app';
+    if (localStorage.getItem('role') === 'OPERATOR') window.location.href = 'dashboard.html';
+    const AUTH_TOKEN = localStorage.getItem('authToken');
+    const FIDUCIARY_ID = localStorage.getItem('fiduciary_id');
+    document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
+    const AUDIENCES = { visitor: 'Visitors (not signed in)', signed_in: 'Signed-in users' };
+    const TYPES = { website: 'Website', mobile: 'Mobile', other: 'Other' };
+    let Apps = [], Current = null; // Current: the App being edited, as get_app_link describes it, plus the choices on screen
+
+    function esc(s) {
+        if (s == null) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+    }
+    async function api(func, extra) {
+        const response = await fetch(API_URL_APP, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+            body: JSON.stringify(Object.assign({ "_func": func }, extra || {}))
+        });
+        let data = null; try { data = await response.json(); } catch (e) { }
+        return { ok: response.ok, data: data };
+    }
+
+    async function loadApps() {
+        const rows = document.getElementById('app-rows');
+        const message = text => rows.innerHTML = `<tr><td colspan="5" class="py-3 text-center text-gray-500">${esc(text)}</td></tr>`;
+        const r = await api('list_apps', { fiduciary_id: FIDUCIARY_ID || '', status: '', limit: 500 });
+        if (!r.ok || !Array.isArray(r.data)) return message('Could not load the Apps.');
+        Apps = r.data.filter(a => a.status === 'ACTIVE' || a.linked);
+        if (!Apps.length) return message('No Apps yet. Ask the platform administrator to create one.');
+        rows.innerHTML = Apps.map(a => `<tr class="border-b align-top">
+            <td class="py-2 pr-3 font-medium">${esc(a.name)}</td>
+            <td class="pr-3 py-2">${esc(TYPES[a.app_type] || a.app_type)}</td>
+            <td class="pr-3 py-2">${a.linked ? esc(a.linked_policies.join(', ')) : '<span class="text-gray-400">Not linked</span>'}</td>
+            <td class="pr-3 py-2" data-notes="${esc(a.app_id)}">${a.status === 'ACTIVE' ? '' : '<span class="text-gray-500">Deactivated</span>'}</td>
+            <td class="py-2 text-right"><button type="button" class="text-indigo-600 hover:text-indigo-900 font-medium" data-edit="${esc(a.app_id)}">${a.linked ? 'Edit link' : 'Link purposes'}</button></td>
+        </tr>`).join('');
+        rows.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEditor(b.dataset.edit)));
+        // Flag what a new policy version added, and links whose policy is no longer active.
+        for (const a of Apps.filter(a => a.linked)) {
+            const l = await api('get_app_link', { app_id: a.app_id });
+            if (!l.ok) continue;
+            const notes = [];
+            l.data.links.forEach(link => {
+                if (!link.policy_active) notes.push(`${link.policy_id} has no active version`);
+                else if (link.new_purposes.length) notes.push(`${link.new_purposes.length} new purpose(s) in ${link.policy_id} to decide`);
+            });
+            const cell = rows.querySelector(`[data-notes="${CSS.escape(a.app_id)}"]`);
+            if (cell && notes.length) cell.insertAdjacentHTML('beforeend', notes.map(n => `<div class="text-amber-700 font-semibold">${esc(n)}</div>`).join(''));
+        }
+    }
+
+    async function openEditor(appId) {
+        const r = await api('get_app_link', { app_id: appId });
+        if (!r.ok) return alert('Could not open the App: ' + ((r.data && r.data.message) || 'error'));
+        const app = Apps.find(a => a.app_id === appId);
+        Current = r.data;
+        Current.addresses = app ? app.web_addresses : [];
+        Current.choice = {};
+        const audiences = Current.app_type === 'website' ? ['visitor', 'signed_in'] : [Current.links.length ? Current.links[0].audience : 'signed_in'];
+        audiences.forEach(aud => {
+            const l = Current.links.find(x => x.audience === aud);
+            Current.choice[aud] = { policy: l ? l.policy_id : '', purposes: new Set(l ? l.purpose_ids : []), pairs: Object.assign({}, l ? l.pairs : {}), added: l ? l.new_purposes : [] , saved: l ? l.policy_id : '' };
+        });
+        document.getElementById('editor-title').textContent = `${Current.name} (${TYPES[Current.app_type] || Current.app_type})`;
+        document.getElementById('editor-addresses').textContent = Current.app_type !== 'website' ? ''
+            : (Current.addresses.length ? 'Web addresses: ' + Current.addresses.join(', ') : 'No web address yet: ask the platform administrator.');
+        document.getElementById('editor-warning').classList.toggle('hidden', !Current.integrated);
+        document.getElementById('remove-link').classList.toggle('hidden', !Current.links.length);
+        document.getElementById('editor').classList.remove('hidden');
+        renderBlocks();
+        document.getElementById('editor').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    const policyOf = id => Current.policies.find(p => p.policy_id === id);
+    const fits = (policy, audience) => Current.app_type !== 'website' || (audience === 'visitor') === policy.personas.includes('visitor');
+
+    function renderBlocks() {
+        const website = Current.app_type === 'website';
+        document.getElementById('editor-blocks').innerHTML = Object.entries(Current.choice).map(([aud, c]) => {
+            const options = Current.policies.filter(p => fits(p, aud));
+            const policy = policyOf(c.policy);
+            const gone = c.policy && !policy ? `<p class="text-sm text-red-700 mt-1">The linked policy '${esc(c.policy)}' has no active version. Choose another.</p>` : '';
+            const visitor = Current.choice.visitor;
+            const visitorPolicy = visitor && policyOf(visitor.policy);
+            const partners = visitorPolicy ? visitorPolicy.purposes.filter(p => p.consent_based && visitor.purposes.has(p.id)) : [];
+            const list = !policy ? '' : policy.purposes.map(p => {
+                const on = c.purposes.has(p.id);
+                const isNew = c.policy === c.saved && c.added.includes(p.id);
+                let pair = '';
+                if (website && aud === 'signed_in' && on && p.consent_based && partners.length) {
+                    const chosen = partners.find(v => v.id === c.pairs[p.id]);
+                    pair = `<div class="ml-6 mt-1 text-xs"><label>Copy the visitor's choice at sign-in from
+                        <select class="p-1 border border-gray-300 rounded ml-1" data-pair="${esc(p.id)}"><option value="">nothing</option>
+                        ${partners.map(v => `<option value="${esc(v.id)}" ${chosen === v ? 'selected' : ''}>${esc(v.name || v.id)} (${esc(v.id)})</option>`).join('')}</select></label>
+                        ${chosen ? `<div class="mt-1 grid md:grid-cols-2 gap-2"><div class="p-2 bg-slate-50 rounded"><b>Visitor is told:</b> ${esc(chosen.description)}</div>
+                        <div class="p-2 bg-slate-50 rounded"><b>Signed-in user is told:</b> ${esc(p.description)}</div></div>` : ''}</div>`;
+                }
+                return `<div class="py-2 border-b border-slate-100">
+                    <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-audience="${aud}" data-purpose="${esc(p.id)}" ${on ? 'checked' : ''}>
+                    <span><b>${esc(p.name || p.id)}</b> <span class="text-xs text-slate-400">${esc(p.id)}</span>
+                    ${p.consent_based ? '' : '<span class="text-xs text-slate-500">(not based on consent)</span>'}
+                    ${isNew ? '<span class="text-[10px] font-black uppercase text-amber-700">New in this version</span>' : ''}
+                    <span class="block text-xs text-slate-600">${esc(p.description)}</span></span></label>${pair}</div>`;
+            }).join('');
+            return `<div data-block="${aud}">
+                <h3 class="font-bold text-slate-700 mb-1">${website ? esc(AUDIENCES[aud]) : 'Policy and purposes'}</h3>
+                <select class="w-full max-w-lg p-2 border border-gray-300 rounded-md text-sm" data-policy="${aud}" aria-label="Policy">
+                    <option value="">${website ? 'Not used' : 'Choose a policy'}</option>
+                    ${options.map(p => `<option value="${esc(p.policy_id)}" ${p.policy_id === c.policy ? 'selected' : ''}>${esc(p.title || p.policy_id)} (${esc(p.policy_id)} v${esc(p.version)})</option>`).join('')}
+                </select>
+                ${website && !options.length ? `<p class="text-xs text-slate-500 mt-1">No active policy ${aud === 'visitor' ? 'names the persona "visitor"' : 'for signed-in users'}.</p>` : ''}
+                ${gone}<div class="mt-2">${list}</div></div>`;
+        }).join('');
+        const blocks = document.getElementById('editor-blocks');
+        blocks.querySelectorAll('[data-policy]').forEach(s => s.addEventListener('change', () => {
+            const c = Current.choice[s.dataset.policy];
+            c.policy = s.value; c.purposes = new Set(); c.pairs = {};
+            renderBlocks();
+        }));
+        blocks.querySelectorAll('[data-purpose]').forEach(b => b.addEventListener('change', () => {
+            const c = Current.choice[b.dataset.audience];
+            if (b.checked) c.purposes.add(b.dataset.purpose); else c.purposes.delete(b.dataset.purpose);
+            renderBlocks();
+        }));
+        blocks.querySelectorAll('[data-pair]').forEach(s => s.addEventListener('change', () => {
+            Current.choice.signed_in.pairs[s.dataset.pair] = s.value;
+            renderBlocks();
+        }));
+    }
+
+    function chosenLinks() {
+        const links = Object.entries(Current.choice).filter(([, c]) => policyOf(c.policy)).map(([aud, c]) => {
+            const ids = policyOf(c.policy).purposes.map(p => p.id).filter(id => c.purposes.has(id));
+            return { audience: aud, policy_id: c.policy, purpose_ids: ids };
+        });
+        const signed = links.find(l => l.audience === 'signed_in'), visitor = links.find(l => l.audience === 'visitor');
+        if (signed && visitor) {
+            const consent = (link, id) => policyOf(link.policy_id).purposes.some(p => p.id === id && p.consent_based);
+            signed.pairs = {};
+            Object.entries(Current.choice.signed_in.pairs).forEach(([mine, theirs]) => {
+                if (theirs && signed.purpose_ids.includes(mine) && visitor.purpose_ids.includes(theirs) && consent(signed, mine) && consent(visitor, theirs)) signed.pairs[mine] = theirs;
+            });
+        }
+        return links;
+    }
+
+    document.getElementById('save-link').addEventListener('click', async () => {
+        const links = chosenLinks();
+        if (!links.length) return alert('Choose a policy.');
+        if (links.some(l => !l.purpose_ids.length)) return alert('Choose at least one purpose for each policy.');
+        if (Current.integrated && !confirm(`${Current.name} has an active API key. This takes effect at once and calls for other purposes will be refused. Save?`)) return;
+        const r = await api('set_app_link', { app_id: Current.app_id, links });
+        if (!r.ok) return alert('Could not save: ' + ((r.data && r.data.message) || 'error'));
+        alert('Link saved.');
+        await loadApps(); openEditor(Current.app_id);
+    });
+    document.getElementById('remove-link').addEventListener('click', async () => {
+        if (!confirm(`Remove the link? ${Current.name} will again be able to read and record every purpose.`)) return;
+        const r = await api('remove_app_link', { app_id: Current.app_id });
+        if (!r.ok) return alert('Could not remove: ' + ((r.data && r.data.message) || 'error'));
+        await loadApps(); openEditor(Current.app_id);
+    });
+    document.getElementById('close-editor').addEventListener('click', () => document.getElementById('editor').classList.add('hidden'));
+
+    function toggleMenu() {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    }
+    document.getElementById('menu-toggle').addEventListener('click', toggleMenu);
+    document.getElementById('sidebar-backdrop').addEventListener('click', toggleMenu);
+    window.handleLogout = () => { localStorage.clear(); window.location.href = "../index.html"; };
+    loadApps();
+</script>
+</body>
+</html>

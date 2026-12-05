@@ -484,11 +484,11 @@ The scripts in `db/` run automatically only when the database is first created. 
 
 ### Upgrading to the personas release (after v0.6.2)
 
-Back up, stop the application (leave the database running), apply `db/29` and `db/30` (each safe to run again), then deploy the new version:
+Back up, stop the application (leave the database running), apply `db/29` to `db/31` in order (each safe to run again), then deploy the new version:
 
 ```bash
 set -a; source .env; set +a
-for f in db/29_personas.sql db/30_retention_dates.sql; do
+for f in db/29_personas.sql db/30_retention_dates.sql db/31_app_purposes.sql; do
   docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < "$f"
 done
 ```
@@ -499,6 +499,7 @@ If the old version recorded consent after `db/30` ran, run `db/30` again once th
 
 Afterwards each DPO should:
 
+- if purposes are to be limited per App, have the platform administrator set each App's type (and web addresses for websites), then link it under **DPO console -> App Purposes**. Existing Apps are type `other`, unlinked, and behave as before. `db/31` gives the built-in DPO role the permission `apps:link`; add it yourself to any custom role that should link Apps;
 - open **Settings -> Personas** and check the list: it holds the defaults and every persona already used in that organisation's policies, including any misspelt ones;
 - run a compliance check, then open **Compliance Enforcement -> Overdue Retention**. It lists purposes that were already past their corrected retention date. No purge is raised for them until the DPO confirms.
 

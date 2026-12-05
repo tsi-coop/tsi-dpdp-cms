@@ -1,5 +1,6 @@
 package org.tsicoop.dpdpcms.service.v1; // Package changed as requested
 
+import org.tsicoop.dpdpcms.util.AppPurposes;
 import org.tsicoop.dpdpcms.framework.*; // Assuming these framework classes are available
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -92,6 +93,8 @@ public class Policy implements Action {
                         return;
                     }
                     outputArray = listActivePoliciesFromDb(fiduciaryId);
+                    List<AppPurposes.Link> listLinks = AppPurposes.links(AppPurposes.callingApp(req));
+                    if (!listLinks.isEmpty()) outputArray.removeIf(e -> AppPurposes.forPolicy(listLinks, (String) ((JSONObject) e).get("policy_id")) == null);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, outputArray);
                     break;
 
@@ -128,6 +131,19 @@ public class Policy implements Action {
                             return;
                         }
                         output = policyOptional.get();
+                        List<AppPurposes.Link> readLinks = AppPurposes.links(AppPurposes.callingApp(req));
+                        if (!readLinks.isEmpty()) {
+                            AppPurposes.Link link = AppPurposes.forPolicy(readLinks, policyIdStr);
+                            if (link == null) {
+                                OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "This App is not linked to policy '" + policyIdStr + "'.", req.getRequestURI());
+                                return;
+                            }
+                            // A copy: the object just read is shared through the cache.
+                            JSONObject limited = new JSONObject();
+                            limited.putAll(output);
+                            limited.put("policy_content", AppPurposes.filter((JSONObject) new JSONParser().parse((String) output.get("policy_content")), link.purposes).toJSONString());
+                            output = limited;
+                        }
                         OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     } else {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "Policy with ID '" + policyIdStr + "' and version '" + versionStr + "' not found.", req.getRequestURI());
@@ -137,6 +153,11 @@ public class Policy implements Action {
                 case "get_active_policy":
                     if (fiduciaryId == null || jurisdiction == null || jurisdiction.isEmpty()) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'fiduciary_id' and 'jurisdiction' are required for 'get_active_policy'.", req.getRequestURI());
+                        return;
+                    }
+                    List<AppPurposes.Link> activeLinks = AppPurposes.links(AppPurposes.callingApp(req));
+                    if (!activeLinks.isEmpty()) {
+                        sendLinkedActivePolicy(input, activeLinks, fiduciaryId, jurisdiction, req, res);
                         return;
                     }
                     Optional<JSONObject> activePolicyOptional = getActivePolicyFromDb(fiduciaryId, jurisdiction);
@@ -736,17 +757,69 @@ public class Policy implements Action {
         return Optional.empty();
     }
 
+    /**
+     * get_active_policy for an App linked to purposes: the active version of the linked policy, limited in every language
+     * to the App's purposes. An App with two links says which with 'audience'; 'purpose_ids' narrows the list further.
+     */
+    private void sendLinkedActivePolicy(JSONObject input, List<AppPurposes.Link> links, UUID fiduciaryId, String jurisdiction,
+                                        HttpServletRequest req, HttpServletResponse res) throws SQLException {
+        if (!fiduciaryId.equals(InputProcessor.getCallerFiduciaryId(req))) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "You may only read policies of your own fiduciary.", req.getRequestURI());
+            return;
+        }
+        Object audience = input.get("audience");
+        AppPurposes.Link chosen = null;
+        if (audience == null) {
+            if (links.size() == 1) chosen = links.get(0);
+        } else {
+            for (AppPurposes.Link l : links) if (l.audience.equals(audience)) chosen = l;
+        }
+        final AppPurposes.Link link = chosen;
+        if (link == null) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Name the 'audience' this App is linked for: " +
+                    links.stream().map(l -> l.audience).collect(java.util.stream.Collectors.joining(" or ")) + ".", req.getRequestURI());
+            return;
+        }
+        Set<String> allowed = new LinkedHashSet<>(link.purposes);
+        if (input.get("purpose_ids") != null) {
+            if (!(input.get("purpose_ids") instanceof JSONArray) || ((JSONArray) input.get("purpose_ids")).isEmpty()) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'purpose_ids' must be a list of purpose IDs.", req.getRequestURI());
+                return;
+            }
+            Set<String> asked = new LinkedHashSet<>();
+            for (Object o : (JSONArray) input.get("purpose_ids")) asked.add(String.valueOf(o));
+            List<String> outside = asked.stream().filter(a -> !link.purposes.contains(a)).collect(java.util.stream.Collectors.toList());
+            if (!outside.isEmpty()) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "This App is not linked to these purposes: " + String.join(", ", outside) + ".", req.getRequestURI());
+                return;
+            }
+            allowed = asked;
+        }
+        Optional<JSONObject> found = queryActivePolicy("id = ? AND fiduciary_id = ? AND jurisdiction = ?", link.policyId, fiduciaryId, jurisdiction);
+        if (found.isEmpty()) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "The linked policy '" + link.policyId + "' has no active version for jurisdiction '" + jurisdiction + "'.", req.getRequestURI());
+            return;
+        }
+        JSONObject policy = found.get();
+        policy.put("policy_content", AppPurposes.filter((JSONObject) policy.get("policy_content"), allowed));
+        policy.put("audience", link.audience);
+        OutputProcessor.send(res, HttpServletResponse.SC_OK, policy);
+    }
+
     protected Optional<JSONObject> getActivePolicyFromDb(UUID fiduciaryId, String jurisdiction) throws SQLException {
+        return queryActivePolicy("fiduciary_id = ? AND jurisdiction = ?", fiduciaryId, jurisdiction);
+    }
+
+    private Optional<JSONObject> queryActivePolicy(String where, Object... values) throws SQLException {
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
-        String sql = "SELECT id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at FROM consent_policies WHERE fiduciary_id = ? AND jurisdiction = ? AND status = 'ACTIVE' AND effective_date <= NOW() ORDER BY effective_date DESC LIMIT 1";
+        String sql = "SELECT id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at FROM consent_policies WHERE " + where + " AND status = 'ACTIVE' AND effective_date <= NOW() ORDER BY effective_date DESC LIMIT 1";
         try {
             conn = pool.getConnection();
             pstmt = conn.prepareStatement(sql);
-            pstmt.setObject(1, fiduciaryId);
-            pstmt.setString(2, jurisdiction);
+            for (int i = 0; i < values.length; i++) pstmt.setObject(i + 1, values[i]);
             rs = pstmt.executeQuery();
             if (rs.next()) {
                 JSONObject policy = new JSONObject();

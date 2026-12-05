@@ -1,0 +1,45 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Generated schema for Root",
+  "type": "object",
+  "properties": {
+    "_func": {
+      "type": "string"
+    },
+    "app_id": {
+      "type": "string"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "audience": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "purpose_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pairs": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "policy_id",
+          "purpose_ids"
+        ]
+      }
+    }
+  },
+  "required": [
+    "_func",
+    "app_id",
+    "links"
+  ]
+}

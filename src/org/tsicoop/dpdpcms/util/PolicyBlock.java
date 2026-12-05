@@ -3,6 +3,8 @@ package org.tsicoop.dpdpcms.util;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.TreeSet;
 
 /** Reads a language block of a policy without assuming the policy has an English one. */
@@ -17,6 +19,16 @@ public final class PolicyBlock {
         TreeSet<String> codes = new TreeSet<>();
         for (Object k : policy.keySet()) if (policy.get(k) instanceof JSONObject) codes.add(String.valueOf(k));
         return codes.isEmpty() ? null : (JSONObject) policy.get(codes.first());
+    }
+
+    /** The IDs of the block's purposes. */
+    public static Set<String> purposeIds(JSONObject block) {
+        Set<String> ids = new LinkedHashSet<>();
+        if (block == null || !(block.get("data_processing_purposes") instanceof JSONArray)) return ids;
+        for (Object p : (JSONArray) block.get("data_processing_purposes")) {
+            if (p instanceof JSONObject && ((JSONObject) p).get("id") instanceof String) ids.add((String) ((JSONObject) p).get("id"));
+        }
+        return ids;
     }
 
     /** The purpose with this ID in the block, or null. */

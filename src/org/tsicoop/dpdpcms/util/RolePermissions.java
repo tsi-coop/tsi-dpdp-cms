@@ -15,7 +15,7 @@ public final class RolePermissions {
 
     private static final Map<String, List<String>> DEFAULTS = Map.of(
             "ADMIN", List.of("*"),
-            "DPO", List.of("users:manage", "fiduciaries:read", "apps:read", "policies:write", "ropa:write",
+            "DPO", List.of("users:manage", "fiduciaries:read", "apps:read", "apps:link", "policies:write", "ropa:write",
                     "consents:write", "purges:manage", "grievances:manage", "breaches:write", "settings:write",
                     "webhooks:manage", "audit:read", "certificates:write", "dashboard:read", "jobs:write", "rights:manage", "purposes:manage"),
             "OPERATOR", List.of("users:read", "fiduciaries:read", "apps:read", "policies:read", "ropa:read",

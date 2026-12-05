@@ -26,7 +26,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_name_scope
 INSERT INTO roles (name, description, permissions, is_system) VALUES
  ('ADMIN',    'Platform administrator', ARRAY['*'], TRUE),
  ('DPO',      'Data Protection Officer for one fiduciary',
-              ARRAY['users:manage','fiduciaries:read','apps:read','policies:write','ropa:write','consents:write',
+              ARRAY['users:manage','fiduciaries:read','apps:read','apps:link','policies:write','ropa:write','consents:write',
                     'purges:manage','grievances:manage','breaches:write','settings:write','webhooks:manage',
                     'audit:read','certificates:write','dashboard:read','jobs:write','rights:manage','purposes:manage'], TRUE),
  ('OPERATOR', 'Delegated closure work for one fiduciary',

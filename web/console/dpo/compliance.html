@@ -170,6 +170,7 @@
             <div class="nav-divider" role="separator"></div>
             <a href="policies.html" class="nav-link">Policies</a>
             <a href="ropa.html" class="nav-link">ROPA</a>
+            <a href="apps.html" class="nav-link">App Purposes</a>
             <div class="nav-divider" role="separator"></div>
             <a href="principals.html" class="nav-link">Principals</a>
             <a href="compliance.html" class="nav-link active">Compliance</a>
@@ -215,6 +216,7 @@
             Overdue Retention
             <span id="overdue-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-500 text-white"></span>
         </button>
+        <button type="button" id="tab-bulk" data-tab="bulk" onclick="showComplianceTab('bulk')" class="compliance-tab">Close by App</button>
         <button type="button" id="tab-webhooks" data-tab="webhooks" onclick="showComplianceTab('webhooks')" class="compliance-tab inline-flex items-center gap-2">
             Webhook Deliveries
             <span id="webhook-failed-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-600 text-white"></span>
@@ -241,6 +243,25 @@
                     <th class="px-2 py-2 text-left">Fell due</th>
                 </tr></thead>
                 <tbody id="overdue-table-body" class="bg-white divide-y divide-gray-200"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Bulk close by App and purpose -->
+    <div class="card hidden" id="bulk-card">
+        <h2 class="text-lg font-bold text-slate-700 mb-2 tracking-tight">Close by App and Purpose</h2>
+        <p class="text-sm text-slate-600 mb-4">For an App with no backend to confirm its own purges, such as a website that only keeps data in the browser.
+            Closing records the purges as completed on your word, with your note, and audits each one. Requests under a legal hold stay open.</p>
+        <div class="overflow-x-auto">
+            <table class="w-full divide-y divide-gray-200 text-xs">
+                <thead><tr class="table-header">
+                    <th class="px-2 py-2 text-left">App</th>
+                    <th class="px-2 py-2 text-left">Purpose ID</th>
+                    <th class="px-2 py-2 text-left">Open</th>
+                    <th class="px-2 py-2 text-left">On legal hold</th>
+                    <th class="px-2 py-2"></th>
+                </tr></thead>
+                <tbody id="bulk-table-body" class="bg-white divide-y divide-gray-200"></tbody>
             </table>
         </div>
     </div>
@@ -505,7 +526,7 @@
     const IS_OPERATOR = localStorage.getItem('role') === 'OPERATOR';
     if (IS_OPERATOR) {
         document.querySelectorAll('#new-status option[value="PURGE_CANCELLED"], #new-status option[value="LEGAL_HOLD_APPLIED"]').forEach(o => o.remove());
-        document.querySelectorAll('a[href="policies.html"], a[href="settings.html"], a[href="team.html"]').forEach(el => el.remove());
+        document.querySelectorAll('a[href="policies.html"], a[href="apps.html"], a[href="settings.html"], a[href="team.html"]').forEach(el => el.remove());
         document.getElementById('run-compliance-check-btn').remove();
         document.getElementById('tab-webhooks').remove();
         document.getElementById('webhooks-card').remove();
@@ -1001,8 +1022,38 @@
         loadOverdue();
     }
 
+    // --- Close by App and purpose (DPO / ADMIN only) ---
+    async function loadPurgeGroups() {
+        const body = document.getElementById('bulk-table-body');
+        const row = text => `<tr><td colspan="5" class="p-3 text-center text-gray-500">${esc(text)}</td></tr>`;
+        const r = await holdApi('list_purge_groups');
+        if (!r.ok || !Array.isArray(r.data)) { body.innerHTML = row('Could not load the list.'); return; }
+        if (!r.data.length) { body.innerHTML = row('No App has open purge requests.'); return; }
+        body.innerHTML = r.data.map((g, i) => `<tr>
+            <td class="px-2 py-2">${esc(g.app_name)} <span class="text-gray-400">${esc(g.app_type)}</span></td>
+            <td class="px-2 py-2">${esc(g.purpose_id)}</td>
+            <td class="px-2 py-2">${esc(g.open)}</td>
+            <td class="px-2 py-2">${esc(g.held)}</td>
+            <td class="px-2 py-2 text-right">${g.open ? `<button type="button" class="text-indigo-600 hover:text-indigo-900 font-medium" data-close="${i}">Close ${esc(g.open)}</button>` : ''}</td>
+        </tr>`).join('');
+        body.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', async () => {
+            const g = r.data[Number(b.dataset.close)];
+            const note = prompt(`Close ${g.open} purge request(s) of ${g.app_name} for ${g.purpose_id} as completed.\nHow was the data removed? (at least 10 characters)`);
+            if (note === null) return;
+            if (note.trim().length < 10) return alert('A note of at least 10 characters is required.');
+            const done = await holdApi('bulk_close_purges', { app_id: g.app_id, purpose_id: g.purpose_id, note: note.trim() });
+            if (!done.ok) return alert('Could not close: ' + ((done.data && done.data.message) || 'error'));
+            alert(`${done.data.closed} purge request(s) closed.` + (done.data.remaining ? ` ${done.data.remaining} still open: close again to continue.` : ''));
+            loadPurgeGroups();
+        }));
+    }
+    if (IS_OPERATOR) {
+        document.getElementById('bulk-card').remove();
+        document.getElementById('tab-bulk').remove();
+    }
+
     // Sub-menu: Search & Filter and Legal Holds switch in place; the other two entries open elsewhere.
-    const COMPLIANCE_TABS = { purges: 'purges-card', holds: 'holds-card', overdue: 'overdue-card', webhooks: 'webhooks-card', jobs: 'jobs-card' };
+    const COMPLIANCE_TABS = { purges: 'purges-card', holds: 'holds-card', overdue: 'overdue-card', bulk: 'bulk-card', webhooks: 'webhooks-card', jobs: 'jobs-card' };
     function showComplianceTab(name, initial) {
         if (!COMPLIANCE_TABS[name] || !document.getElementById(COMPLIANCE_TABS[name])) name = 'purges'; // unknown, or hidden for this role
         Object.entries(COMPLIANCE_TABS).forEach(([tab, cardId]) => {
@@ -1013,6 +1064,7 @@
         try { history.replaceState(null, '', name === 'purges' ? location.pathname + location.search : '#' + name); } catch (e) {}
         if (name === 'purges') { if (!initial) loadPurgeRequests(); } // first paint: the init code below loads it once operator names are known
         else if (name === 'overdue') loadOverdue();
+        else if (name === 'bulk') loadPurgeGroups();
         else if (name === 'webhooks') loadWebhookDeliveries();
         else if (name === 'jobs') loadCesJobs();
     }

@@ -35,6 +35,9 @@ public final class AccessMap {
         m.put("app.create_app", "apps:manage");
         m.put("app.update_app", "apps:manage");
         m.put("app.delete_app", "apps:manage");
+        m.put("app.get_app_link", "apps:read");
+        m.put("app.set_app_link", "apps:link");
+        m.put("app.remove_app_link", "apps:link");
         m.put("audit.get_audit_chain_status", "audit:read");
         m.put("audit.get_audit_log", "audit:read");
         m.put("audit.list_audit_logs", "audit:read");
@@ -49,6 +52,8 @@ public final class AccessMap {
         m.put("breach.set_breach_settings", "breaches:write");
         m.put("breach.update_breach_status", "breaches:write");
         m.put("compliance.assign_purge_request", "purges:manage");
+        m.put("compliance.list_purge_groups", "purges:read");
+        m.put("compliance.bulk_close_purges", "purges:manage");
         m.put("compliance.place_legal_hold", "purges:manage");
         m.put("compliance.list_legal_holds", "purges:read");
         m.put("compliance.list_retention_reviews", "purges:read");

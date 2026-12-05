@@ -1,6 +1,8 @@
 package org.tsicoop.dpdpcms.service.v1; // Package changed as requested
 
 import org.tsicoop.dpdpcms.ces.CESService;
+import org.tsicoop.dpdpcms.util.ReusedId;
+import org.tsicoop.dpdpcms.util.AppPurposes;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.CaptureMechanism;
 import org.tsicoop.dpdpcms.util.ExpiryDates;
@@ -169,6 +171,21 @@ public class Consent implements Action {
                     if (shapeProblem != null) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Invalid data_point_consents: " + shapeProblem, req.getRequestURI());
                         return;
+                    }
+
+                    // An App linked to purposes records only those, under the policy it is linked to.
+                    List<AppPurposes.Link> appLinks = AppPurposes.links(AppPurposes.callingApp(req));
+                    if (!appLinks.isEmpty()) {
+                        AppPurposes.Link appLink = AppPurposes.forPolicy(appLinks, policyId);
+                        if (appLink == null) {
+                            OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "This App is not linked to policy '" + policyId + "'.", req.getRequestURI());
+                            return;
+                        }
+                        List<String> outside = AppPurposes.notAllowed(appLink.purposes, dataPointConsents);
+                        if (!outside.isEmpty()) {
+                            OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "This App is not linked to these purposes: " + String.join(", ", outside) + ".", req.getRequestURI());
+                            return;
+                        }
                     }
 
                     // A closed purpose cannot be granted (declining it is always allowed).
@@ -413,6 +430,8 @@ public class Consent implements Action {
                     break;
             }
 
+        } catch (ReusedId.Refused e) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", e.getMessage(), req.getRequestURI());
         } catch (SQLException e) {
             System.err.println("[ERROR] Consent.service (SQL): " + e);
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Database Error", "A database error occurred.", req.getRequestURI());
@@ -855,8 +874,8 @@ public class Consent implements Action {
 
             // --- 4. Insert New WITHDRAWN Record (Immutability/Provenance) ---
             UUID ropaEntryId = resolveRopaEntryId(conn, fiduciaryId, policyId);
-            String sqlInsertNew = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at,language_selected,ip_address,ropa_entry_id,user_agent,capture_mechanism,supersedes_record_id) " +
-                    "VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', ?, ?, ?::jsonb, ?, clock_timestamp(), 'en', ?, ?, ?, ?, ?) RETURNING id";
+            String sqlInsertNew = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at,language_selected,ip_address,ropa_entry_id,user_agent,capture_mechanism,supersedes_record_id,app_id) " +
+                    "VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', ?, ?, ?::jsonb, ?, clock_timestamp(), 'en', ?, ?, ?, ?, ?, ?) RETURNING id";
 
             pstmt.close();
             pstmt = conn.prepareStatement(sqlInsertNew, Statement.RETURN_GENERATED_KEYS);
@@ -873,6 +892,7 @@ public class Consent implements Action {
             pstmt.setString(11, userAgent);
             pstmt.setString(12, captureMechanism);
             pstmt.setObject(13, oldRecordId);                // links the withdrawal to the consent it replaces
+            pstmt.setObject(14, Constants.SERVICE_TYPE_APP.equals(serviceType) ? serviceId : null, java.sql.Types.OTHER);
 
             if (pstmt.executeUpdate() == 0) {
                 throw new SQLException("Creating withdrawal record failed.");
@@ -1098,7 +1118,7 @@ public class Consent implements Action {
         JSONArray dataPointConsents;
 
         String deactivateSql = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE user_id = ? AND fiduciary_id = ? AND is_active_consent = TRUE RETURNING id";
-        String insertSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, created_at, last_updated_at, verification_log_id, ropa_entry_id, capture_mechanism, client_metadata, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), ?, ?, ?, ?, ?, ?, ?::jsonb, TRUE, clock_timestamp(), clock_timestamp(), ?, ?, ?, ?::jsonb, ?) RETURNING id";
+        String insertSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, created_at, last_updated_at, verification_log_id, ropa_entry_id, capture_mechanism, client_metadata, supersedes_record_id, app_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), ?, ?, ?, ?, ?, ?, ?::jsonb, TRUE, clock_timestamp(), clock_timestamp(), ?, ?, ?, ?::jsonb, ?, ?) RETURNING id";
 
         try {
             conn = pool.getConnection();
@@ -1106,6 +1126,11 @@ public class Consent implements Action {
 
             PrincipalLock.acquire(conn, fiduciaryId, userId);
             Instant now = Instant.now();
+            String elsewhere = ReusedId.heldElsewhere(conn, fiduciaryId, userId, policyId);
+            if (elsewhere != null) {
+                conn.rollback();
+                throw new ReusedId.Refused(elsewhere);
+            }
             PriorRecord prior = latestRecord(conn, userId, fiduciaryId, policyId);
             JSONArray previous = prior == null ? new JSONArray() : ConsentDates.completed(prior.consents, prior.createdAt);
             ConsentDates.apply(requested, previous, PolicyBlock.of(policy, languageSelected), Constants.ACTION_CONSENT_GIVEN, now);
@@ -1147,6 +1172,7 @@ public class Consent implements Action {
             pstmtInsert.setString(14, captureMechanism);
             pstmtInsert.setString(15, clientMetadataJson);
             pstmtInsert.setObject(16, supersededId);
+            pstmtInsert.setObject(17, appId);
 
             int affectedRows = pstmtInsert.executeUpdate();
             if (affectedRows == 0) {
@@ -1484,6 +1510,7 @@ public class Consent implements Action {
      */
     /** @return why the two IDs may not be linked, or null once they are */
     private String linkUserConsentRecords(String anonymousUserId, String authenticatedUserId, UUID fiduciaryId, UUID appId) throws SQLException {
+        List<AppPurposes.Link> appLinks = AppPurposes.links(appId); // read before the transaction takes its connection
         Connection conn = null;
         PreparedStatement pstmtUpdateConsent = null;
         PreparedStatement pstmtDeactivate = null;
@@ -1511,6 +1538,10 @@ public class Consent implements Action {
                 if (anonymousPolicy != null && accountPolicy != null && !anonymousPolicy.equals(accountPolicy)) {
                     conn.rollback();
                     return "'link_user' cannot link consent given under policy '" + anonymousPolicy + "' to an account whose consent is under policy '" + accountPolicy + "'.";
+                }
+                if (anonymousPolicy != null && !appLinks.isEmpty() && AppPurposes.forPolicy(appLinks, anonymousPolicy) == null) {
+                    conn.rollback();
+                    return "'link_user' cannot link consent given under policy '" + anonymousPolicy + "': this App is not linked to it.";
                 }
             }
 

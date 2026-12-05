@@ -201,10 +201,16 @@ public class Wallet implements Action {
             return res;
         }
 
-        new Consent().recordConsentToDb(ctx.userId, fiduciaryUuid, policyId, policyVersion, policy,
-                "IN", "en", "CONSENT_GIVEN", "WALLET_GRANT",
-                "0.0.0.0", null, dataPointConsents, null, null,
-                org.tsicoop.dpdpcms.util.CaptureMechanism.WALLET, null);
+        try {
+            new Consent().recordConsentToDb(ctx.userId, fiduciaryUuid, policyId, policyVersion, policy,
+                    "IN", "en", "CONSENT_GIVEN", "WALLET_GRANT",
+                    "0.0.0.0", null, dataPointConsents, null, null,
+                    org.tsicoop.dpdpcms.util.CaptureMechanism.WALLET, null);
+        } catch (org.tsicoop.dpdpcms.util.ReusedId.Refused e) {
+            res.put("success", false);
+            res.put("message", e.getMessage());
+            return res;
+        }
 
         res.put("success", true);
         res.put("message", "Consent recorded successfully.");

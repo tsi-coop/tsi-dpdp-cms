@@ -123,6 +123,8 @@
             padding: 30px;
             border-radius: var(--radius);
             max-width: 700px;
+            max-height: 95vh;
+            overflow-y: auto;
             width: 95%;
             box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
             position: relative;
@@ -270,6 +272,21 @@
         </div>
       </div>
 
+      <!-- Section: Type and web addresses -->
+      <div>
+        <label for="app-type" class="block text-sm font-medium text-gray-700">App Type</label>
+        <select id="app-type" name="app_type" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
+          <option value="website">Website</option>
+          <option value="mobile">Mobile app</option>
+          <option value="other" selected>Other (backend, integration)</option>
+        </select>
+      </div>
+      <div id="web-addresses-field" class="hidden">
+        <label for="web-addresses" class="block text-sm font-medium text-gray-700">Web Addresses</label>
+        <textarea id="web-addresses" name="web_addresses" rows="3" placeholder="https://www.example.com" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+        <p class="mt-1 text-xs text-gray-500">One per line: https://host or https://host:port, no path or wildcard. Entering an address here approves it for this website.</p>
+      </div>
+
       <!-- Section 3: Processing Scope -->
       <div>
         <label for="processing-purpose" class="block text-sm font-medium text-gray-700">Purpose</label>
@@ -355,6 +372,10 @@
         return fiduciary ? fiduciary.name : 'Unknown Fiduciary';
     }
 
+    function showWebAddresses() {
+        document.getElementById('web-addresses-field').classList.toggle('hidden', document.getElementById('app-type').value !== 'website');
+    }
+
     function createAppRow(app) {
         const row = document.createElement('tr');
         const showDeactivate = app.status === 'ACTIVE' || app.status === 'PENDING';
@@ -366,7 +387,7 @@
         `;
 
         row.innerHTML = `
-            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${esc(app.name) || 'N/A'}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${esc(app.name) || 'N/A'}<div class="text-xs font-normal text-gray-400">${esc(app.app_type)}</div></td>
             <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${esc(getFiduciaryName(app.fiduciary_id))}</td>
             <td class="px-4 py-3 text-sm text-gray-600">${esc(app.processing_purpose) || 'N/A'}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${app.dpa_reference || 'N/A'}</td>
@@ -539,6 +560,9 @@
             appPhoneInput.value = app.phone || '';
             processingPurposeInput.value = app.processing_purposes || '';
             dpaReferenceInput.value = app.dpa_reference || '';
+            document.getElementById('app-type').value = app.app_type || 'other';
+            document.getElementById('web-addresses').value = (app.web_addresses || []).join('\n');
+            showWebAddresses();
             appStatusSelect.value = app.status || 'ACTIVE';
 
             // Lock fields that should not be changed easily
@@ -610,7 +634,8 @@
     // --- Event Listener Attachments ---
     menuToggle.addEventListener('click', toggleMenu);
     backdrop.addEventListener('click', toggleMenu);
-    addAppBtn.addEventListener('click', () => showModal('Add New App'));
+    addAppBtn.addEventListener('click', () => { showModal('Add New App'); showWebAddresses(); });
+    document.getElementById('app-type').addEventListener('change', showWebAddresses);
     closeModalBtn.addEventListener('click', closeModal);
 
     // --- Search Functionality ---
@@ -636,6 +661,8 @@
         const func = isEditing ? "update_app" : "create_app";
 
         const payload = {
+            "app_type": data.app_type,
+            "web_addresses": data.app_type === 'website' ? data.web_addresses.split(/\s+/).filter(a => a) : [],
             "_func": func,
             "app_id": data.appId,
             "fiduciary_id": data.fiduciary_id,

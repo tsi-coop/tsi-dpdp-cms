@@ -10,6 +10,17 @@ for any website, backed by TSI DPDP CMS. No framework, no build step.
 | `index.html` | Demo page with the banner, a gated script and a "Cookie settings" link. |
 | `privacy.html` | Demo of a privacy notice page rendered live from the published policy. |
 
+## Limit the banner to some purposes
+
+The banner shows and records whatever the CMS returns for its App. To give this website only part of a policy:
+
+1. As the platform administrator, set the demo's App to type **website** (**Admin -> Apps**) and add its address, for example `http://localhost:8090` (accepted outside production only).
+2. As DPO, open **App Purposes**, link the App's **visitor** policy (the sample `website_visitor_v1`), and tick only the purposes this site uses, for example `purpose_site_essential` and `purpose_analytics`.
+3. Reload the demo: the banner and the privacy page list only those purposes, and the CMS refuses a record for any other.
+
+Keep any purpose you gate scripts on (`data-consent-category`) among the ticked ones. The sign-in demo records the
+account under the same policy; separate visitor and signed-in policies need the hosted widget, which is not built yet.
+
 ## Run the demo
 
 ```bash

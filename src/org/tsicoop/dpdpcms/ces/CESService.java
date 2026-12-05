@@ -243,7 +243,9 @@ public class CESService {
     private List<JSONObject> getAppIdsByPurpose(String userId, String fiduciaryId, String purposeId) throws SQLException {
         //System.out.println("userId:"+userId+" fiduciaryId:"+fiduciaryId+" purposeId:"+purposeId);
         List<JSONObject> appIds = new ArrayList<JSONObject>();
-        String sql = "SELECT DISTINCT app_id FROM consent_validations WHERE user_id = ? AND fiduciary_id = ? AND purpose_id = ? AND app_id IS NOT NULL";
+        // Apps that checked this principal's consent for the purpose, and every App linked to it; UNION lists each once.
+        String sql = "SELECT app_id FROM consent_validations WHERE user_id = ? AND fiduciary_id = ? AND purpose_id = ? AND app_id IS NOT NULL " +
+                "UNION SELECT ap.app_id FROM app_purposes ap JOIN apps a ON a.id = ap.app_id WHERE a.fiduciary_id = ? AND ap.purpose_id = ?";
 
         PreparedStatement stmt = null;
         ResultSet rs = null;
@@ -258,6 +260,8 @@ public class CESService {
             stmt.setString(1, userId);
             stmt.setObject(2, UUID.fromString(fiduciaryId));
             stmt.setString(3, purposeId);
+            stmt.setObject(4, UUID.fromString(fiduciaryId));
+            stmt.setString(5, purposeId);
 
             rs = stmt.executeQuery();
             while (rs.next()) {
@@ -265,7 +269,7 @@ public class CESService {
                 appIdObj.put("app_id", rs.getString("app_id"));
                 appIds.add(appIdObj);
             }
-            System.out.println("[CES DEBUG] getAppIdsByPurpose: SELECT DISTINCT app_id FROM consent_validations WHERE user_id='"
+            System.out.println("[CES DEBUG] getAppIdsByPurpose: user_id='"
                     + userId + "' AND fiduciary_id='" + fiduciaryId + "' AND purpose_id='" + purposeId
                     + "' -> " + appIds.size() + " row(s)");
         } catch (IllegalArgumentException e) {
