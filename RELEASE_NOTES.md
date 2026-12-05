@@ -2,8 +2,15 @@
 
 ### Unreleased
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql` and `db/32_ask_again.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql` and `db/33_widget.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
+
+**Website consent widget: server side only**
+- A new public path, `/api/v1/widget/{app_id}`, lets a browser on a website's listed address read the notice and record an anonymous visitor's choices, with no API key. It answers only for a website App whose widget has been activated.
+- The widget is set up through the console API (`/api/v1/admin/widget`; new permissions `widget:read` and `widget:write`). **There is no hosted script and no console screen yet**, so nothing changes unless you call these APIs.
+- Switching a purpose off goes through the same path as `withdraw_consent`. Anonymous visitors are sent no notifications.
+- Consent history and the consent export now show the capture mechanism and, for widget records, the web address.
+- Behind a reverse proxy, set `TRUSTED_PROXY`, or all visitors count as one address against the widget's limits.
 
 **Policies and asking again**
 - **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.

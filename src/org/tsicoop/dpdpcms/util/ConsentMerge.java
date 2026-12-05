@@ -20,6 +20,8 @@ public final class ConsentMerge {
 
     public static final String CARRIED_FROM = "carried_from_record_id";
     public static final String GIVEN_UNDER = "given_under_policy_version";
+    /** On a "no": the person turned this one purpose off themselves, rather than refusing everything or leaving a default. */
+    public static final String SWITCHED_OFF = "switched_off_individually";
 
     /**
      * @param prior        data_point_consents of the principal's active record for this policy (may be null)

@@ -18,6 +18,17 @@ public class LoginRateLimiter {
 
     private static final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
 
+    private static final long SWEEP_EVERY_MS = 60_000L;
+    private static volatile long lastSweep = System.currentTimeMillis();
+
+    /** Drops the buckets whose window has passed: they would start again from nothing anyway. */
+    static void sweep(long now) {
+        lastSweep = now;
+        buckets.values().removeIf(b -> b.expired(now));
+    }
+
+    static int size() { return buckets.size(); }
+
     private static class Bucket {
         private int count = 0;
         private long windowStart = System.currentTimeMillis();
@@ -28,6 +39,8 @@ public class LoginRateLimiter {
             this.maxAttempts = maxAttempts;
             this.windowMs = windowMs;
         }
+
+        synchronized boolean expired(long now) { return now - windowStart > windowMs; }
 
         synchronized boolean tryIncrement() {
             long now = System.currentTimeMillis();
@@ -46,6 +59,8 @@ public class LoginRateLimiter {
 
     /** Returns false when the key has exceeded {@code maxAttempts} within {@code windowMs}. */
     public static boolean isAllowed(String key, int maxAttempts, long windowMs) {
+        long now = System.currentTimeMillis();
+        if (now - lastSweep > SWEEP_EVERY_MS) sweep(now);
         return buckets.computeIfAbsent(key, k -> new Bucket(maxAttempts, windowMs)).tryIncrement();
     }
 

@@ -1,8 +1,8 @@
 # Design Note: App Purposes and the Hosted Website Consent Widget
 
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
-0.7. **Steps 1 and 2 are built; nothing else described as new here is.** Section 18, question 1 must be answered before
-step 3.
+0.7. **Steps 1 to 5 are built** (each step in section 14 says how it differs); steps 6 to 9 are not, so there is no
+hosted script or console screen for the widget yet.
 
 Reading order: decisions (section 2), design (3 to 13), implementation plan (14), testing and completion (15,
 16), open questions (18) and existing behaviour to fix (19).
@@ -528,7 +528,7 @@ upgrade steps must say to apply them.
 | | `roles` | Add `apps:link` to built-in roles (also in `RolePermissions`) |
 | `db/32_ask_again.sql` | `consent_policies` | Add `ask_everyone_again` (default false), `ask_again_reason` and `went_live_at` |
 | `db/33_widget.sql` | `widget_settings` (new) | App (one row each), status, audiences served, branding, labels, cleanup list, anonymous retention days, not-for-children declaration |
-| | `widget_requests` (new) | App, `request_id`, result; short-lived, for safe retries |
+| | `widget_requests` (new) | App, `request_id`, visitor, request hash, status and result; kept 24 hours, for safe retries |
 | | `consent_records` | Add `origin` and `source_record_id` (the visitor record copied from) |
 | | `data_principal` | Add `principal_type` (`ACCOUNT` default, or `ANONYMOUS`), `visitor_closed_at` (set when choices are copied; its token is then refused) and `last_seen_at` |
 | | `roles` | Add `widget:read` and `widget:write` |
@@ -672,6 +672,34 @@ Done when: existing policies publish and behave as before, and the new fields ar
 
 ### Step 5: Widget server
 
+**Built on 5 December 2026**, with `WidgetRulesTest`, `WidgetFrameworkTest`, `WidgetDbTest` and
+`tests/widget-api-refusals.sh`. Differences from the list below:
+
+- Every reason for not serving a request (unknown App, not a website, inactive, not activated, unlisted address)
+  gets the same `403`, without CORS headers.
+- A save that holds both a withdrawal and something refused (a stale notice, a closed or unlinked purpose, a grant
+  by a stored child) applies the withdrawal and answers with the refusal's status, `success: false` and
+  `withdrawn`. So a queued "off" is not lost inside a refused save.
+- If the App is linked to another policy after a visitor was created, its token gets `401` and the browser starts
+  again; an "off" sent with the token is still applied to the old record.
+- `request_id` is 16 to 64 characters and kept for 24 hours; the same ID with a different body is `409`. The token
+  is not stored: a repeat issues a new one for the same visitor.
+- A save that changes nothing writes no record. Giving a lapsed "yes" again is recorded.
+- Limits are held in memory per server instance and restart with it. Defaults: 1200 requests a minute per App, 60
+  per address, 20 new visitors per address per hour and 10 000 per App per day
+  (`WIDGET_APP_PER_MINUTE`, `WIDGET_ADDRESS_PER_MINUTE`, `WIDGET_ADDRESS_NEW_VISITORS_PER_HOUR`,
+  `WIDGET_DAILY_NEW_VISITORS`). Behind a proxy, `TRUSTED_PROXY` must be set or all visitors share one address.
+- The visitor token lasts 365 days and is renewed by `get_config` and by each save.
+- `get_config` fills English labels where neither the policy nor the DPO gives one. This matters when a later
+  version adds a language: the widget stays active and `get_widget` lists what is missing.
+- `save_widget` refuses a change that would newly break an active widget.
+- `get_snippet` builds the address from the console it is called from.
+- Saving the anonymous retention setting works; nothing is deleted until step 8. `source_record_id` is unused until
+  step 7. Until step 8, dashboard principal counts include anonymous visitors.
+- `switched_off_individually` is kept by the widget only. The client API drops it from `record_consent`; accepting
+  it from Apps with their own interface moves to step 7, where it is first read.
+- History reads and the consent export carry the capture mechanism and web address.
+
 Build:
 1. `db/33_widget.sql`; `widget:read` and `widget:write` permissions.
 2. `service/v1/Widget.java`, registered as `/api/v1/widget` for the admin path: `get_widget`, `save_widget`,
@@ -713,7 +741,8 @@ Done when: static pages on another origin collect, change and read consent with 
 Build:
 1. `issue_widget_token` and `transfer_visitor_consent`: add to the client function list with the WRITE scope.
 2. `JWTUtil`: user token with `typ` `WIDGET_USER`, 30 minutes.
-3. `util/TransferRules.java`: the copy table of section 6, used by both routes.
+3. `util/TransferRules.java`: the copy table of section 6, used by both routes; accept
+   `switched_off_individually` in client `record_consent`.
 4. `transfer_visitor`: one transaction that writes the user's record, applies withdrawals and closes the
    visitor.
 5. Widget: `identify`, `reset`, `data-signed-in`, the guardian message.

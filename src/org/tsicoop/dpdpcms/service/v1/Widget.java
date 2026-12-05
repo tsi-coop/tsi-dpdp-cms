@@ -1,0 +1,159 @@
+package org.tsicoop.dpdpcms.service.v1;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+import org.tsicoop.dpdpcms.framework.Action;
+import org.tsicoop.dpdpcms.framework.InputProcessor;
+import org.tsicoop.dpdpcms.framework.OutputProcessor;
+import org.tsicoop.dpdpcms.util.Constants;
+import org.tsicoop.dpdpcms.util.WidgetRules;
+import org.tsicoop.dpdpcms.util.WidgetStore;
+
+import java.time.Instant;
+import java.util.*;
+
+/** The console's side of the hosted widget. The browser's side is WidgetPublic. */
+public class Widget implements Action {
+    private static final Set<String> SETTINGS = Set.of("audiences", "branding", "labels", "cleanup", "anonymous_retention_days");
+
+    @Override
+    public boolean validate(String method, HttpServletRequest req, HttpServletResponse res) {
+        if (!"POST".equalsIgnoreCase(method)) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_METHOD_NOT_ALLOWED, "Method Not Allowed", "Only POST is supported.", req.getRequestURI());
+            return false;
+        }
+        return InputProcessor.validate(req, res);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public void post(HttpServletRequest req, HttpServletResponse res) {
+        try {
+            JSONObject input = InputProcessor.getInput(req);
+            String func = String.valueOf(input.get("_func")).toLowerCase();
+            boolean reading = func.equals("get_widget");
+            if (!reading && InputProcessor.rejectIfOperator(req, res)) return;
+            UUID appId;
+            try { appId = UUID.fromString(String.valueOf(input.get("app_id"))); }
+            catch (IllegalArgumentException e) { error(req, res, 400, "'app_id' is required."); return; }
+            WidgetStore.Widget w = WidgetStore.load(appId);
+            if (w == null) { error(req, res, 404, "App not found."); return; }
+            if (!InputProcessor.callerOwns(req, w.fiduciaryId)) { error(req, res, 403, "You may only access apps for your own fiduciary."); return; }
+            if (!"website".equals(w.appType)) { error(req, res, 400, "Only a website App can have a widget."); return; }
+            String actor = InputProcessor.getEmail(req);
+            UUID loginUserId = InputProcessor.getAuthenticatedUserId(req);
+
+            switch (func) {
+                case "get_widget":
+                    OutputProcessor.send(res, 200, describe(w));
+                    break;
+                case "save_widget": {
+                    JSONObject given = new JSONObject();
+                    for (String key : SETTINGS) if (input.containsKey(key)) given.put(key, input.get(key));
+                    String problem = WidgetRules.settingsProblem(given);
+                    if (problem != null) { error(req, res, 400, problem); return; }
+                    List<String> before = w.active ? WidgetStore.activationProblems(w) : List.of();
+                    Integer retention = w.retentionDays;
+                    if (given.containsKey("audiences")) w.audiences = (JSONArray) given.get("audiences");
+                    if (given.containsKey("branding")) w.branding = (JSONObject) given.get("branding");
+                    if (given.containsKey("labels")) w.labels = (JSONObject) given.get("labels");
+                    if (given.containsKey("cleanup")) w.cleanup = (JSONObject) given.get("cleanup");
+                    if (given.containsKey("anonymous_retention_days")) {
+                        Object days = given.get("anonymous_retention_days");
+                        w.retentionDays = days == null ? null : ((Number) days).intValue();
+                    }
+                    if (w.active) {
+                        List<String> broken = new ArrayList<>(WidgetStore.activationProblems(w));
+                        broken.removeAll(before);
+                        if (!broken.isEmpty()) { error(req, res, 409, "The widget is active and this change would break it: " + String.join(" ", broken)); return; }
+                    }
+                    WidgetStore.save(w, actor);
+                    audit(w, loginUserId, "WIDGET_SAVED", "settings=" + String.join(",", new TreeSet<String>(given.keySet())));
+                    if (!Objects.equals(retention, w.retentionDays)) audit(w, loginUserId, "WIDGET_RETENTION_CHANGED", "from=" + retention + " to=" + w.retentionDays);
+                    OutputProcessor.send(res, 200, describe(w));
+                    break;
+                }
+                case "activate_widget": {
+                    if (!Boolean.TRUE.equals(input.get("not_directed_at_children"))) { error(req, res, 400, "Activation needs your declaration that the website is not directed at children ('not_directed_at_children': true)."); return; }
+                    List<String> problems = WidgetStore.activationProblems(w);
+                    if (!problems.isEmpty()) { error(req, res, 409, "The widget cannot be activated: " + String.join(" ", problems)); return; }
+                    w.active = true;
+                    w.declaredBy = actor;
+                    w.declaredAt = Instant.now().toString();
+                    WidgetStore.save(w, actor);
+                    audit(w, loginUserId, "WIDGET_ACTIVATED", "audiences=" + w.audiences.toJSONString() + " declared_not_directed_at_children=true");
+                    OutputProcessor.send(res, 200, describe(w));
+                    break;
+                }
+                case "deactivate_widget":
+                    if (w.active) {
+                        w.active = false;
+                        WidgetStore.save(w, actor);
+                        audit(w, loginUserId, "WIDGET_DEACTIVATED", "");
+                    }
+                    OutputProcessor.send(res, 200, describe(w));
+                    break;
+                case "get_snippet": {
+                    // The console is served by the CMS, so the browser's own origin is the CMS's public address.
+                    String base = req.getHeader("Origin") != null ? req.getHeader("Origin") : req.getScheme() + "://" + req.getServerName();
+                    JSONObject out = new JSONObject();
+                    out.put("script", "<script src=\"" + base.replaceAll("[\"<>\\s]", "") + "/widget/v1/consent.js\" data-app-id=\"" + appId + "\" defer></script>");
+                    out.put("content_security_policy", "Allow " + base + " in script-src and connect-src.");
+                    JSONArray addresses = new JSONArray();
+                    addresses.addAll(w.origins);
+                    out.put("web_addresses", addresses);
+                    out.put("active", w.active);
+                    OutputProcessor.send(res, 200, out);
+                    break;
+                }
+                default:
+                    error(req, res, 400, "Unknown or unsupported '_func' value: " + func);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            error(req, res, 500, "The request could not be processed.");
+        }
+    }
+
+    private static void error(HttpServletRequest req, HttpServletResponse res, int status, String message) {
+        String title = status == 400 ? "Bad Request" : status == 403 ? "Forbidden" : status == 404 ? "Not Found" : status == 409 ? "Conflict" : "Internal Server Error";
+        OutputProcessor.errorResponse(res, status, title, message, req.getRequestURI());
+    }
+
+    private static void audit(WidgetStore.Widget w, UUID loginUserId, String action, String detail) {
+        new Audit().logEventAsync("APP", w.fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, loginUserId, action, ("app=" + w.appId + " " + detail).trim());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject describe(WidgetStore.Widget w) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("app_id", w.appId.toString());
+        out.put("name", w.appName);
+        out.put("status", w.active ? "ACTIVE" : "INACTIVE");
+        out.put("audiences", w.audiences);
+        out.put("branding", w.branding);
+        out.put("labels", w.labels);
+        out.put("cleanup", w.cleanup);
+        out.put("anonymous_retention_days", w.retentionDays);
+        out.put("declared_not_for_children_by", w.declaredBy);
+        out.put("declared_not_for_children_at", w.declaredAt);
+        JSONArray origins = new JSONArray();
+        origins.addAll(w.origins);
+        out.put("web_addresses", origins);
+        JSONObject missing = new JSONObject();
+        WidgetStore.missingLabels(w).forEach((language, labels) -> {
+            JSONArray a = new JSONArray();
+            a.addAll(labels);
+            missing.put(language, a);
+        });
+        out.put("missing_labels", missing);
+        JSONArray problems = new JSONArray();
+        problems.addAll(WidgetStore.activationProblems(w));
+        // While active, these are warnings: a later policy version may have added a language, which shows English labels.
+        out.put("problems", problems);
+        return out;
+    }
+}

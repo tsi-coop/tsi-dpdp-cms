@@ -28,10 +28,10 @@ INSERT INTO roles (name, description, permissions, is_system) VALUES
  ('DPO',      'Data Protection Officer for one fiduciary',
               ARRAY['users:manage','fiduciaries:read','apps:read','apps:link','policies:write','ropa:write','consents:write',
                     'purges:manage','grievances:manage','breaches:write','settings:write','webhooks:manage',
-                    'audit:read','certificates:write','dashboard:read','jobs:write','rights:manage','purposes:manage'], TRUE),
+                    'audit:read','certificates:write','dashboard:read','jobs:write','rights:manage','purposes:manage','widget:write','widget:read'], TRUE),
  ('OPERATOR', 'Delegated closure work for one fiduciary',
               ARRAY['users:read','fiduciaries:read','apps:read','policies:read','ropa:read','breaches:read',
                     'purges:write','grievances:write','jobs:write','settings:read','certificates:read',
-                    'audit:read','dashboard:read','rights:write','purposes:read'], TRUE),
+                    'audit:read','dashboard:read','rights:write','purposes:read','widget:read'], TRUE),
  ('AUDITOR',  'Read-only access, including audit logs', ARRAY['*:read'], TRUE)
 ON CONFLICT DO NOTHING;

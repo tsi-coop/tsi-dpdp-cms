@@ -802,6 +802,123 @@ public class Consent implements Action {
     }
 
     /**
+     * The withdrawal itself, on the caller's transaction, which it locks for this principal: the principal's latest record
+     * is replaced by one with the purposes denied. A partial withdrawal changes only the purposes named and leaves the
+     * record active; otherwise every purpose is denied and the record is left inactive. The caller commits.
+     *
+     * @param purposeIds  the purposes of a partial withdrawal; ignored for erasure
+     * @param switchedOff purposes to mark as switched off one by one, or null
+     * @return the new record, or null if the principal has none to withdraw from
+     */
+    Written withdrawOn(Connection conn, String userId, UUID fiduciaryId, String scopedPolicyId, boolean erasure, JSONArray purposeIds,
+                       String clientIp, String userAgent, String captureMechanism, String language, UUID appId, String origin,
+                       java.util.Set<String> switchedOff) throws SQLException {
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
+        String action = erasure ? Constants.ACTION_ERASURE_REQUEST : Constants.ACTION_CONSENT_WITHDRAWN;
+
+        // --- 1. Find the most-recent consent record, optionally scoped to a specific policy ---
+        String sqlSelectActive;
+        if (scopedPolicyId != null && !scopedPolicyId.isEmpty()) {
+            sqlSelectActive = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records " +
+                    "WHERE user_id = ? AND fiduciary_id = ? AND policy_id = ? ORDER BY timestamp DESC LIMIT 1";
+        } else {
+            sqlSelectActive = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records " +
+                    "WHERE user_id = ? AND fiduciary_id = ? ORDER BY timestamp DESC LIMIT 1";
+        }
+
+        try {
+            PrincipalLock.acquire(conn, fiduciaryId, userId);
+
+            // A. Select current active record details
+            pstmt = conn.prepareStatement(sqlSelectActive);
+            pstmt.setString(1, userId);
+            pstmt.setObject(2, fiduciaryId);
+            if (scopedPolicyId != null && !scopedPolicyId.isEmpty()) {
+                pstmt.setString(3, scopedPolicyId);
+            }
+            rs = pstmt.executeQuery();
+
+            if (!rs.next()) return null;
+
+            UUID oldRecordId = UUID.fromString(rs.getString("id"));
+            String policyId = rs.getString("policy_id");
+            String policyVersion = rs.getString("policy_version");
+            // Cast JSONB string back to JSONObject
+            JSONArray currentConsents = (JSONArray) new JSONParser().parse(rs.getString("data_point_consents"));
+            Instant recordedAt = rs.getTimestamp("created_at").toInstant();
+
+            // --- 2. Deactivate Old Record ---
+            String sqlDeactivate = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE id = ?";
+            pstmt.close();
+            pstmt = conn.prepareStatement(sqlDeactivate);
+            pstmt.setObject(1, oldRecordId);
+            pstmt.executeUpdate();
+
+            // --- 3. Determine New (Denied) Consents ---
+
+            boolean partialWithdrawal = !erasure && purposeIds != null && !purposeIds.isEmpty();
+            // A partial withdrawal changes only the purposes named and leaves the record active; a full withdrawal or
+            // erasure denies every purpose and leaves it inactive.
+            java.util.Set<String> toWithdraw = null;
+            if (partialWithdrawal) {
+                toWithdraw = new java.util.HashSet<>();
+                for (Object pid : purposeIds) toWithdraw.add(pid.toString());
+            }
+            boolean newIsActive = partialWithdrawal;
+            currentConsents = deny(currentConsents, recordedAt, toWithdraw, policyContent(conn, policyId, policyVersion, fiduciaryId), action);
+            if (switchedOff != null) {
+                for (Object o : currentConsents) {
+                    JSONObject e = (JSONObject) o;
+                    if (switchedOff.contains(e.get("data_point_id"))) e.put(ConsentMerge.SWITCHED_OFF, true);
+                }
+            }
+
+            // --- 4. Insert New WITHDRAWN Record (Immutability/Provenance) ---
+            UUID ropaEntryId = resolveRopaEntryId(conn, fiduciaryId, policyId);
+            String sqlInsertNew = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at,language_selected,ip_address,ropa_entry_id,user_agent,capture_mechanism,supersedes_record_id,app_id,origin) " +
+                    "VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', ?, ?, ?::jsonb, ?, clock_timestamp(), ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
+
+            pstmt.close();
+            pstmt = conn.prepareStatement(sqlInsertNew, Statement.RETURN_GENERATED_KEYS);
+            int i = 1;
+            pstmt.setString(i++, userId);
+            pstmt.setObject(i++, fiduciaryId);
+            pstmt.setString(i++, policyId);
+            pstmt.setString(i++, policyVersion);
+            pstmt.setString(i++, action);
+            pstmt.setString(i++, action);
+            pstmt.setString(i++, currentConsents.toJSONString());
+            pstmt.setBoolean(i++, newIsActive);
+            pstmt.setString(i++, language);
+            pstmt.setString(i++, hashIp(clientIp));          // the address the CMS observed for this withdrawal
+            pstmt.setObject(i++, ropaEntryId);
+            pstmt.setString(i++, userAgent);
+            pstmt.setString(i++, captureMechanism);
+            pstmt.setObject(i++, oldRecordId);               // links the withdrawal to the consent it replaces
+            pstmt.setObject(i++, appId, java.sql.Types.OTHER);
+            pstmt.setString(i, origin);
+
+            if (pstmt.executeUpdate() == 0) {
+                throw new SQLException("Creating withdrawal record failed.");
+            }
+
+            // Register/refresh the data_principal record so the CES batch job picks this principal up
+            // (resets last_ces_run to NULL, ensuring the new WITHDRAWN/ERASURE_REQUEST record is evaluated)
+            upsertDataPrincipal(conn, fiduciaryId, userId, action);
+
+            try (ResultSet newRs = pstmt.getGeneratedKeys()) {
+                if (!newRs.next()) throw new SQLException("Creating withdrawal record failed.");
+                return new Written((UUID) newRs.getObject(1), currentConsents);
+            }
+        } catch (ParseException e) {
+            throw new SQLException("Unreadable data_point_consents", e);
+        } finally {
+            close(rs, pstmt);
+        }
+    }
+
+    /**
      * Implements the core logic for Data Principal withdrawal of consent.
      * 1. Deactivates the currently active consent record.
      * 2. Creates a new record with all non-mandatory purposes set to DENIED (false).
@@ -836,8 +953,6 @@ public class Consent implements Action {
                                        String serviceType, UUID serviceId, boolean erasure, JSONArray purposeIds,
                                        String clientIp, String userAgent, String captureMechanism, String notificationType) throws SQLException {
         Connection conn = null;
-        PreparedStatement pstmt = null;
-        ResultSet rs = null;
         PoolDB pool = new PoolDB();
         String action = Constants.ACTION_CONSENT_WITHDRAWN;
         JSONObject result = null;
@@ -845,109 +960,24 @@ public class Consent implements Action {
         if(erasure)
             action = Constants.ACTION_ERASURE_REQUEST;
 
-        // --- 1. Find the most-recent consent record, optionally scoped to a specific policy ---
-        String sqlSelectActive;
-        if (scopedPolicyId != null && !scopedPolicyId.isEmpty()) {
-            sqlSelectActive = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records " +
-                    "WHERE user_id = ? AND fiduciary_id = ? AND policy_id = ? ORDER BY timestamp DESC LIMIT 1";
-        } else {
-            sqlSelectActive = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records " +
-                    "WHERE user_id = ? AND fiduciary_id = ? ORDER BY timestamp DESC LIMIT 1";
-        }
-
-        UUID oldRecordId = null;
         JSONArray currentConsents = null;
-        String policyId = null;
-        String policyVersion = null;
 
         try {
             conn = pool.getConnection();
             conn.setAutoCommit(false); // Start transaction
 
-            PrincipalLock.acquire(conn, fiduciaryId, userId);
-
-            // A. Select current active record details
-            pstmt = conn.prepareStatement(sqlSelectActive);
-            pstmt.setString(1, userId);
-            pstmt.setObject(2, fiduciaryId);
-            if (scopedPolicyId != null && !scopedPolicyId.isEmpty()) {
-                pstmt.setString(3, scopedPolicyId);
-            }
-            rs = pstmt.executeQuery();
-
-            if (!rs.next()) {
+            Written written = withdrawOn(conn, userId, fiduciaryId, scopedPolicyId, erasure, purposeIds, clientIp, userAgent,
+                    captureMechanism, "en", Constants.SERVICE_TYPE_APP.equals(serviceType) ? serviceId : null, null, null);
+            if (written == null) {
                 conn.rollback();
                 return new JSONObject() {{ put("success", false); put("message", "No consent record found for withdrawal."); }};
             }
-
-            oldRecordId = UUID.fromString(rs.getString("id"));
-            policyId = rs.getString("policy_id");
-            policyVersion = rs.getString("policy_version");
-            // Cast JSONB string back to JSONObject
-            currentConsents = (JSONArray) new JSONParser().parse(rs.getString("data_point_consents"));
-            Instant recordedAt = rs.getTimestamp("created_at").toInstant();
-
-            // --- 2. Deactivate Old Record ---
-            String sqlDeactivate = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE id = ?";
-            pstmt.close();
-            pstmt = conn.prepareStatement(sqlDeactivate);
-            pstmt.setObject(1, oldRecordId);
-            pstmt.executeUpdate();
-
-            // --- 3. Determine New (Denied) Consents ---
-
-            boolean partialWithdrawal = !erasure && purposeIds != null && !purposeIds.isEmpty();
-            // A partial withdrawal changes only the purposes named and leaves the record active; a full withdrawal or
-            // erasure denies every purpose and leaves it inactive.
-            java.util.Set<String> toWithdraw = null;
-            if (partialWithdrawal) {
-                toWithdraw = new java.util.HashSet<>();
-                for (Object pid : purposeIds) toWithdraw.add(pid.toString());
-            }
-            boolean newIsActive = partialWithdrawal;
-            currentConsents = deny(currentConsents, recordedAt, toWithdraw, policyContent(conn, policyId, policyVersion, fiduciaryId), action);
-
-            // --- 4. Insert New WITHDRAWN Record (Immutability/Provenance) ---
-            UUID ropaEntryId = resolveRopaEntryId(conn, fiduciaryId, policyId);
-            String sqlInsertNew = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at,language_selected,ip_address,ropa_entry_id,user_agent,capture_mechanism,supersedes_record_id,app_id) " +
-                    "VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', ?, ?, ?::jsonb, ?, clock_timestamp(), 'en', ?, ?, ?, ?, ?, ?) RETURNING id";
-
-            pstmt.close();
-            pstmt = conn.prepareStatement(sqlInsertNew, Statement.RETURN_GENERATED_KEYS);
-            pstmt.setString(1, userId);
-            pstmt.setObject(2, fiduciaryId);
-            pstmt.setString(3, policyId);
-            pstmt.setString(4, policyVersion);
-            pstmt.setString(5, action);
-            pstmt.setString(6, action);
-            pstmt.setString(7, currentConsents.toJSONString());
-            pstmt.setBoolean(8, newIsActive);
-            pstmt.setString(9, hashIp(clientIp));            // the address the CMS observed for this withdrawal
-            pstmt.setObject(10, ropaEntryId);
-            pstmt.setString(11, userAgent);
-            pstmt.setString(12, captureMechanism);
-            pstmt.setObject(13, oldRecordId);                // links the withdrawal to the consent it replaces
-            pstmt.setObject(14, Constants.SERVICE_TYPE_APP.equals(serviceType) ? serviceId : null, java.sql.Types.OTHER);
-
-            if (pstmt.executeUpdate() == 0) {
-                throw new SQLException("Creating withdrawal record failed.");
-            }
-
-            // Register/refresh the data_principal record so the CES batch job picks this principal up
-            // (resets last_ces_run to NULL, ensuring the new WITHDRAWN/ERASURE_REQUEST record is evaluated)
-            upsertDataPrincipal(conn, fiduciaryId, userId, action);
-
-            UUID newRecordId = null;
-            try (ResultSet newRs = pstmt.getGeneratedKeys()) {
-                if (newRs.next()) {
-                    newRecordId = (UUID) newRs.getObject(1);
-                }
-            }
+            currentConsents = written.entries;
 
             // --- 5. Commit Transaction ---
             conn.commit();
 
-            UUID finalNewRecordId = newRecordId;
+            UUID finalNewRecordId = written.id;
             result =  new JSONObject();
             result.put("success", true);
             if(erasure)
@@ -1130,42 +1160,43 @@ public class Consent implements Action {
     }
 
     /**
-     * Records a new consent decision or updates an existing one by deactivating old and inserting new.
-     * This ensures consent provenance. Choices the request does not mention are kept from the principal's active record
-     * for this policy, and each purpose gets its dates and expiry (see ConsentDates).
-     * Package-private (not private) so Wallet.java can reuse it for wallet-initiated consent grants,
-     * keeping CES/ROPA registration (upsertDataPrincipal, resolveRopaEntryId) in one place.
-     * @throws SQLException if a database access error occurs.
+     * Closes statements of work done on a caller's connection. (Not PoolDB.cleanup: constructing a PoolDB borrows a
+     * connection of its own.)
      */
-    JSONObject recordConsentToDb(String userId, UUID fiduciaryId, String policyId, String policyVersion, JSONObject policy,
-                                         String jurisdiction, String languageSelected,
-                                         String consentStatusGeneral, String consentMechanism,
-                                         String ipAddress, String userAgent, JSONArray requested,
-                                         UUID appId, UUID verificationLogId,
-                                         String captureMechanism, String clientMetadataJson) throws SQLException {
-        JSONObject output = new JSONObject();
-        Connection conn = null;
+    private static void close(AutoCloseable... resources) {
+        for (AutoCloseable r : resources) {
+            if (r == null) continue;
+            try { r.close(); } catch (Exception e) { e.printStackTrace(); }
+        }
+    }
+
+    /** A record just written. */
+    static final class Written {
+        final UUID id; final JSONArray entries;
+        Written(UUID id, JSONArray entries) { this.id = id; this.entries = entries; }
+    }
+
+    /**
+     * Writes the next record on the caller's transaction, which it locks for this principal. The caller commits, and
+     * rolls back on any exception.
+     * @param origin the web address a widget record came from, else null
+     * @throws ReusedId.Refused if the ID holds current consent under another active policy
+     */
+    Written recordOn(Connection conn, String userId, UUID fiduciaryId, String policyId, String policyVersion, JSONObject policy,
+                     String jurisdiction, String languageSelected, String consentStatusGeneral, String consentMechanism,
+                     String ipAddress, String userAgent, JSONArray requested, UUID appId, UUID verificationLogId,
+                     String captureMechanism, String clientMetadataJson, String origin) throws SQLException {
         PreparedStatement pstmtDeactivate = null;
         PreparedStatement pstmtInsert = null;
         ResultSet rs = null;
-        PoolDB pool = new PoolDB();
-        boolean recorded = false;
-        JSONArray dataPointConsents;
-
         String deactivateSql = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE user_id = ? AND fiduciary_id = ? AND is_active_consent = TRUE RETURNING id";
-        String insertSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, created_at, last_updated_at, verification_log_id, ropa_entry_id, capture_mechanism, client_metadata, supersedes_record_id, app_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), ?, ?, ?, ?, ?, ?, ?::jsonb, TRUE, clock_timestamp(), clock_timestamp(), ?, ?, ?, ?::jsonb, ?, ?) RETURNING id";
+        String insertSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, created_at, last_updated_at, verification_log_id, ropa_entry_id, capture_mechanism, client_metadata, supersedes_record_id, app_id, origin) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), ?, ?, ?, ?, ?, ?, ?::jsonb, TRUE, clock_timestamp(), clock_timestamp(), ?, ?, ?, ?::jsonb, ?, ?, ?) RETURNING id";
 
         try {
-            conn = pool.getConnection();
-            conn.setAutoCommit(false); // Start transaction
-
             PrincipalLock.acquire(conn, fiduciaryId, userId);
             Instant now = Instant.now();
             String elsewhere = ReusedId.heldElsewhere(conn, fiduciaryId, userId, policyId);
-            if (elsewhere != null) {
-                conn.rollback();
-                throw new ReusedId.Refused(elsewhere);
-            }
+            if (elsewhere != null) throw new ReusedId.Refused(elsewhere);
             // Where a choice came from is the CMS's record, never the caller's claim.
             for (Object o : requested) {
                 ((JSONObject) o).remove(ConsentMerge.CARRIED_FROM);
@@ -1174,7 +1205,7 @@ public class Consent implements Action {
             PriorRecord prior = latestRecord(conn, userId, fiduciaryId, policyId);
             JSONArray previous = prior == null ? new JSONArray() : ConsentDates.completed(prior.consents, prior.createdAt);
             ConsentDates.apply(requested, previous, PolicyBlock.of(policy, languageSelected), Constants.ACTION_CONSENT_GIVEN, now);
-            dataPointConsents = prior == null || !prior.active ? requested
+            JSONArray dataPointConsents = prior == null || !prior.active ? requested
                     : ConsentMerge.merge(previous, requested, ConsentPurposes.declaredPurposes(policy, languageSelected), prior.id, prior.policyVersion);
 
             // 1. Deactivate previous active consent for this user and fiduciary
@@ -1213,6 +1244,7 @@ public class Consent implements Action {
             pstmtInsert.setString(15, clientMetadataJson);
             pstmtInsert.setObject(16, supersededId);
             pstmtInsert.setObject(17, appId);
+            pstmtInsert.setString(18, origin);
 
             int affectedRows = pstmtInsert.executeUpdate();
             if (affectedRows == 0) {
@@ -1223,22 +1255,54 @@ public class Consent implements Action {
             upsertDataPrincipal(conn, fiduciaryId, userId, consentMechanism);
 
             rs = pstmtInsert.getGeneratedKeys();
-            UUID newConsentId;
-            if (rs.next()) {
-                newConsentId = UUID.fromString(rs.getString(1));
-                output.put("consent_record_id", newConsentId.toString());
-                output.put("user_id", userId);
-                output.put("purposes_carried_over", (long) ConsentMerge.carried(dataPointConsents));
-                output.put("sync_token", JWTUtil.generateSyncToken(userId, fiduciaryId.toString()));
-                output.put("message", "Consent recorded successfully.");
-            } else {
-                throw new SQLException("Recording consent failed, no ID obtained.");
-            }
+            if (!rs.next()) throw new SQLException("Recording consent failed, no ID obtained.");
+            return new Written(UUID.fromString(rs.getString(1)), dataPointConsents);
+        } finally {
+            close(rs, pstmtInsert, pstmtDeactivate);
+        }
+    }
+
+    /**
+     * Records a new consent decision or updates an existing one by deactivating old and inserting new.
+     * This ensures consent provenance. Choices the request does not mention are kept from the principal's active record
+     * for this policy, and each purpose gets its dates and expiry (see ConsentDates).
+     * Package-private (not private) so Wallet.java can reuse it for wallet-initiated consent grants,
+     * keeping CES/ROPA registration (upsertDataPrincipal, resolveRopaEntryId) in one place.
+     * @throws SQLException if a database access error occurs.
+     */
+    JSONObject recordConsentToDb(String userId, UUID fiduciaryId, String policyId, String policyVersion, JSONObject policy,
+                                         String jurisdiction, String languageSelected,
+                                         String consentStatusGeneral, String consentMechanism,
+                                         String ipAddress, String userAgent, JSONArray requested,
+                                         UUID appId, UUID verificationLogId,
+                                         String captureMechanism, String clientMetadataJson) throws SQLException {
+        JSONObject output = new JSONObject();
+        Connection conn = null;
+        PoolDB pool = new PoolDB();
+        boolean recorded = false;
+        Written written;
+        JSONArray dataPointConsents;
+        // Only the widget keeps this mark so far; another caller cannot claim it.
+        for (Object o : requested) ((JSONObject) o).remove(ConsentMerge.SWITCHED_OFF);
+
+        try {
+            conn = pool.getConnection();
+            conn.setAutoCommit(false); // Start transaction
+
+            written = recordOn(conn, userId, fiduciaryId, policyId, policyVersion, policy, jurisdiction, languageSelected,
+                    consentStatusGeneral, consentMechanism, ipAddress, userAgent, requested, appId, verificationLogId,
+                    captureMechanism, clientMetadataJson, null);
+            dataPointConsents = written.entries;
+            output.put("consent_record_id", written.id.toString());
+            output.put("user_id", userId);
+            output.put("purposes_carried_over", (long) ConsentMerge.carried(dataPointConsents));
+            output.put("sync_token", JWTUtil.generateSyncToken(userId, fiduciaryId.toString()));
+            output.put("message", "Consent recorded successfully.");
 
             conn.commit(); // Commit transaction
 
             recorded = true;
-        } catch (SQLException e) {
+        } catch (SQLException | ReusedId.Refused e) {
             if (conn != null) {
                 try {
                     conn.rollback();
@@ -1248,8 +1312,7 @@ public class Consent implements Action {
             }
             throw e;
         } finally {
-            pool.cleanup(rs, pstmtInsert, null); // Cleanup rs and pstmtInsert
-            pool.cleanup(null, pstmtDeactivate, conn); // Cleanup pstmtDeactivate and conn
+            pool.cleanup(null, null, conn);
         }
 
         if(recorded){
@@ -1314,7 +1377,7 @@ public class Consent implements Action {
         PreparedStatement pstmt = null;
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
-        String sql = "SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent FROM consent_records WHERE user_id = ? AND fiduciary_id = ? AND is_active_consent = TRUE";
+        String sql = "SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, capture_mechanism, origin FROM consent_records WHERE user_id = ? AND fiduciary_id = ? AND is_active_consent = TRUE";
         if (policyId != null && !policyId.isEmpty()) {
             sql += " AND policy_id = ?";
         }
@@ -1339,6 +1402,8 @@ public class Consent implements Action {
                 consent.put("language_selected", rs.getString("language_selected"));
                 consent.put("consent_status_general", rs.getString("consent_status_general"));
                 consent.put("consent_mechanism", rs.getString("consent_mechanism"));
+                consent.put("capture_mechanism", rs.getString("capture_mechanism"));
+                consent.put("origin", rs.getString("origin"));
                 consent.put("ip_address", rs.getString("ip_address")); // INET is read as String
                 consent.put("user_agent", rs.getString("user_agent"));
                 consent.put("data_point_consents", new JSONParser().parse(rs.getString("data_point_consents"))); // Parse JSONB
@@ -1364,7 +1429,7 @@ public class Consent implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
         String sql = "SELECT cr.id, cr.user_id, cr.fiduciary_id, cr.policy_id, cr.policy_version, cr.timestamp, " +
-                "cr.jurisdiction, cr.language_selected, cr.consent_status_general, cr.consent_mechanism, " +
+                "cr.jurisdiction, cr.language_selected, cr.consent_status_general, cr.consent_mechanism, cr.capture_mechanism, cr.origin, " +
                 "cr.ip_address, cr.user_agent, cr.data_point_consents, cr.is_active_consent, " +
                 "cr.ropa_entry_id, re.activity_name AS ropa_activity_name " +
                 "FROM consent_records cr " +
@@ -1387,6 +1452,8 @@ public class Consent implements Action {
                 consent.put("language_selected", rs.getString("language_selected"));
                 consent.put("consent_status_general", rs.getString("consent_status_general"));
                 consent.put("consent_mechanism", rs.getString("consent_mechanism"));
+                consent.put("capture_mechanism", rs.getString("capture_mechanism"));
+                consent.put("origin", rs.getString("origin"));
                 consent.put("ip_address", rs.getString("ip_address")); // INET is read as String
                 consent.put("user_agent", rs.getString("user_agent"));
                 consent.put("data_point_consents", new JSONParser().parse(rs.getString("data_point_consents"))); // Parse JSONB
@@ -1417,7 +1484,7 @@ public class Consent implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
 
-        StringBuilder sqlBuilder = new StringBuilder("SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent FROM consent_records WHERE user_id = ? AND fiduciary_id = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?");
+        StringBuilder sqlBuilder = new StringBuilder("SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, capture_mechanism, origin FROM consent_records WHERE user_id = ? AND fiduciary_id = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?");
         List<Object> params = new ArrayList<>();
         params.add(userId);
         params.add(fiduciaryId);
@@ -1444,6 +1511,8 @@ public class Consent implements Action {
                 consent.put("language_selected", rs.getString("language_selected"));
                 consent.put("consent_status_general", rs.getString("consent_status_general"));
                 consent.put("consent_mechanism", rs.getString("consent_mechanism"));
+                consent.put("capture_mechanism", rs.getString("capture_mechanism"));
+                consent.put("origin", rs.getString("origin"));
                 consent.put("ip_address", rs.getString("ip_address"));
                 consent.put("user_agent", rs.getString("user_agent"));
                 consent.put("data_point_consents", new JSONParser().parse(rs.getString("data_point_consents")));

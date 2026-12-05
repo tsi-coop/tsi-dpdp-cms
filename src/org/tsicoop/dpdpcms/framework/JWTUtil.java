@@ -36,6 +36,10 @@ public class JWTUtil {
     private static final String TYP_MFA_CHALLENGE = "MFA_CHALLENGE";
     private static final String TYP_MFA_ENROL    = "MFA_ENROL";
     private static final String CLAIM_MFA        = "mfa";
+    private static final String TYP_WIDGET_VISITOR = "WIDGET_VISITOR";
+    private static final String CLAIM_APP        = "app";
+    /** A visitor token is renewed on each returning visit, so this is how long a visitor may stay away. */
+    private static final long VISITOR_TOKEN_EXPIRY = 31536000000L;   // 365 days
 
     /** Operator session lifetime in ms from TOKEN_TTL_MINUTES (default 480); invalid or non-positive falls back to the default. */
     public static long operatorTtlMs(String minutes) {
@@ -122,6 +126,20 @@ public class JWTUtil {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** Lets one website visitor read and change their own choices through one App's widget, and nothing else. */
+    public static String generateVisitorToken(String userId, UUID appId) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put(CLAIM_TYP, TYP_WIDGET_VISITOR);
+        claims.put(CLAIM_APP, appId.toString());
+        return createTokenObj(claims, userId, VISITOR_TOKEN_EXPIRY);
+    }
+
+    /** The visitor named by a valid visitor token issued for this App, else null. */
+    public static String getVisitorSubject(String token, UUID appId) {
+        Claims c = typedClaims(token, TYP_WIDGET_VISITOR);
+        return c != null && appId.toString().equals(c.get(CLAIM_APP)) ? c.getSubject() : null;
     }
 
     /** True if the operator session token was issued after a successful TOTP check. */

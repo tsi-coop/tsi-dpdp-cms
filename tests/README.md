@@ -294,6 +294,17 @@ Docker instance on one machine, not production hardware, network, or
 concurrent real-world traffic. "Zero leaks" and "graceful degradation"
 are true for the concurrency levels actually tried here. Tuning `maximumPoolSize=15` for your needs should give you the right result.
 
+## Widget API Refusals
+
+`widget-api-refusals.sh` checks, with `curl` against a running **test** instance, what the public widget API must
+refuse: wrong address, inactive widget or App, other functions, bad or foreign tokens, widget tokens on other paths,
+choices it may not take, and requests over the limits. It needs a website App with an activated widget; the variables
+are listed at the top of the script, and a check whose inputs are missing is reported as skipped.
+
+```bash
+CMS_URL=http://localhost:8080 APP_ID=<uuid> ORIGIN=https://www.example.com PURPOSE=<id> POLICY_VERSION=1.0 tests/widget-api-refusals.sh
+```
+
 ## Production setup rehearsal
 
 `prod-setup-test.sh` follows the Docker steps of the [Production Deployment Guide](../docs/guides/production-deployment-guide.md) on one machine, so you can check the guide (and your Docker host) before touching a real server. It works in a throwaway copy of the repo, with its own container names, throwaway secrets and host port 18080 (15432 for the bundled database). Your real `.env`, volumes and containers are not touched.
@@ -344,6 +355,8 @@ mvn test
   close) needs the same database variables and `db/31`. It moves the `retention_baseline` date.
 - `PolicyAdditionsDbTest` (legal basis types, "ask everyone again" through activation, what `get_active_consent` says
   needs an answer, non-consent purposes in `validate_consent` and the wallet) needs the same database variables and `db/32`.
+- `WidgetDbTest` (widget set-up and activation, what the public widget API takes and refuses, withdrawals, retries,
+  concurrent saves, limits) needs the same database variables and `db/33`.
 - `PersonaDbTest` (persona list, one active policy per persona, `link_user` across policies) needs the same database
   variables and `db/29`.
 - `NominationsDbTest` (s.14 nominations) and `PurposeLifecycleDbTest` (closing a purpose, the closed-grant refusal, purge action,

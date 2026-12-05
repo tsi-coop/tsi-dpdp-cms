@@ -458,7 +458,7 @@ public class JobManager implements ServletContextListener {
         // Define SQL based on subtype
         switch (subtype.toUpperCase()) {
             case "CONSENT":
-                sql = "SELECT user_id as principal, policy_id, jurisdiction, language_selected as language, consent_mechanism as action, ip_address, user_agent, data_point_consents as consents, is_active_consent as active, created_at, last_updated_at, verification_log_id FROM consent_records WHERE fiduciary_id=? AND timestamp BETWEEN ? AND ?";
+                sql = "SELECT user_id as principal, policy_id, jurisdiction, language_selected as language, consent_mechanism as action, capture_mechanism, origin as web_address, ip_address, user_agent, data_point_consents as consents, is_active_consent as active, created_at, last_updated_at, verification_log_id FROM consent_records WHERE fiduciary_id=? AND timestamp BETWEEN ? AND ?";
                 break;
             case "PRINCIPAL":
                 sql = "SELECT user_id as principal, created_at, last_consent_mechanism as last_action, last_ces_run FROM data_principal WHERE fiduciary_id=? AND created_at BETWEEN ? AND ?";

@@ -21,3 +21,4 @@
 
 /api/v1/rights=org.tsicoop.dpdpcms.service.v1.Rights
 /api/v1/purpose=org.tsicoop.dpdpcms.service.v1.Purpose
+/api/v1/widget=org.tsicoop.dpdpcms.service.v1.Widget

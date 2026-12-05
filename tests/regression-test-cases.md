@@ -1194,3 +1194,24 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Expected Result:** The reason is required; the purpose shows as information with no switch in both, and its tagged scripts run in the demo.
 **Automated:** none
 **Last Verified:** 2026-12-05 · pass (headless Chrome; the wallet screens were drawn from sample data, not a loaded consent file)
+
+### TC-V06-44: Widget set-up and activation
+**Type:** API · **Priority:** High
+**Steps:** As DPO, Operator and another fiduciary's DPO, read and save a website App's widget; activate without a declaration, a web address, a visitor link or a language's labels; supply the labels; save a change that would break an active widget; deactivate.
+**Expected Result:** Only the DPO of the fiduciary (and the Admin) writes; each missing condition is named; unsafe branding is refused; changes are audited.
+**Automated:** `WidgetDbTest`, `WidgetRulesTest`, `AccessControlTest`
+**Last Verified:** 2026-12-05 · pass (JUnit)
+
+### TC-V06-45: Anonymous visitor consent
+**Type:** API · **Priority:** Critical
+**Steps:** From a listed address, read the notice, save, read back, switch a purpose off, retry a save with the same `request_id`, save from several tabs at once, publish a new version, relink the App.
+**Expected Result:** The server names the visitor; the withdrawal matches `withdraw_consent`; retries write nothing more; one active record; an "off" is never lost; no notifications to the visitor.
+**Automated:** `WidgetDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit; record, read and off repeated with `curl` against a running instance)
+
+### TC-V06-46: What the widget API refuses
+**Type:** Security · **Priority:** Critical
+**Steps:** Run `tests/widget-api-refusals.sh` with all optional inputs against a test instance.
+**Expected Result:** Every check passes.
+**Automated:** `tests/widget-api-refusals.sh`, `WidgetDbTest`, `WidgetFrameworkTest`
+**Last Verified:** 2026-12-05 · pass (45 of 45 script checks against a running instance)

@@ -760,6 +760,23 @@ public class CESService {
         new Audit().logEventAsync(principalId, UUID.fromString(fiduciaryId), "SYSTEM", null, Constants.EVENT_PURGE_INITIATED, auditContext.toJSONString());
     }
 
+    private boolean isAnonymousVisitor(String fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        PreparedStatement p = null;
+        ResultSet r = null;
+        try {
+            conn = pool.getConnection();
+            p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND principal_type = 'ANONYMOUS'");
+            p.setObject(1, UUID.fromString(fiduciaryId));
+            p.setString(2, userId);
+            r = p.executeQuery();
+            return r.next();
+        } finally {
+            pool.cleanup(r, p, conn);
+        }
+    }
+
     /**
      * Inserts a new notification record into the database.
      * Follows the specific parameter-based style and try-finally cleanup.
@@ -782,6 +799,12 @@ public class CESService {
                                          String notificationType,
                                          UUID breachId) throws SQLException {
         JSONObject response = new JSONObject();
+        // A website visitor the CMS named itself has nowhere to receive a notice.
+        if ("PRINCIPAL".equals(recipientType) && isAnonymousVisitor(fiduciaryId, recipientId)) {
+            response.put("success", true);
+            response.put("skipped", "ANONYMOUS_VISITOR");
+            return response;
+        }
         JSONObject messages = resolveNotificationMessages(fiduciaryId, notificationType);
         String sql = "INSERT INTO notifications (recipient_type, recipient_id, fiduciary_id, notification_type, message_snapshot, breach_id) " +
                 "VALUES (?, ?, ?, ?, ?::jsonb, ?) RETURNING id, created_at";

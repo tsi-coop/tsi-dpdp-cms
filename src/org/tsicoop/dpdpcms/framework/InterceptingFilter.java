@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.json.simple.JSONObject; // For parsing input in validateRequestFunc
 import org.tsicoop.dpdpcms.service.v1.Job;
 import org.tsicoop.dpdpcms.service.v1.Wallet;
+import org.tsicoop.dpdpcms.service.v1.WidgetPublic;
 
 import java.io.IOException;
 import java.util.*;
@@ -28,6 +29,8 @@ public class InterceptingFilter implements Filter {
             "request_principal_otp"
     ));
     private static final String API_PREFIX = "/api/v1/"; // Assuming API paths are /api/v1/user, /api/v1/policy etc.
+    /** The hosted widget's public path, {@code /api/v1/widget/{app_id}}. The console's widget service is /api/v1/admin/widget. */
+    private static final String WIDGET_PREFIX = API_PREFIX + "widget/";
 
     // Whitelist of _func values allowed for client API calls
     private static final Set<String> CLIENT_ALLOWED_FUNCS = new HashSet<>(Arrays.asList(
@@ -150,6 +153,13 @@ public class InterceptingFilter implements Filter {
         String method = req.getMethod();
         String uri = req.getRequestURI();
         String servletPath = req.getServletPath(); // e.g., /api/v1/user, /api/v1/policy
+
+        // The widget path is called by browsers on other websites, with no key. It sets its own headers (CORS follows the
+        // App's web addresses, not ALLOWED_ORIGINS) and does its own checks, so it must be taken before everything else.
+        if (uri.startsWith(WIDGET_PREFIX)) {
+            WidgetPublic.serve(req, res, uri.substring(WIDGET_PREFIX.length()));
+            return;
+        }
 
         // CORS - origin driven by environment; defaults to deny-all if unset
         String allowedOrigin = System.getenv("ALLOWED_ORIGINS");

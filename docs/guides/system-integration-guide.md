@@ -47,6 +47,31 @@ Every `_func` below requires one of three scopes, enforced on every call against
 
 This is enforced today, not aspirational - request only the scopes your integration actually needs when your fiduciary's admin issues your App's key. A processor that only validates consent, for instance, needs `READ` alone.
 
+### Website widget API (no hosted script yet)
+
+For a website App, the CMS can take consent straight from the browser, with no API key and no backend. The hosted script that will use this is not released yet; the API below is.
+
+Set-up: the administrator makes the App a website with its web addresses, the DPO links its visitor purposes, then the DPO calls `/api/v1/admin/widget` with `save_widget` (optional) and `activate_widget` (`"not_directed_at_children": true`). Every language of the policy needs the widget's interface labels, from the policy or from `save_widget`; `get_widget` lists what is missing.
+
+The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application/json` from a listed address:
+
+| `_func` | Request | Answer |
+|---|---|---|
+| `get_config` | `language` (optional); header `X-Widget-Token` if held | `policy` (linked purposes only), `branding`, `cleanup`; with a token, `visitor`: choices, `needs_answer`, a renewed token |
+| `record_consent` | `choices: [{"purpose_id","granted"}]`, `policy_version`, `action` (`accept_all`, `essential_only`, `preferences`), `request_id` (new for each save, 16-64 characters), `language`; header `X-Widget-Token` after the first save | `choices`, `withdrawn`, `visitor_token` |
+| `get_consent` | header `X-Widget-Token` | `choices`, `policy_version`, `needs_answer` |
+
+```bash
+curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://www.example.com' -H 'Content-Type: application/json' \
+  -d '{"_func":"record_consent","choices":[{"purpose_id":"purpose_newsletter","granted":true}],"policy_version":"1.0","language":"en","action":"preferences","request_id":"a-new-random-value-0001"}'
+```
+
+- The server creates the visitor on the first save. Keep `visitor_token`; a lost token means a new visitor.
+- Only consent purposes take a choice. Switching a "yes" off is a withdrawal, and is accepted even on an old `policy_version`; other changes on an old version get `409`.
+- If a save mixes a withdrawal with something refused, the withdrawal is applied and the answer carries the refusal's status with `success: false` and `withdrawn`.
+- `401`: drop the token and start again. `403`: not available for this address, purpose or function. `429`: slow down.
+- The origin check stops other websites using a visitor's browser. It cannot stop a script outside a browser from sending a listed origin, so treat anonymous records as weak evidence.
+
 ## 4. Routing
 
 Each resource is one endpoint; which operation runs is chosen by the `_func` field in the JSON body, not the URL path:
