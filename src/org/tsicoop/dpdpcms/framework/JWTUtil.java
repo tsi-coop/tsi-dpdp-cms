@@ -38,6 +38,9 @@ public class JWTUtil {
     private static final String CLAIM_MFA        = "mfa";
     private static final String TYP_WIDGET_VISITOR = "WIDGET_VISITOR";
     private static final String CLAIM_APP        = "app";
+    private static final String TYP_WIDGET_USER  = "WIDGET_USER";
+    private static final long WIDGET_USER_TOKEN_EXPIRY = 30 * 60_000L;
+    public static final long WIDGET_USER_TOKEN_SECONDS = WIDGET_USER_TOKEN_EXPIRY / 1000;
     /** A visitor token is renewed on each returning visit, so this is how long a visitor may stay away. */
     private static final long VISITOR_TOKEN_EXPIRY = 31536000000L;   // 365 days
 
@@ -139,6 +142,20 @@ public class JWTUtil {
     /** The visitor named by a valid visitor token issued for this App, else null. */
     public static String getVisitorSubject(String token, UUID appId) {
         Claims c = typedClaims(token, TYP_WIDGET_VISITOR);
+        return c != null && appId.toString().equals(c.get(CLAIM_APP)) ? c.getSubject() : null;
+    }
+
+    /** Issued to a website's backend for its signed-in user: that user's choices through that App's widget, for 30 minutes. */
+    public static String generateWidgetUserToken(String userId, UUID appId) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put(CLAIM_TYP, TYP_WIDGET_USER);
+        claims.put(CLAIM_APP, appId.toString());
+        return createTokenObj(claims, userId, WIDGET_USER_TOKEN_EXPIRY);
+    }
+
+    /** The user named by a valid widget user token issued for this App, else null. */
+    public static String getWidgetUserSubject(String token, UUID appId) {
+        Claims c = typedClaims(token, TYP_WIDGET_USER);
         return c != null && appId.toString().equals(c.get(CLAIM_APP)) ? c.getSubject() : null;
     }
 

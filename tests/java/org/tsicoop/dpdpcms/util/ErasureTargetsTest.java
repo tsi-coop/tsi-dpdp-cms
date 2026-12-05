@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 class ErasureTargetsTest {
     /** Column names that hold a principal's identity. recipient_id counts only on notifications (it also holds DPO and app ids elsewhere). */
-    private static final Set<String> PRINCIPAL_COLUMNS = Set.of("user_id", "guardian_id", "guardian_principal_id", "child_principal_id", "subject_principal_id");
+    private static final Set<String> PRINCIPAL_COLUMNS = Set.of("user_id", "guardian_id", "guardian_principal_id", "child_principal_id", "subject_principal_id", "transferred_to_user_id");
     private static final Pattern CREATE = Pattern.compile("CREATE TABLE(?: IF NOT EXISTS)?\\s+(\\w+)\\s*\\((.*?)\\n\\);", Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
     private static final Pattern ADD_COLUMN = Pattern.compile("ALTER TABLE\\s+(\\w+)\\s+ADD COLUMN(?: IF NOT EXISTS)?\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
 

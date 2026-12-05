@@ -72,7 +72,9 @@ public final class AccessMap {
         m.put("consent.get_active_consent", "consents:read");
         m.put("consent.get_withdrawal_implications", "consents:read");
         m.put("consent.get_consent_record_details", "consents:read");
+        m.put("consent.issue_widget_token", "consents:write");
         m.put("consent.link_user", "consents:write");
+        m.put("consent.transfer_visitor_consent", "consents:write");
         m.put("consent.list_consent_history", "consents:read");
         m.put("consent.list_principals", "consents:read");
         m.put("consent.minor_guardian_audit", "consents:read");

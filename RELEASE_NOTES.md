@@ -2,13 +2,15 @@
 
 ### Unreleased
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql` and `db/33_widget.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql` and `db/34_visitor_transfer.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
 
-**Website consent widget (anonymous visitors)**
-- A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. Example: `examples/integration/website-widget`. Sign-in support is not built yet.
+**Website consent widget**
+- A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. Example: `examples/integration/website-widget`.
 - A new public path, `/api/v1/widget/{app_id}`, lets a browser on a website's listed address read the notice and record an anonymous visitor's choices, with no API key. It answers only for a website App whose widget has been activated.
 - The widget is set up through the console API (`/api/v1/admin/widget`; new permissions `widget:read` and `widget:write`). **There is no console screen yet**, so nothing changes unless you call these APIs.
+- **Signed-in users:** the website's backend calls the new client function `issue_widget_token` and its page passes the token to the widget. The visitor's choices are then copied to the user, without a prompt, for the purposes the DPO paired; only unanswered purposes are asked. Copying never switches on something the user had switched off. Apps with their own interface can use `transfer_visitor_consent`. Both need the `WRITE` scope.
+- Client `record_consent` now keeps `switched_off_individually` on a "no" (before, it was dropped).
 - Switching a purpose off goes through the same path as `withdraw_consent`. Anonymous visitors are sent no notifications.
 - Consent history and the consent export now show the capture mechanism and, for widget records, the web address.
 - Behind a reverse proxy, set `TRUSTED_PROXY`, or all visitors count as one address against the widget's limits.

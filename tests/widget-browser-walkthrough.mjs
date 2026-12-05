@@ -5,7 +5,10 @@
  *
  * Set-up: a website App whose address is SITE_URL, linked (visitor) to purpose_site_essential, purpose_analytics and
  * purpose_marketing of the sample website policy, widget activated, with the cookies demo_analytics and demo_marketing
- * listed for clearing. Raise the widget limits on the test instance (WIDGET_ADDRESS_PER_MINUTE=1000).
+ * listed for clearing. For signing in, the App also has a signed-in link to the sample customer policy
+ * (examples/policy/website/website_customer_v1.json), all four purposes, with customer_analytics paired with
+ * purpose_analytics and customer_marketing with purpose_marketing, the widget serves both audiences, and the example
+ * server is started with the App's API_KEY and API_SECRET. Raise the widget limits on the test instance (WIDGET_ADDRESS_PER_MINUTE=1000).
  *
  * Required: CMS_URL, SITE_URL (e.g. http://localhost:3555), APP_ID
  * Optional (a part whose inputs are missing is reported as SKIP):
@@ -13,6 +16,7 @@
  *   ADMIN_TOKEN, CONSOLE_ORIGIN   DPO console token (deactivating the widget)
  *   PSQL, POLICY_ID, FIDUCIARY_ID command running SQL from stdin, to publish new policy versions
  *   CMS_STOP, CMS_START       shell commands that really stop and start the CMS
+ *   API_KEY, API_SECRET       the App's key (signing in, and changes made through the client API)
  *   CHROME                    browser command (default google-chrome); SHOTS: folder for screenshots
  */
 import { spawn, execSync } from 'node:child_process';
@@ -111,6 +115,134 @@ async function shot(name) {
   fs.writeFileSync(path.join(env.SHOTS, name + '.png'), Buffer.from(r.data, 'base64'));
 }
 const forget = async () => { await js(`localStorage.clear(); sessionStorage.clear()`); await send('Network.clearBrowserCookies'); };
+
+async function signingIn() {
+  section('signing in');
+  if (!(env.API_KEY && env.API_SECRET)) { skip('signing in (API_KEY, API_SECRET)'); return; }
+  const USER_KEY = 'dpdp_widget_user_' + env.APP_ID;
+  const client = async body => {
+    const r = await fetch(env.CMS_URL + '/api/v1/client/consent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-Key': env.API_KEY, 'X-API-Secret': env.API_SECRET }, body: JSON.stringify(body) });
+    return { status: r.status, data: await r.json() };
+  };
+  const run = Date.now().toString(36);
+  const record = async user => (await client({ _func: 'get_active_consent', user_id: 'demo-' + user })).data;
+  const holds = async user => Object.fromEntries(((await record(user)).data_point_consents || []).map(e => [e.data_point_id, e.consent_granted]));
+  const userStore = () => js(`JSON.parse(localStorage.getItem('${USER_KEY}') || 'null')`);
+  const userSettled = () => until(`(() => { const s = JSON.parse(localStorage.getItem('${USER_KEY}') || 'null'); return !!s && !!s.confirmedAt && s.queue.length === 0; })()`);
+  const account = () => open(SITE + '/account.html');
+  const signIn = async user => {
+    await open(SITE + '/signin.html');
+    await js(`(() => { document.querySelector('input[name=user]').value = '${user}'; document.querySelector('form').requestSubmit(); })()`);
+    await until(`location.pathname === '/account.html' && document.readyState === 'complete'`);
+    await userSettled();
+  };
+  const signOut = async () => {
+    await js(`document.getElementById('signout').click()`);
+    await until(`location.pathname === '/' && document.readyState === 'complete' && !location.search`);
+    await sleep(500);
+  };
+  const asking = () => js(inShadow(`return [...r.querySelectorAll('#asking li')].map(n => n.textContent)`));
+  const fresh = async () => { await reload(); await forget(); await reload(); await until(inShadow(`return !!r.querySelector('.bar')`)); };
+  const choose = async (...ids) => { await click('#manage'); await until(inShadow(`return !!r.querySelector('.box')`)); for (const id of ids) await toggle(id); await click('#save'); await settled(); };
+
+  const ann = 'ann-' + run;
+  await fresh();
+  await choose('purpose_analytics');                       // analytics on, marketing left off
+  await until(`!!(window.demoRan && window.demoRan.analytics)`);
+  const visitorToken = (await stored()).token;
+  await signIn(ann);
+  check(await until(`!!(window.demoRan && window.demoRan.analytics && window.demoRan.essential)`), 'the visitor\'s "yes" runs the same tag for the signed-in user, and what needs no consent runs');
+  check(!(await ran('marketing')), 'what the visitor left off stays off');
+  check(await until(inShadow(`return !!r.querySelector('#asking')`)), 'a banner asks the user something');
+  let list = await asking();
+  check(list.length === 1 && list[0] === 'Recommendations for You', 'only the unanswered purpose is asked', list);
+  await shot('signed-in');
+  let held = await holds(ann);
+  check(held.customer_analytics === true && held.customer_marketing === false && !('customer_recommendations' in held), 'the choices are on the user\'s record', held);
+  check((await record(ann)).capture_mechanism === 'TRANSFERRED_FROM_VISITOR', 'marked as copied from the visitor');
+  check(!(await stored()).token, 'the visitor token is gone from the browser');
+  check((await api({ _func: 'get_consent' }, visitorToken)).status === 401, 'and the CMS refuses it');
+  await click('#accept'); await userSettled(); await sleep(300);
+  held = await holds(ann);
+  check(held.customer_recommendations === true && held.customer_marketing === false, '"Accept all" answers only what was asked', held);
+  await account();
+  await until(`!!(window.demoRan && window.demoRan.analytics)`); await sleep(500);
+  check(!(await barShown()), 'nothing left to ask');
+
+  await client({ _func: 'withdraw_consent', user_id: 'demo-' + ann, policy_id: (await record(ann)).policy_id, purpose_ids: ['customer_analytics'] });
+  await account(); await userSettled(); await sleep(800);
+  check(await ran('essential') && !(await ran('analytics')), 'switched off through the client API: the next page does not run its script');
+
+  await openSettings(); await toggle('customer_marketing'); await click('#save');
+  check(await until(`!!(window.demoRan && window.demoRan.marketing)`), 'switched on by the signed-in user, it runs once recorded');
+  await userSettled();
+  await block(true);
+  await account();
+  check(await until(`!!(window.demoRan && window.demoRan.marketing)`), 'with the CMS unreachable, the user\'s copy confirmed within 24 hours is used');
+  await openSettings(); await toggle('customer_marketing'); await click('#save');
+  check(await until(`document.readyState === 'complete' && window.demoRan && window.demoRan.essential && !window.demoRan.marketing`), 'the user\'s "off" applies at once');
+  await block(false);
+  await account(); await userSettled(); await sleep(500);
+  check((await holds(ann)).customer_marketing === false, 'and arrives once the CMS is back');
+
+  await client({ _func: 'record_consent', user_id: 'demo-' + ann, policy_id: (await record(ann)).policy_id, data_point_consents: [{ data_point_id: 'customer_analytics', consent_granted: true, purpose_agreed_to: 'Analytics', timestamp_updated: new Date().toISOString() }] });
+  await account(); await userSettled();
+  await until(`!!(window.demoRan && window.demoRan.analytics)`);
+  await signOut();
+  check(!(await userStore()), 'sign-out forgets the user');
+  check(await until(inShadow(`return !!r.querySelector('.bar')`)) && !(await ran('analytics')) && !(await cookie('analytics')), 'the browser starts again as a new visitor, with the cookies cleared');
+
+  await click('#essential'); await settled();
+  await signIn(ann); await sleep(500);
+  check((await holds(ann)).customer_analytics === true && await ran('analytics'), '"Essential only" as a visitor leaves the user\'s "yes"');
+  await signOut();
+  await until(inShadow(`return !!r.querySelector('.bar')`));
+  await click('#accept'); await settled();
+  await sleep(300);
+  await openSettings(); await toggle('purpose_analytics'); await click('#save'); await sleep(500); await settled();
+  await signIn(ann); await sleep(800);
+  held = await holds(ann);
+  check(held.customer_analytics === false && !(await ran('analytics')), 'one purpose switched off as a visitor is withdrawn at sign-in', held);
+  check(held.customer_marketing === false, 'a visitor "yes" does not switch on what the user has off', held);
+  await signOut();
+
+  const bob = 'bob-' + run;
+  await signIn(bob);
+  check(await until(inShadow(`return !!r.querySelector('#asking')`)), 'another user of the browser is asked');
+  list = await asking();
+  check(list.length === 3 && !(await ran('analytics')), 'about everything, having nothing from the user before', list);
+
+  // Signing in within a page that was not rendered for a signed-in user.
+  const cal = 'cal-' + run;
+  const policyId = (await record(ann)).policy_id;
+  await client({ _func: 'record_consent', user_id: 'demo-' + cal, policy_id: policyId, data_point_consents: [{ data_point_id: 'customer_marketing', consent_granted: false, purpose_agreed_to: 'Marketing', timestamp_updated: new Date().toISOString() }] });
+  await signOut(); await fresh(); await click('#accept'); await settled(); await reload();
+  await until(`!!(window.demoRan && window.demoRan.marketing)`);
+  const token = (await client({ _func: 'issue_widget_token', user_id: 'demo-' + cal })).data.widget_token;
+  await js(`window.beforeIdentify = true; window.DPDPConsent.identify('${token}')`);
+  check(await until(`!window.beforeIdentify && document.readyState === 'complete'`), 'a script that ran as a visitor and is off for the user makes the page load again');
+  await sleep(4000);
+  await js(`window.settledPage = true`); await sleep(3000);
+  check(await js(`window.settledPage === true`), 'once, not over and over');
+  check((await holds(cal)).customer_marketing === false, 'the user\'s "no" stands');
+  await js(`window.DPDPConsent.reset()`); await sleep(1500);
+
+  if (env.PSQL && env.FIDUCIARY_ID) {
+    const kid = 'kid-' + run;
+    await client({ _func: 'record_consent', user_id: 'demo-' + kid, policy_id: policyId, data_point_consents: [{ data_point_id: 'customer_marketing', consent_granted: true, purpose_agreed_to: 'Marketing', timestamp_updated: new Date().toISOString() }] });
+    execSync(env.PSQL, { input: `UPDATE data_principal SET age_category = 'MINOR' WHERE fiduciary_id = '${env.FIDUCIARY_ID}' AND user_id = 'demo-${kid}';` });
+    await fresh();
+    await signIn(kid);
+    check(await until(inShadow(`return !!r.querySelector('#dismiss') && !r.querySelector('#accept')`)), 'a child is not offered "Accept all"');
+    check(await js(inShadow(`return r.querySelector('.bar').textContent.includes('parent or guardian')`)), 'and is told about the guardian');
+    await openSettings();
+    check(await js(inShadow(`return r.querySelector('input[data-purpose="customer_analytics"]').disabled && !r.querySelector('input[data-purpose="customer_marketing"]').disabled`)), 'only what is on can be changed');
+    await shot('guardian');
+    await toggle('customer_marketing'); await click('#save'); await userSettled(); await sleep(500);
+    check((await holds(kid)).customer_marketing === false, 'and a withdrawal is taken');
+    await signOut();
+  } else skip('a child signed in (PSQL, FIDUCIARY_ID)');
+}
 
 async function walk() {
   await connect();
@@ -308,6 +440,8 @@ async function walk() {
     await reload(); await settled();
     check((await onServer()).purpose_marketing === false, 'the "off" is delivered once the CMS is back');
   } else skip('real outage (CMS_STOP, CMS_START)');
+
+  await signingIn();
 
   section('page health');
   check(violations.length === 0, 'no Content Security Policy violations', violations.slice(0, 3));

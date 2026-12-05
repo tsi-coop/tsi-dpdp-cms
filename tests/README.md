@@ -299,7 +299,7 @@ are true for the concurrency levels actually tried here. Tuning `maximumPoolSize
 `widget-browser-walkthrough.mjs` drives headless Chrome (Node 22+, no packages) through the hosted widget on
 [`examples/integration/website-widget`](../examples/integration/website-widget/) against a running **test** instance:
 first visit, keyboard only, withdrawal, an unreachable and a slow CMS, the 24-hour rule, languages, new policy
-versions, refusals and the Content Security Policy. The variables and the App set-up it expects are at the top of the
+versions, refusals, the Content Security Policy and, given the App's key, signing in and out. The variables and the App set-up it expects are at the top of the
 file; parts whose inputs are missing are skipped.
 
 ```bash
@@ -309,7 +309,7 @@ CMS_URL=http://localhost:8080 SITE_URL=http://localhost:3555 APP_ID=<uuid> node 
 ## Widget API Refusals
 
 `widget-api-refusals.sh` checks, with `curl` against a running **test** instance, what the public widget API must
-refuse: wrong address, inactive widget or App, other functions, bad or foreign tokens, widget tokens on other paths,
+refuse: wrong address, inactive widget or App, other functions, bad or foreign tokens, widget tokens (visitor and user) on other paths,
 choices it may not take, and requests over the limits. It needs a website App with an activated widget; the variables
 are listed at the top of the script, and a check whose inputs are missing is reported as skipped.
 
@@ -368,7 +368,8 @@ mvn test
 - `PolicyAdditionsDbTest` (legal basis types, "ask everyone again" through activation, what `get_active_consent` says
   needs an answer, non-consent purposes in `validate_consent` and the wallet) needs the same database variables and `db/32`.
 - `WidgetDbTest` (widget set-up and activation, what the public widget API takes and refuses, withdrawals, retries,
-  concurrent saves, limits) needs the same database variables and `db/33`.
+  concurrent saves, limits, user tokens, copying visitor choices at sign-in, children) needs the same database variables
+  and `db/34`. `TransferRulesTest` (the copy table) needs none.
 - `PersonaDbTest` (persona list, one active policy per persona, `link_user` across policies) needs the same database
   variables and `db/29`.
 - `NominationsDbTest` (s.14 nominations) and `PurposeLifecycleDbTest` (closing a purpose, the closed-grant refusal, purge action,

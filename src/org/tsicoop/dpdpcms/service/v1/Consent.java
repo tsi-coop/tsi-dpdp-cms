@@ -349,6 +349,12 @@ public class Consent implements Action {
                             minorGuardianAudit(fiduciaryId, Boolean.TRUE.equals(input.get("active_only")), auditLimit));
                     break;
 
+                case "issue_widget_token":
+                    SignInTransfer.issueToken(input, req, res);
+                    break;
+                case "transfer_visitor_consent":
+                    SignInTransfer.transferForApp(input, req, res);
+                    break;
                 case "link_user": // Used to link anonymous ID to authenticated ID
                     String anonymousUserId = (String) input.get("anonymous_user_id");
                     String authenticatedUserId = (String) input.get("authenticated_user_id");
@@ -1186,6 +1192,15 @@ public class Consent implements Action {
                      String jurisdiction, String languageSelected, String consentStatusGeneral, String consentMechanism,
                      String ipAddress, String userAgent, JSONArray requested, UUID appId, UUID verificationLogId,
                      String captureMechanism, String clientMetadataJson, String origin) throws SQLException {
+        return recordOn(conn, userId, fiduciaryId, policyId, policyVersion, policy, jurisdiction, languageSelected, consentStatusGeneral,
+                consentMechanism, ipAddress, userAgent, requested, appId, verificationLogId, captureMechanism, clientMetadataJson, origin, Map.of());
+    }
+
+    /** @param collectedSince see {@link ConsentDates#apply}: for choices copied from a visitor */
+    Written recordOn(Connection conn, String userId, UUID fiduciaryId, String policyId, String policyVersion, JSONObject policy,
+                     String jurisdiction, String languageSelected, String consentStatusGeneral, String consentMechanism,
+                     String ipAddress, String userAgent, JSONArray requested, UUID appId, UUID verificationLogId,
+                     String captureMechanism, String clientMetadataJson, String origin, Map<Object, String> collectedSince) throws SQLException {
         PreparedStatement pstmtDeactivate = null;
         PreparedStatement pstmtInsert = null;
         ResultSet rs = null;
@@ -1204,7 +1219,8 @@ public class Consent implements Action {
             }
             PriorRecord prior = latestRecord(conn, userId, fiduciaryId, policyId);
             JSONArray previous = prior == null ? new JSONArray() : ConsentDates.completed(prior.consents, prior.createdAt);
-            ConsentDates.apply(requested, previous, PolicyBlock.of(policy, languageSelected), Constants.ACTION_CONSENT_GIVEN, now);
+            ConsentDates.apply(requested, previous, PolicyBlock.of(policy, languageSelected), Constants.ACTION_CONSENT_GIVEN, now, collectedSince);
+            keepSwitchedOff(requested, previous);
             JSONArray dataPointConsents = prior == null || !prior.active ? requested
                     : ConsentMerge.merge(previous, requested, ConsentPurposes.declaredPurposes(policy, languageSelected), prior.id, prior.policyVersion);
 
@@ -1262,6 +1278,20 @@ public class Consent implements Action {
         }
     }
 
+    /** The mark on a "no" stays until the purpose is switched on again. */
+    @SuppressWarnings("unchecked")
+    private static void keepSwitchedOff(JSONArray requested, JSONArray previous) {
+        java.util.Set<Object> marked = new java.util.HashSet<>();
+        for (Object o : previous) {
+            JSONObject e = (JSONObject) o;
+            if (!Boolean.TRUE.equals(e.get("consent_granted")) && Boolean.TRUE.equals(e.get(ConsentMerge.SWITCHED_OFF))) marked.add(e.get("data_point_id"));
+        }
+        for (Object o : requested) {
+            JSONObject e = (JSONObject) o;
+            if (!Boolean.TRUE.equals(e.get("consent_granted")) && marked.contains(e.get("data_point_id"))) e.put(ConsentMerge.SWITCHED_OFF, true);
+        }
+    }
+
     /**
      * Records a new consent decision or updates an existing one by deactivating old and inserting new.
      * This ensures consent provenance. Choices the request does not mention are kept from the principal's active record
@@ -1282,8 +1312,12 @@ public class Consent implements Action {
         boolean recorded = false;
         Written written;
         JSONArray dataPointConsents;
-        // Only the widget keeps this mark so far; another caller cannot claim it.
-        for (Object o : requested) ((JSONObject) o).remove(ConsentMerge.SWITCHED_OFF);
+        for (Object o : requested) {
+            JSONObject e = (JSONObject) o;
+            // An application may say that the person turned this one purpose off themselves; on a "yes" it means nothing.
+            if (!Boolean.TRUE.equals(e.get(ConsentMerge.SWITCHED_OFF)) || !Boolean.FALSE.equals(e.get("consent_granted"))) e.remove(ConsentMerge.SWITCHED_OFF);
+            for (String key : new String[]{ConsentMerge.TRANSFERRED_FROM, ConsentMerge.GIVEN_ON_POLICY, ConsentMerge.GIVEN_ON_VERSION, ConsentMerge.GIVEN_IN_LANGUAGE}) e.remove(key);
+        }
 
         try {
             conn = pool.getConnection();
@@ -1377,7 +1411,7 @@ public class Consent implements Action {
         PreparedStatement pstmt = null;
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
-        String sql = "SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, capture_mechanism, origin FROM consent_records WHERE user_id = ? AND fiduciary_id = ? AND is_active_consent = TRUE";
+        String sql = "SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, capture_mechanism, origin, source_record_id FROM consent_records WHERE user_id = ? AND fiduciary_id = ? AND is_active_consent = TRUE";
         if (policyId != null && !policyId.isEmpty()) {
             sql += " AND policy_id = ?";
         }
@@ -1404,6 +1438,7 @@ public class Consent implements Action {
                 consent.put("consent_mechanism", rs.getString("consent_mechanism"));
                 consent.put("capture_mechanism", rs.getString("capture_mechanism"));
                 consent.put("origin", rs.getString("origin"));
+                consent.put("source_record_id", rs.getString("source_record_id"));
                 consent.put("ip_address", rs.getString("ip_address")); // INET is read as String
                 consent.put("user_agent", rs.getString("user_agent"));
                 consent.put("data_point_consents", new JSONParser().parse(rs.getString("data_point_consents"))); // Parse JSONB
@@ -1429,7 +1464,7 @@ public class Consent implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
         String sql = "SELECT cr.id, cr.user_id, cr.fiduciary_id, cr.policy_id, cr.policy_version, cr.timestamp, " +
-                "cr.jurisdiction, cr.language_selected, cr.consent_status_general, cr.consent_mechanism, cr.capture_mechanism, cr.origin, " +
+                "cr.jurisdiction, cr.language_selected, cr.consent_status_general, cr.consent_mechanism, cr.capture_mechanism, cr.origin, cr.source_record_id, " +
                 "cr.ip_address, cr.user_agent, cr.data_point_consents, cr.is_active_consent, " +
                 "cr.ropa_entry_id, re.activity_name AS ropa_activity_name " +
                 "FROM consent_records cr " +
@@ -1454,6 +1489,7 @@ public class Consent implements Action {
                 consent.put("consent_mechanism", rs.getString("consent_mechanism"));
                 consent.put("capture_mechanism", rs.getString("capture_mechanism"));
                 consent.put("origin", rs.getString("origin"));
+                consent.put("source_record_id", rs.getString("source_record_id"));
                 consent.put("ip_address", rs.getString("ip_address")); // INET is read as String
                 consent.put("user_agent", rs.getString("user_agent"));
                 consent.put("data_point_consents", new JSONParser().parse(rs.getString("data_point_consents"))); // Parse JSONB
@@ -1484,7 +1520,7 @@ public class Consent implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
 
-        StringBuilder sqlBuilder = new StringBuilder("SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, capture_mechanism, origin FROM consent_records WHERE user_id = ? AND fiduciary_id = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?");
+        StringBuilder sqlBuilder = new StringBuilder("SELECT id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, user_agent, data_point_consents, is_active_consent, capture_mechanism, origin, source_record_id FROM consent_records WHERE user_id = ? AND fiduciary_id = ? ORDER BY timestamp DESC LIMIT ? OFFSET ?");
         List<Object> params = new ArrayList<>();
         params.add(userId);
         params.add(fiduciaryId);
@@ -1513,6 +1549,7 @@ public class Consent implements Action {
                 consent.put("consent_mechanism", rs.getString("consent_mechanism"));
                 consent.put("capture_mechanism", rs.getString("capture_mechanism"));
                 consent.put("origin", rs.getString("origin"));
+                consent.put("source_record_id", rs.getString("source_record_id"));
                 consent.put("ip_address", rs.getString("ip_address"));
                 consent.put("user_agent", rs.getString("user_agent"));
                 consent.put("data_point_consents", new JSONParser().parse(rs.getString("data_point_consents")));

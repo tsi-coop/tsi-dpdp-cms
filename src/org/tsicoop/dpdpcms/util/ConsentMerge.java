@@ -22,6 +22,11 @@ public final class ConsentMerge {
     public static final String GIVEN_UNDER = "given_under_policy_version";
     /** On a "no": the person turned this one purpose off themselves, rather than refusing everything or leaving a default. */
     public static final String SWITCHED_OFF = "switched_off_individually";
+    /** On a choice copied at sign-in: the visitor record it came from, and what the person answered there. */
+    public static final String TRANSFERRED_FROM = "transferred_from_record_id";
+    public static final String GIVEN_ON_POLICY = "given_on_policy_id";
+    public static final String GIVEN_ON_VERSION = "given_on_policy_version";
+    public static final String GIVEN_IN_LANGUAGE = "given_in_language";
 
     /**
      * @param prior        data_point_consents of the principal's active record for this policy (may be null)

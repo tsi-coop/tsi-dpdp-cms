@@ -41,7 +41,7 @@ Every `_func` below requires one of three scopes, enforced on every call against
 
 | Scope | Functions |
 |---|---|
-| `WRITE` | `record_consent`, `record_parent_consent`, `link_user`, `withdraw_consent`, `submit_grievance`, `mark_notification_read`, `erasure_request`, `submit_grievance_feedback`, `upload_grievance_attachment`, `submit_rights_request`, `create_nomination`, `revoke_nomination` |
+| `WRITE` | `record_consent`, `record_parent_consent`, `link_user`, `issue_widget_token`, `transfer_visitor_consent`, `withdraw_consent`, `submit_grievance`, `mark_notification_read`, `erasure_request`, `submit_grievance_feedback`, `upload_grievance_attachment`, `submit_rights_request`, `create_nomination`, `revoke_nomination` |
 | `READ` | `get_active_consent`, `list_consent_history`, `get_consent_record_details`, `validate_consent`, `get_grievance`, `list_user_grievances`, `get_policy`, `get_active_policy`, `list_notifications`, `list_active_policies`, `get_grievance_attachment`, `get_rights_request`, `list_user_rights_requests`, `list_nominations`, `get_withdrawal_implications`, `list_closed_purposes` |
 | `PURGE` | `list_purge_requests`, `update_purge_status` |
 
@@ -49,7 +49,7 @@ This is enforced today, not aspirational - request only the scopes your integrat
 
 ### Website consent widget
 
-For a website App, the CMS hosts the consent banner and preference centre. The website adds a script tag and needs no API key and no backend. So far it serves anonymous visitors; signed-in users are not supported by the widget yet.
+For a website App, the CMS hosts the consent banner and preference centre. For anonymous visitors the website adds a script tag and needs no API key and no backend. For [signed-in users](#signed-in-users-in-the-widget) its backend makes one call.
 
 ```html
 <script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
@@ -82,6 +82,9 @@ The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application
 | `get_config` | `language` (optional); header `X-Widget-Token` if held | `policy` (linked purposes only), `branding`, `cleanup`; with a token, `visitor`: choices, `needs_answer`, a renewed token |
 | `record_consent` | `choices: [{"purpose_id","granted"}]`, `policy_version`, `action` (`accept_all`, `essential_only`, `preferences`), `request_id` (new for each save, 16-64 characters), `language`; header `X-Widget-Token` after the first save | `choices`, `withdrawn`, `visitor_token` |
 | `get_consent` | header `X-Widget-Token` | `choices`, `policy_version`, `needs_answer` |
+| `transfer_visitor` | `visitor_token`; header `X-Widget-Token` with the **user** token | `copied`, `withdrawn`, the user's `choices`, `needs_answer` |
+
+With a user token the same functions serve the signed-in user: `get_config` returns the signed-in notice, `user` (with `guardian_required`) in place of `visitor`, and in `policy` the `pairs` (visitor purpose to signed-in purpose) and `also_runs` (visitor purposes not based on consent). No token is returned.
 
 ```bash
 curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://www.example.com' -H 'Content-Type: application/json' \
@@ -93,6 +96,54 @@ curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://
 - If a save mixes a withdrawal with something refused, the withdrawal is applied and the answer carries the refusal's status with `success: false` and `withdrawn`.
 - `401`: drop the token and start again. `403`: not available for this address, purpose or function. `429`: slow down.
 - The origin check stops other websites using a visitor's browser. It cannot stop a script outside a browser from sending a listed origin, so treat anonymous records as weak evidence.
+
+#### Signed-in users in the widget
+
+Set-up: the DPO also links the App's **signed-in** policy, pairs its consent purposes with visitor purposes, and saves the widget with `"audiences": ["visitor", "signed_in"]`. Then:
+
+1. When your server renders a page for a signed-in user, it calls the client API with the App's key (`WRITE`). The secret stays on the server.
+
+```json
+{ "_func": "issue_widget_token", "user_id": "c-98a7b6c5" }
+```
+
+2. The page carries `data-signed-in` on the widget's tag and passes the returned `widget_token` (valid for 30 minutes) to the widget, from a deferred script or on `DOMContentLoaded`:
+
+```html
+<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" data-signed-in defer></script>
+<script src="signed-in.js" defer></script>
+```
+
+```js
+// signed-in.js
+window.DPDPConsent.identify(userToken);
+document.addEventListener('dpdp:identify', fetchAFreshTokenAndCallIdentify); // the token expired
+```
+
+3. At sign-out call `window.DPDPConsent.reset()`, on the page shown after signing out or just before leaving.
+
+- Do this on **every** page you render for a signed-in user. A page without it treats the browser as a visitor. A single-page application may instead call `identify` when the user signs in.
+- Issue a token only for the user you have authenticated: whoever holds it can read and change that user's choices through the widget.
+- Choices made as a visitor are copied to the user without a prompt, for paired purposes only:
+
+| The user has | The visitor chose | Result |
+|---|---|---|
+| No answer | On or off | Copied |
+| On | Switched that purpose off in the preference centre, more recently | Off (a withdrawal) |
+| On | "Essential only" or reject all | Stays on |
+| Off | On | Stays off |
+
+- A copied "yes" keeps its original collection date. The new record has `capture_mechanism: TRANSFERRED_FROM_VISITOR` and names the visitor record, policy version and language. It does not show that the user saw the signed-in notice.
+- The user is asked only about purposes still unanswered. While signed in, the user's record governs, including changes made in your app or through the API, from the next page load.
+- A tag held back for a visitor purpose also serves the signed-in user, through the paired purpose.
+- **Shared computers:** one person's visitor choices can be copied to the next person who signs in.
+- **Children:** for a user stored as a minor nothing is copied and only withdrawals are taken; the widget points to your guardian process.
+
+**With your own interface** (an App linked for both audiences), copy with one call; the same table applies. `anonymous_user_id` must hold consent under the visitor policy, and can afterwards be copied only to the same user. Send `"switched_off_individually": true` with a "no" in `record_consent` when the person turned that one purpose off themselves; without it a user's "yes" is never taken away.
+
+```json
+{ "_func": "transfer_visitor_consent", "anonymous_user_id": "web-visitor-123", "user_id": "c-98a7b6c5" }
+```
 
 ## 4. Routing
 
@@ -178,6 +229,7 @@ The DPO can link your App to a policy and a list of its purposes (**DPO console 
 | `list_active_policies` | Only the linked policies |
 | `record_consent` | A purpose you are not linked to, or another policy, is `403` and nothing is recorded. Purposes you do not name keep their earlier choice |
 | `link_user` | `409` if the visitor's consent is under a policy your App is not linked to |
+| `issue_widget_token`, `transfer_visitor_consent` | For a website App linked for both audiences: [signed-in users](#signed-in-users-in-the-widget) |
 | `get_active_consent` | Says which of the App's purposes need an answer (below) |
 | `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | The same as for any App |
 

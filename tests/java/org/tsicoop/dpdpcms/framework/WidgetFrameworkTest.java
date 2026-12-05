@@ -58,6 +58,23 @@ class WidgetFrameworkTest {
     }
 
     @Test
+    void aUserTokenNamesItsUserForItsOwnAppOnlyAndIsNoKindOfSession() {
+        UUID app = UUID.randomUUID();
+        String token = JWTUtil.generateWidgetUserToken("u-1", app);
+        assertEquals("u-1", JWTUtil.getWidgetUserSubject(token, app));
+        assertNull(JWTUtil.getWidgetUserSubject(token, UUID.randomUUID()));
+        assertNull(JWTUtil.getVisitorSubject(token, app));
+        assertNull(JWTUtil.getWidgetUserSubject(JWTUtil.generateVisitorToken("u-1", app), app));
+        assertFalse(JWTUtil.isTokenValid(token));          // nor after a restart: any "typ" but OPERATOR is refused
+        assertNull(JWTUtil.getPrincipalClaims(token));
+        assertNull(JWTUtil.getSyncClaimsFromToken(token));
+        assertNull(JWTUtil.getMfaEnrolClaims(token));
+        assertNull(JWTUtil.getMfaChallengeSubject(token));
+        long life = JWTUtil.getExpiryFromToken(token).getTime() - System.currentTimeMillis();
+        assertTrue(life > 29 * 60_000L && life <= 30 * 60_000L, "30 minutes: " + life);
+    }
+
+    @Test
     void theLimiterForgetsBucketsWhoseWindowHasPassed() {
         String shortLived = "sweep-short-" + UUID.randomUUID(), longLived = "sweep-long-" + UUID.randomUUID();
         assertTrue(LoginRateLimiter.isAllowed(longLived, 1, 3_600_000L));

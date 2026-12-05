@@ -1236,3 +1236,24 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Expected Result:** Each language displays fully; right-to-left for `ur`, `ks`, `sd`; only the changed purpose waits; everyone is asked when requested; an old-notice "yes" is not taken and is asked again.
 **Automated:** `tests/widget-browser-walkthrough.mjs`
 **Last Verified:** 2026-12-05 · pass (headless Chrome; the right-to-left language used English text)
+
+### TC-V06-50: Copying visitor choices at sign-in
+**Type:** API · **Priority:** Critical
+**Steps:** For each row of the copy table, make choices as a visitor and as a user, then transfer (widget `transfer_visitor` and client `transfer_visitor_consent`); repeat the call, also from several requests at once; try another user with the same visitor; include a full withdrawal followed by a new grant.
+**Expected Result:** Only paired purposes are copied; nothing the user had off is switched on; only an individually switched-off purpose withdraws a "yes", through the withdrawal path; a copied "yes" keeps its collection date; the record names the visitor record; repeats write nothing; the visitor token is refused afterwards.
+**Automated:** `TransferRulesTest`, `WidgetDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit)
+
+### TC-V06-51: User tokens and children
+**Type:** Security · **Priority:** Critical
+**Steps:** Use a user token on admin and client paths and on another App; ask for one without the App's key, as a console user, for a visitor ID and for a widget not serving signed-in users; sign in a user stored as a minor.
+**Expected Result:** All refused; the token lasts 30 minutes; for the minor nothing is copied and only withdrawals are taken.
+**Automated:** `WidgetDbTest`, `WidgetFrameworkTest`, `tests/widget-api-refusals.sh`
+**Last Verified:** 2026-12-05 · pass (JUnit; 45 script checks against a running instance, 3 skipped for missing inputs)
+
+### TC-V06-52: Signing in and out on a website
+**Type:** UI · **Priority:** Critical
+**Steps:** On the example site: sign in after choosing as a visitor; switch a purpose off through the client API; save while the CMS is blocked; sign out; sign in again after "Essential only" and after switching one purpose off; sign in as a second user; call `identify` on a public page; sign in a minor.
+**Expected Result:** No prompt for copied choices; only unanswered purposes are asked; changes from elsewhere apply at the next load; sign-out leaves a new visitor with cookies cleared; no reload loop; the minor sees the guardian message.
+**Automated:** `tests/widget-browser-walkthrough.mjs`
+**Last Verified:** 2026-12-05 · pass (headless Chrome)

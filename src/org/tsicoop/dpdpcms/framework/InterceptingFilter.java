@@ -39,6 +39,8 @@ public class InterceptingFilter implements Filter {
             "get_policy", // For specific policy version retrieval
             "get_active_policy", // For active policy retrieval
             "link_user",
+            "issue_widget_token",
+            "transfer_visitor_consent",
             "submit_grievance", // Allowing grievance submission from client
             "submit_grievance_feedback",
             "submit_rights_request",
@@ -89,6 +91,8 @@ public class InterceptingFilter implements Filter {
         CLIENT_FUNC_SCOPES.put("record_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("record_parent_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("link_user", SCOPE_WRITE);
+        CLIENT_FUNC_SCOPES.put("issue_widget_token", SCOPE_WRITE);
+        CLIENT_FUNC_SCOPES.put("transfer_visitor_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("withdraw_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("submit_grievance", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("submit_grievance_feedback", SCOPE_WRITE);

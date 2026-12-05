@@ -1,8 +1,8 @@
 # Design Note: App Purposes and the Hosted Website Consent Widget
 
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
-0.7. **Steps 1 to 6 are built** (each step in section 14 says how it differs); steps 7 to 9 are not, so the widget
-serves anonymous visitors only and has no console screen.
+0.7. **Steps 1 to 7 are built** (each step in section 14 says how it differs); steps 8 and 9 are not, so the widget
+has no console screen and anonymous records are not yet removed.
 
 Reading order: decisions (section 2), design (3 to 13), implementation plan (14), testing and completion (15,
 16), open questions (18) and existing behaviour to fix (19).
@@ -532,6 +532,7 @@ upgrade steps must say to apply them.
 | | `consent_records` | Add `origin` and `source_record_id` (the visitor record copied from) |
 | | `data_principal` | Add `principal_type` (`ACCOUNT` default, or `ANONYMOUS`), `visitor_closed_at` (set when choices are copied; its token is then refused) and `last_seen_at` |
 | | `roles` | Add `widget:read` and `widget:write` |
+| `db/34_visitor_transfer.sql` | `data_principal` | Add `transferred_to_user_id`: on a visitor, the user its choices were copied to |
 
 The mark for a purpose switched off individually is a field inside `data_point_consents`. Any new column that
 holds a principal ID is added to `ErasureTargets`.
@@ -760,6 +761,33 @@ Done when: static pages on another origin collect, change and read consent with 
 
 ### Step 7: Signed-in users
 
+**Built on 5 December 2026**, with `TransferRulesTest`, database tests in `WidgetDbTest`, and sign-in steps in the
+browser walk-through and the refusal script. How it works where the design did not say, or differs:
+
+- `transfer_visitor` takes the user token in `X-Widget-Token` and the visitor token in the body (`visitor_token`).
+- `db/34` records which user a visitor was copied to. A closed visitor can be copied again only to that user,
+  which applies the table again and normally changes nothing, so a lost answer is safe to retry.
+- The user's answer to a purpose is the latest in **all** their records under the signed-in policy, so a "no" from
+  before a full withdrawal is not overwritten by a visitor "yes".
+- A visitor "yes" that has lapsed, or is for a closed purpose, is not copied. "Switched off more recently" is
+  judged against when the user's "yes" was first given; with either time unknown, nothing is withdrawn.
+- A signed-in page needs no second set of tags. A script tagged with a visitor purpose follows the **paired**
+  signed-in purpose; one tagged with a visitor purpose that does not rest on consent runs; one tagged with an
+  unpaired visitor consent purpose stays blocked.
+- A signed-in user's banner names the unanswered purposes, and its buttons answer only those.
+- On a `data-signed-in` page nothing gated runs until `identify`. After about 2 seconds without it, only purposes
+  not based on consent run; mandatory consent purposes wait too.
+- Every page rendered for a signed-in user must call `identify`. A page that does not is treated as a visitor's.
+- The user token is held in memory only. When the CMS refuses it, the document gets `dpdp:identify`.
+- `reset` forgets the user and the visitor, clears the listed cookies and reloads if a script had run.
+- For a child, `transfer_visitor` is refused and `record_consent` accepts only withdrawals. The widget then drops
+  its visitor token, so those visitor choices are not copied later.
+- It also drops the visitor token if the copy is refused because the user's ID holds consent under another policy.
+- `transfer_visitor_consent`: the anonymous ID must hold consent under the App's visitor policy (`404`).
+- `switched_off_individually` from client `record_consent` is kept while the purpose stays off.
+- Tried in Chrome only. Not tried: a token expiring on an open page, two tabs signing in and out at once, and a
+  real website's sign-in.
+
 Build:
 1. `issue_widget_token` and `transfer_visitor_consent`: add to the client function list with the WRITE scope.
 2. `JWTUtil`: user token with `typ` `WIDGET_USER`, 30 minutes.
@@ -789,7 +817,7 @@ API by hand.
 
 ### Step 9: Release
 
-1. Upgrade steps for `db/33` in the production deployment guide (`db/29` and `db/30` ship with
+1. Upgrade steps for `db/33` and `db/34` in the production deployment guide (`db/29` and `db/30` ship with
    steps 1 and 2), and
    release notes including what existing integrations will notice.
 2. Integration guides: both routes, Content Security Policy, current-choice checks for own interfaces, limits.
@@ -812,7 +840,7 @@ API by hand.
 | `server.py` | Serves the pages. For the signed-in flow only, a mock sign-in that calls `issue_widget_token` with the App key |
 | `README.md` | Setup and the walk-through below |
 
-It comes with a visitor policy and a customer policy that share purpose IDs. Mock sign-in follows the existing
+It comes with a visitor policy and a customer policy whose matching purposes the DPO pairs in the link. Mock sign-in follows the existing
 example: on only when listening on localhost.
 
 ### Local testing

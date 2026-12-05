@@ -50,26 +50,34 @@ public final class ConsentDates {
      * @param block    the policy language block that carries the retention settings; may be null
      * @param action   CONSENT_GIVEN, CONSENT_WITHDRAWN or ERASURE_REQUEST
      */
-    @SuppressWarnings("unchecked")
     public static void apply(JSONArray entries, JSONArray previous, JSONObject block, String action, Instant now) {
+        apply(entries, previous, block, action, now, Map.of());
+    }
+
+    /**
+     * @param collectedSince for purposes whose new "yes" was first given earlier elsewhere (copied from a visitor), when:
+     *                       signing in does not start a retention period again
+     */
+    @SuppressWarnings("unchecked")
+    public static void apply(JSONArray entries, JSONArray previous, JSONObject block, String action, Instant now, Map<Object, String> collectedSince) {
         Map<Object, JSONObject> before = new HashMap<>();
         for (Object o : previous) before.put(((JSONObject) o).get("data_point_id"), (JSONObject) o);
         for (Object o : entries) {
             JSONObject e = (JSONObject) o;
-            stamp(e, before.get(e.get("data_point_id")), now);
+            stamp(e, before.get(e.get("data_point_id")), now, collectedSince.get(e.get("data_point_id")));
             expiry(e, PolicyBlock.purpose(block, e.get("data_point_id")), action, now);
         }
     }
 
     @SuppressWarnings("unchecked")
-    private static void stamp(JSONObject e, JSONObject before, Instant now) {
+    private static void stamp(JSONObject e, JSONObject before, Instant now, String since) {
         e.remove(CHANGED_AT);
         e.remove(COLLECTED_AT);
         boolean yes = granted(e), was = before != null && granted(before);
         Object changed = before != null && yes == was ? before.get(CHANGED_AT) : null;
         e.put(CHANGED_AT, changed != null ? changed : now.toString());
         Object collected = null;
-        if (yes) collected = was && before.get(COLLECTED_AT) != null ? before.get(COLLECTED_AT) : now.toString();
+        if (yes) collected = was && before.get(COLLECTED_AT) != null ? before.get(COLLECTED_AT) : !was && since != null ? since : now.toString();
         else if (before != null) collected = before.get(COLLECTED_AT);
         if (collected != null) e.put(COLLECTED_AT, collected);
     }

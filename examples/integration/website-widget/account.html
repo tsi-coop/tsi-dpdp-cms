@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account - Hosted Consent Widget Demo</title>
+<link rel="stylesheet" href="site.css">
+<!-- Written by the website's server for its signed-in user. -->
+<meta name="dpdp-user-token" content="{{USER_TOKEN}}">
+
+<!-- data-signed-in: gated scripts wait until the page says who is signed in. -->
+<script src="{{CMS_URL}}/widget/v1/consent.js" data-app-id="{{APP_ID}}" data-signed-in defer></script>
+<script src="account.js" defer></script>
+
+<!-- The same tags as on the public page: a script tagged with a visitor purpose follows the user's paired purpose. -->
+<script type="text/plain" data-consent-category="purpose_site_essential" src="gated/essential.js"></script>
+<script type="text/plain" data-consent-category="purpose_analytics" src="gated/analytics.js"></script>
+<script type="text/plain" data-consent-category="purpose_marketing" src="gated/marketing.js"></script>
+<script src="page.js" defer></script>
+</head>
+<body>
+<h1>Your account</h1>
+<p>Signed in as <strong id="who">{{USER}}</strong>.</p>
+<table>
+  <thead><tr><th>Test script</th><th>Purpose</th><th>State</th></tr></thead>
+  <tbody>
+    <tr><td>Essential</td><td><code>purpose_site_essential</code></td><td id="run-essential">blocked</td></tr>
+    <tr><td>Analytics</td><td><code>purpose_analytics</code></td><td id="run-analytics">blocked</td></tr>
+    <tr><td>Marketing</td><td><code>purpose_marketing</code></td><td id="run-marketing">blocked</td></tr>
+  </tbody>
+</table>
+<form method="post" action="/signout"><button type="submit" id="signout">Sign out</button></form>
+<footer>
+  <a href="privacy.html">Privacy notice</a> ·
+  <a href="#" data-dpdp-open>Cookie settings</a>
+</footer>
+</body>
+</html>

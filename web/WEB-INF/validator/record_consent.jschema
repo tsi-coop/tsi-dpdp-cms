@@ -58,6 +58,9 @@
           },
           "timestamp_updated": {
             "type": "string"
+          },
+          "switched_off_individually": {
+            "type": "boolean"
           }
         },
         "required": [

@@ -37,6 +37,7 @@ public final class ErasureTargets {
     public static final List<Target> ALL = List.of(
         t("consent_records", "user_id", Disposition.PSEUDONYMISE, "consent evidence; keep the record, drop the identity"),
         t("data_principal", "user_id", Disposition.DELETE, "the CES work list entry"),
+        t("data_principal", "transferred_to_user_id", Disposition.PSEUDONYMISE, "on a visitor: the user its choices were copied to"),
         t("data_principal", "guardian_id", Disposition.DELETE, "the guardian's identity"),
         t("consent_validations", "user_id", Disposition.DELETE, "which app checked consent for whom"),
         t("purge_requests", "user_id", Disposition.RETAIN_EVIDENCE, "evidence that the erasure was carried out; pseudonymise after the retention period"),

@@ -34,11 +34,19 @@ class WidgetRulesTest {
     }
 
     @Test
-    void onlyTheThreeFunctionsExist() {
-        for (String f : List.of("get_config", "record_consent", "get_consent")) assertTrue(WidgetRules.isFunction(f));
+    void onlyTheFourFunctionsExist() {
+        for (String f : List.of("get_config", "record_consent", "get_consent", "transfer_visitor")) assertTrue(WidgetRules.isFunction(f));
         for (String f : List.of("withdraw_consent", "get_policy", "link_user", "erasure_request")) assertFalse(WidgetRules.isFunction(f));
         assertFalse(WidgetRules.isFunction(null));
         assertFalse(WidgetRules.isFunction(7L));
+    }
+
+    @Test
+    void aTransferCarriesTheVisitorTokenAndNothingElse() {
+        assertNull(WidgetRules.requestProblem(obj("{'_func':'transfer_visitor','visitor_token':'t'}")));
+        for (String broken : List.of("{'_func':'transfer_visitor'}", "{'_func':'transfer_visitor','visitor_token':''}",
+                "{'_func':'transfer_visitor','visitor_token':'t','user_id':'x'}", "{'_func':'transfer_visitor','visitor_token':7}"))
+            assertNotNull(WidgetRules.requestProblem(obj(broken)), broken);
     }
 
     @Test

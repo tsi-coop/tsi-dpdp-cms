@@ -8,6 +8,11 @@
     });
   }
   document.addEventListener('demo:ran', show);
+  // The example's server sends the browser here after signing out.
+  if (location.search.indexOf('signed_out') > -1 && window.DPDPConsent) {
+    window.DPDPConsent.reset();
+    history.replaceState(null, '', location.pathname);
+  }
   var notice = document.getElementById('notice');
   if (notice && window.DPDPConsent) window.DPDPConsent.renderNotice(notice);
   show();

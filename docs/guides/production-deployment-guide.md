@@ -484,11 +484,11 @@ The scripts in `db/` run automatically only when the database is first created. 
 
 ### Upgrading to the personas release (after v0.6.2)
 
-Back up, stop the application (leave the database running), apply `db/29` to `db/33` in order (each safe to run again), then deploy the new version:
+Back up, stop the application (leave the database running), apply `db/29` to `db/34` in order (each safe to run again), then deploy the new version:
 
 ```bash
 set -a; source .env; set +a
-for f in db/29_personas.sql db/30_retention_dates.sql db/31_app_purposes.sql db/32_ask_again.sql db/33_widget.sql; do
+for f in db/29_personas.sql db/30_retention_dates.sql db/31_app_purposes.sql db/32_ask_again.sql db/33_widget.sql db/34_visitor_transfer.sql; do
   docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < "$f"
 done
 ```

@@ -16,6 +16,7 @@
 #   OTHER_APP_ID, OTHER_ORIGIN        a second website App with an active widget
 #   API_KEY, API_SECRET               a READ+WRITE key of an App of the same fiduciary that has no purpose link
 #   OTHER_POLICY_ID, OTHER_PURPOSE    another active policy and a consent purpose of it (link_user across policies)
+#   SIGNIN_API_KEY, SIGNIN_API_SECRET the READ+WRITE key of APP_ID itself, whose widget also serves signed-in users
 #   ADMIN_TOKEN, CONSOLE_ORIGIN       a DPO console token, and the address the console is served from (deactivation)
 #   PSQL                              command that runs SQL given on stdin, e.g. "docker exec -i db psql -qtA -U u -d d"
 #                                     (inactive App, closed visitor, stored child)
@@ -105,6 +106,22 @@ else skip "token from another App (OTHER_APP_ID, OTHER_ORIGIN)"; fi
 s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" -H "Origin: ${CONSOLE_ORIGIN:-$CMS_URL}" --data '{"_func":"list_apps"}' "$CMS_URL/api/v1/admin/app"); expect '401|403' "$s" "widget token on an admin path"
 s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" --data "{\"_func\":\"get_active_consent\",\"user_id\":\"$(subject "$TOKEN")\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "widget token on a client path"
 s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-Widget-Token: $TOKEN" --data "{\"_func\":\"get_active_consent\",\"user_id\":\"$(subject "$TOKEN")\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "widget header on a client path"
+
+echo "== signed-in users"
+if [ -n "${SIGNIN_API_KEY:-}" ] && [ -n "${SIGNIN_API_SECRET:-}" ]; then
+  backend() { curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-API-Key: $SIGNIN_API_KEY" -H "X-API-Secret: $SIGNIN_API_SECRET" --data "$1" "$CMS_URL/api/v1/client/consent"; }
+  U="refusal-user-$(rid)"
+  s=$(backend "{\"_func\":\"issue_widget_token\",\"user_id\":\"$U\"}"); expect 200 "$s" "the backend gets a user token"
+  UT=$(sed -n 's/.*"widget_token":"\([^"]*\)".*/\1/p' "$BODY")
+  s=$(widget "$APP_ID" "$ORIGIN" "$UT" '{"_func":"get_config"}'); expect 200 "$s" "the widget reads the signed-in notice with it"
+  s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data "{\"_func\":\"issue_widget_token\",\"user_id\":\"$U\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "a user token without the App's key"
+  s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $UT" -H "Origin: ${CONSOLE_ORIGIN:-$CMS_URL}" --data '{"_func":"list_apps"}' "$CMS_URL/api/v1/admin/app"); expect '401|403' "$s" "user token on an admin path"
+  for f in get_active_consent issue_widget_token; do
+    s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $UT" --data "{\"_func\":\"$f\",\"user_id\":\"$U\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "user token on a client path: $f"
+  done
+  s=$(widget "$APP_ID" "$ORIGIN" "$TOKEN" "{\"_func\":\"transfer_visitor\",\"visitor_token\":\"$TOKEN\"}"); expect 401 "$s" "a transfer without a user token"
+  s=$(widget "$APP_ID" "$ORIGIN" "$UT" "{\"_func\":\"transfer_visitor\",\"visitor_token\":\"$UT\"}"); expect 409 "$s" "a user token given as the visitor's"
+else skip "signed-in users (SIGNIN_API_KEY, SIGNIN_API_SECRET)"; fi
 
 echo "== choices"
 if [ -n "${INFO_PURPOSE:-}" ]; then

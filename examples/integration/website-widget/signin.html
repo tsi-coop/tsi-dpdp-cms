@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in - Hosted Consent Widget Demo</title>
+<link rel="stylesheet" href="site.css">
+<script src="{{CMS_URL}}/widget/v1/consent.js" data-app-id="{{APP_ID}}" defer></script>
+</head>
+<body>
+<h1>Sign in</h1>
+<p>A mock: type any name. A real website authenticates its user.</p>
+<form method="post" action="/signin">
+  <label>User name <input name="user" required pattern="[A-Za-z0-9._\-]{1,64}" autocomplete="off"></label>
+  <button type="submit">Sign in</button>
+</form>
+<footer><a href="/">Back</a> · <a href="#" data-dpdp-open>Cookie settings</a></footer>
+</body>
+</html>

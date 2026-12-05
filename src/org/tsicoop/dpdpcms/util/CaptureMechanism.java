@@ -9,6 +9,11 @@ public final class CaptureMechanism {
     /** The hosted widget, for a visitor the CMS named itself: the evidence is the web address and the browser only. */
     public static final String WIDGET_ANONYMOUS = "WIDGET_ANONYMOUS";
 
+    /** The hosted widget, for a user the website's backend named: signed in on the website. */
+    public static final String WIDGET_AUTHENTICATED = "WIDGET_AUTHENTICATED";
+    /** Copied at sign-in from the choices the person had made as a visitor; the record names the visitor record. */
+    public static final String TRANSFERRED_FROM_VISITOR = "TRANSFERRED_FROM_VISITOR";
+
     public static String of(boolean viaPrincipalJwt, boolean viaApiKey) {
         return viaPrincipalJwt ? PRINCIPAL_PORTAL : API_INTEGRATION;
     }

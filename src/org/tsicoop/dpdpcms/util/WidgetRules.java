@@ -12,12 +12,13 @@ import java.util.regex.Pattern;
 public final class WidgetRules {
     private WidgetRules() {}
 
-    public static final String GET_CONFIG = "get_config", RECORD = "record_consent", GET_CONSENT = "get_consent";
+    public static final String GET_CONFIG = "get_config", RECORD = "record_consent", GET_CONSENT = "get_consent", TRANSFER = "transfer_visitor";
     public static final String PREFERENCES = "preferences";
     private static final List<String> ACTIONS = List.of("accept_all", "essential_only", PREFERENCES);
     private static final Map<String, Set<String>> KEYS = Map.of(
             GET_CONFIG, Set.of("_func", "language"),
             GET_CONSENT, Set.of("_func"),
+            TRANSFER, Set.of("_func", "visitor_token"),
             RECORD, Set.of("_func", "choices", "policy_version", "language", "action", "request_id"));
     public static final int MAX_CHOICES = 100;
     public static final int MIN_RETENTION_DAYS = 365, MAX_RETENTION_DAYS = 36500;
@@ -37,6 +38,10 @@ public final class WidgetRules {
         for (Object key : input.keySet()) if (!KEYS.get(func).contains(key)) return "Unexpected field '" + key + "'.";
         Object language = input.get("language");
         if (language != null && !(language instanceof String && LANGUAGE.matcher((String) language).matches())) return "'language' must be a language code.";
+        if (TRANSFER.equals(func)) {
+            Object token = input.get("visitor_token");
+            return token instanceof String && !((String) token).isEmpty() && ((String) token).length() <= 2000 ? null : "'visitor_token' is required.";
+        }
         if (!RECORD.equals(func)) return null;
         Object version = input.get("policy_version");
         if (!(version instanceof String) || ((String) version).length() > 20) return "'policy_version' is required.";

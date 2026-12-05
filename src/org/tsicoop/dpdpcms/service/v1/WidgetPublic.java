@@ -19,9 +19,10 @@ import java.util.*;
 
 /**
  * The browser's side of the hosted widget: POST /api/v1/widget/{app_id}, with no API key. A request is answered only
- * for an active website App with an activated widget, from one of the App's web addresses, and only for the three
+ * for an active website App with an activated widget, from one of the App's web addresses, and only for the four
  * functions below. The caller never names a principal: an anonymous visitor is named by the server and afterwards
- * identified by the visitor token it was given.
+ * identified by the visitor token it was given; a signed-in user is named by the user token the website's backend
+ * obtained for them.
  */
 public final class WidgetPublic {
     private WidgetPublic() {}
@@ -52,7 +53,9 @@ public final class WidgetPublic {
 
     private static final class Context {
         HttpServletRequest req; WidgetStore.Widget widget; String origin;
-        AppPurposes.Link link; WidgetStore.Notice notice;   // the visitor audience; null if not served just now
+        AppPurposes.Link link; WidgetStore.Notice notice;   // of the audience asking; null if not served just now
+        AppPurposes.Link visitorLink;
+        String user;                                        // the signed-in user named by a user token, else null
         Set<String> closed;
     }
 
@@ -96,15 +99,21 @@ public final class WidgetPublic {
             if (problem != null) throw new Refusal(400, "invalid_request", problem);
 
             c.closed = new Consent().getClosedPurposes(c.widget.fiduciaryId);
-            if (c.widget.serves(AppPurposes.VISITOR)) {
-                c.link = link(c.widget.appId, AppPurposes.VISITOR);
-                if (c.link != null) c.notice = WidgetStore.notice(c.widget.fiduciaryId, c.link.policyId);
-            }
+            String token = req.getHeader(TOKEN_HEADER);
+            c.user = token == null || token.isEmpty() ? null : JWTUtil.getWidgetUserSubject(token, c.widget.appId);
+            String audience = c.user == null ? AppPurposes.VISITOR : AppPurposes.SIGNED_IN;
+            c.visitorLink = c.widget.serves(AppPurposes.VISITOR) ? link(c.widget.appId, AppPurposes.VISITOR) : null;
+            if (c.widget.serves(audience)) c.link = c.user == null ? c.visitorLink : link(c.widget.appId, audience);
+            if (c.user != null && c.link == null) throw INVALID_TOKEN;   // signed-in users are not served any more
+            if (c.link != null) c.notice = WidgetStore.notice(c.widget.fiduciaryId, c.link.policyId);
             switch ((String) input.get("_func")) {
                 case WidgetRules.GET_CONFIG: OutputProcessor.send(res, 200, config(c)); break;
                 case WidgetRules.GET_CONSENT: OutputProcessor.send(res, 200, consent(c)); break;
+                case WidgetRules.TRANSFER: OutputProcessor.send(res, 200, transfer(c, input)); break;
                 default: record(c, res, input);
             }
+        } catch (SignInTransfer.Refused r) {
+            OutputProcessor.errorResponse(res, r.status, r.code, r.getMessage(), req.getRequestURI());
         } catch (Refusal r) {
             OutputProcessor.errorResponse(res, r.status, r.code, r.getMessage(), req.getRequestURI());
         } catch (ReusedId.Refused e) {
@@ -149,7 +158,7 @@ public final class WidgetPublic {
         JSONArray entries = new JSONArray(); String version, policyId; Instant recordedAt;
     }
 
-    private static final Refusal INVALID_TOKEN = new Refusal(401, "invalid_token", "This visitor token is no longer valid.");
+    private static final Refusal INVALID_TOKEN = new Refusal(401, "invalid_token", "This token is no longer valid.");
 
     /** The visitor named by the request's token, or null if it carries none. */
     private static String visitor(Context c) throws Refusal, SQLException {
@@ -157,27 +166,45 @@ public final class WidgetPublic {
         if (token == null || token.isEmpty()) return null;
         String userId = JWTUtil.getVisitorSubject(token, c.widget.appId);
         if (userId == null) throw INVALID_TOKEN;
-        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement p = null; ResultSet r = null;
+        PoolDB pool = new PoolDB(); Connection conn = null;
         try {
             conn = pool.getConnection();
-            p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND principal_type = 'ANONYMOUS' AND visitor_closed_at IS NULL");
-            p.setObject(1, c.widget.fiduciaryId);
-            p.setString(2, userId);
-            r = p.executeQuery();
-            if (!r.next()) throw INVALID_TOKEN;
+            if (!visitorOpen(conn, c.widget.fiduciaryId, userId)) throw INVALID_TOKEN;
         } finally {
-            pool.cleanup(r, p, conn);
+            pool.cleanup(null, null, conn);
         }
         return userId;
     }
 
-    /** The visitor's latest record; empty if there is none. */
+    /** Whom the request is for: the signed-in user, else the visitor, else nobody yet. */
+    private static String subject(Context c) throws Refusal, SQLException {
+        return c.user != null ? c.user : visitor(c);
+    }
+
+    private static boolean visitorOpen(Connection conn, UUID fid, String userId) throws SQLException {
+        try (PreparedStatement p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND principal_type = 'ANONYMOUS' AND visitor_closed_at IS NULL")) {
+            p.setObject(1, fid);
+            p.setString(2, userId);
+            try (ResultSet r = p.executeQuery()) { return r.next(); }
+        }
+    }
+
+    private static boolean isMinor(Connection conn, UUID fid, String userId) throws SQLException {
+        try (PreparedStatement p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND age_category = 'MINOR'")) {
+            p.setObject(1, fid);
+            p.setString(2, userId);
+            try (ResultSet r = p.executeQuery()) { return r.next(); }
+        }
+    }
+
+    /** The latest record; empty if there is none. A user's is the latest under the signed-in policy. */
     private static Held held(Connection conn, Context c, String userId) throws SQLException {
         Held held = new Held();
         try (PreparedStatement p = conn.prepareStatement("SELECT policy_id, policy_version, data_point_consents::text, created_at FROM consent_records " +
-                "WHERE fiduciary_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1")) {
+                "WHERE fiduciary_id = ? AND user_id = ?" + (c.user == null ? "" : " AND policy_id = ?") + " ORDER BY created_at DESC LIMIT 1")) {
             p.setObject(1, c.widget.fiduciaryId);
             p.setString(2, userId);
+            if (c.user != null) p.setString(3, c.link.policyId);
             try (ResultSet r = p.executeQuery()) {
                 if (!r.next()) return held;
                 held.policyId = r.getString(1);
@@ -212,7 +239,7 @@ public final class WidgetPublic {
         return c.link != null && held.policyId != null && !c.link.policyId.equals(held.policyId);
     }
 
-    /** What the visitor's choices are now, for the linked purposes: a closed or lapsed "yes" no longer counts. */
+    /** What the choices are now, for the linked purposes: a closed or lapsed "yes" no longer counts. */
     @SuppressWarnings("unchecked")
     private static JSONArray choices(Context c, JSONArray entries) {
         JSONArray out = new JSONArray();
@@ -233,7 +260,7 @@ public final class WidgetPublic {
         return out;
     }
 
-    /** Adds the visitor's choices and what needs an answer. */
+    /** Adds the choices and what needs an answer. */
     @SuppressWarnings("unchecked")
     private static void describe(Context c, JSONObject out, Held held) throws SQLException {
         out.put("choices", choices(c, held.entries));
@@ -261,26 +288,73 @@ public final class WidgetPublic {
             JSONArray closed = new JSONArray();
             for (String id : c.link.purposes) if (c.closed.contains(id)) closed.add(id);
             policy.put("closed_purposes", closed);
+            if (c.user != null && c.visitorLink != null) {
+                // So that a script the website tagged with a visitor purpose follows the user's paired purpose.
+                JSONObject pairs = new JSONObject();
+                c.link.pairs.forEach((mine, theirs) -> {
+                    if (c.link.purposes.contains(mine) && c.visitorLink.purposes.contains(theirs)) pairs.put(theirs, mine);
+                });
+                policy.put("pairs", pairs);
+                WidgetStore.Notice asVisitor = WidgetStore.notice(c.widget.fiduciaryId, c.visitorLink.policyId);
+                JSONArray alsoRuns = new JSONArray();
+                if (asVisitor != null) for (String id : LegalBasis.informationOnly(asVisitor.content)) if (c.visitorLink.purposes.contains(id) && !c.closed.contains(id)) alsoRuns.add(id);
+                policy.put("also_runs", alsoRuns);
+            }
             out.put("policy", policy);
         }
-        String userId = visitor(c);
+        String userId = subject(c);
         if (userId != null) {
             JSONObject mine = new JSONObject();
             describe(c, mine, held(c, userId));
-            mine.put("visitor_token", JWTUtil.generateVisitorToken(userId, c.widget.appId));
-            out.put("visitor", mine);
+            if (c.user == null) {
+                mine.put("visitor_token", JWTUtil.generateVisitorToken(userId, c.widget.appId));
+                out.put("visitor", mine);
+            } else {
+                mine.put("guardian_required", minor(c, userId));
+                out.put("user", mine);
+            }
         }
         return out;
     }
 
     @SuppressWarnings("unchecked")
     private static JSONObject consent(Context c) throws Refusal, SQLException {
-        String userId = visitor(c);
+        String userId = subject(c);
         if (userId == null) throw INVALID_TOKEN;
         JSONObject out = new JSONObject();
         out.put("policy_id", c.link == null ? null : c.link.policyId);
         out.put("policy_version", c.notice == null ? null : c.notice.version);
         describe(c, out, held(c, userId));
+        return out;
+    }
+
+    private static boolean minor(Context c, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            return isMinor(conn, c.widget.fiduciaryId, userId);
+        } finally {
+            pool.cleanup(null, null, conn);
+        }
+    }
+
+    // --- transfer_visitor -------------------------------------------------------------------
+
+    /** The user token is in the header; the visitor token, which it replaces, in the body. */
+    @SuppressWarnings("unchecked")
+    private static JSONObject transfer(Context c, JSONObject input) throws Exception {
+        if (c.user == null) throw INVALID_TOKEN;
+        if (c.visitorLink == null || c.notice == null) throw new Refusal(403, "not_available", "This widget does not copy visitor choices at present.");
+        String visitorId = JWTUtil.getVisitorSubject((String) input.get("visitor_token"), c.widget.appId);
+        if (visitorId == null) throw new Refusal(409, "invalid_visitor", "This visitor token is no longer valid.");
+        SignInTransfer.Result result = SignInTransfer.copy(c.widget.fiduciaryId, c.widget.appId, c.visitorLink, c.link, visitorId, c.user, true,
+                new SignInTransfer.Source(LoginRateLimiter.getClientIp(c.req), c.req.getHeader("User-Agent"), c.origin));
+        JSONObject out = new JSONObject();
+        out.put("success", true);
+        out.put("copied", result.copied);
+        out.put("withdrawn", result.withdrawn);
+        out.put("policy_version", c.notice.version);
+        describe(c, out, held(c, c.user));
         return out;
     }
 
@@ -293,8 +367,8 @@ public final class WidgetPublic {
      */
     @SuppressWarnings("unchecked")
     private static void record(Context c, HttpServletResponse res, JSONObject input) throws Exception {
-        if (c.link == null || c.notice == null) throw new Refusal(403, "not_available", "This widget does not record visitor choices at present.");
-        String token = visitor(c);
+        if (c.link == null || c.notice == null) throw new Refusal(403, "not_available", "This widget does not record choices at present.");
+        String token = subject(c);
         boolean first = token == null;
         String requestId = (String) input.get("request_id"), hash = sha256(input.toJSONString());
         JSONArray wanted = (JSONArray) input.get("choices");
@@ -327,6 +401,11 @@ public final class WidgetPublic {
                 return;
             }
             if (!first) PrincipalLock.acquire(conn, fid, userId);
+            // Closed while this request waited its turn: signing in copied the choices.
+            if (!first && c.user == null && !visitorOpen(conn, fid, userId)) {
+                conn.rollback();
+                throw INVALID_TOKEN;
+            }
             Held held = first ? new Held() : held(conn, c, userId);
             WidgetRules.Plan plan = WidgetRules.plan(wanted, held.entries, held.version, c.notice.version, (String) input.get("action"), Instant.now());
             refusal = elsewhere(c, held) && plan.more ? INVALID_TOKEN
@@ -347,7 +426,7 @@ public final class WidgetPublic {
             if (!plan.withdrawals.isEmpty()) {
                 JSONArray ids = new JSONArray();
                 ids.addAll(plan.withdrawals);
-                taken = consent.withdrawOn(conn, userId, fid, held.policyId, false, ids, ip, userAgent, CaptureMechanism.WIDGET_ANONYMOUS,
+                taken = consent.withdrawOn(conn, userId, fid, held.policyId, false, ids, ip, userAgent, capture(c),
                         language, appId, c.origin, plan.switchedOff);
                 if (taken == null) throw new SQLException("No record to withdraw from");
                 withdrawn.addAll(ids);
@@ -363,7 +442,7 @@ public final class WidgetPublic {
                 }
                 given = consent.recordOn(conn, userId, fid, c.link.policyId, c.notice.version, c.notice.content, c.notice.jurisdiction, language,
                         "custom", "widget_" + input.get("action"), ip, userAgent, plan.records, appId, null,
-                        CaptureMechanism.WIDGET_ANONYMOUS, null, c.origin);
+                        capture(c), null, c.origin);
             }
             try (PreparedStatement p = conn.prepareStatement("UPDATE data_principal SET last_seen_at = NOW() WHERE fiduciary_id = ? AND user_id = ?")) {
                 p.setObject(1, fid);
@@ -392,7 +471,8 @@ public final class WidgetPublic {
 
             audit(c, userId, "CONSENT_WITHDRAWN", taken);
             audit(c, userId, "CONSENT_GIVEN", given);
-            out.put("visitor_token", JWTUtil.generateVisitorToken(userId, appId));
+            if (c.user == null) out.put("visitor_token", JWTUtil.generateVisitorToken(userId, appId));
+            else if (taken != null) SignInTransfer.notifyWithdrawal(fid, userId);
             OutputProcessor.send(res, status, out);
         } finally {
             if (conn != null && !conn.getAutoCommit()) { conn.rollback(); conn.setAutoCommit(true); }
@@ -403,6 +483,9 @@ public final class WidgetPublic {
     /** What is wrong with the request, apart from withdrawals of what the visitor holds, which nothing blocks. */
     private static Refusal refusal(Connection conn, Context c, JSONArray wanted, WidgetRules.Plan plan, Set<String> declared,
                                    Set<String> informationOnly, String version, String userId) throws SQLException {
+        // A child signed in: the widget cannot verify a guardian, so it takes nothing but withdrawals.
+        if (c.user != null && plan.more && isMinor(conn, c.widget.fiduciaryId, userId))
+            return new Refusal(403, "guardian_required", "Consent for a child has to be given by a parent or guardian.");
         boolean grants = false;
         for (Object o : wanted) {
             String id = (String) ((JSONObject) o).get("purpose_id");
@@ -413,15 +496,8 @@ public final class WidgetPublic {
             if (granted && c.closed.contains(id)) return new Refusal(403, "purpose_closed", "Purpose '" + id + "' is closed.");
             grants |= granted;
         }
-        if (grants) {
-            try (PreparedStatement p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND age_category = 'MINOR'")) {
-                p.setObject(1, c.widget.fiduciaryId);
-                p.setString(2, userId);
-                try (ResultSet r = p.executeQuery()) {
-                    if (r.next()) return new Refusal(403, "guardian_required", "Consent for a child has to be given by a parent or guardian.");
-                }
-            }
-        }
+        if (grants && isMinor(conn, c.widget.fiduciaryId, userId))
+            return new Refusal(403, "guardian_required", "Consent for a child has to be given by a parent or guardian.");
         if (plan.more && !c.notice.version.equals(version)) return new Refusal(409, "stale_version", "The notice has changed. Load it again.");
         return null;
     }
@@ -471,7 +547,7 @@ public final class WidgetPublic {
                         && (token == null ? r.getBoolean(3) : token.equals(r.getString(1)));
                 if (!same) throw new Refusal(409, "request_id_used", "That request_id was used for a different request.");
                 JSONObject out = (JSONObject) new JSONParser().parse(r.getString(5));
-                out.put("visitor_token", JWTUtil.generateVisitorToken(r.getString(1), c.widget.appId));
+                if (c.user == null) out.put("visitor_token", JWTUtil.generateVisitorToken(r.getString(1), c.widget.appId));
                 OutputProcessor.send(res, r.getInt(4), out);
             }
         }
@@ -484,9 +560,13 @@ public final class WidgetPublic {
         context.put("consent_record_id", written.id.toString());
         context.put("policy_id", c.link.policyId);
         context.put("data_point_consents", written.entries);
-        context.put("capture_mechanism", CaptureMechanism.WIDGET_ANONYMOUS);
+        context.put("capture_mechanism", capture(c));
         context.put("origin", c.origin);
         new Audit().logEventAsync(userId, c.widget.fiduciaryId, Constants.SERVICE_TYPE_APP, c.widget.appId, action, context.toJSONString());
+    }
+
+    private static String capture(Context c) {
+        return c.user == null ? CaptureMechanism.WIDGET_ANONYMOUS : CaptureMechanism.WIDGET_AUTHENTICATED;
     }
 
     private static String hex(int bytes) {
