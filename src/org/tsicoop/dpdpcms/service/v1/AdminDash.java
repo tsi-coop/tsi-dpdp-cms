@@ -200,8 +200,9 @@ public class AdminDash implements Action {
             // 2. # Consent Purposes (distinct purposes declared across the fiduciary's active policies, not consent events)
             metrics.put("consent_purposes", getActivePurposeCount(conn, pool, fiduciaryId));
 
-            // 3. # Data Principals
-            metrics.put("data_principals", getCount(conn, pool, "SELECT COUNT(*) FROM data_principal WHERE fiduciary_id = ? AND created_at >= ?::timestamp AND created_at <= ?::timestamp", fiduciaryId, start, end));
+            // 3. # Data Principals, and separately the website visitors the CMS named itself, who are not known people
+            metrics.put("data_principals", getCount(conn, pool, "SELECT COUNT(*) FROM data_principal WHERE fiduciary_id = ? AND principal_type <> 'ANONYMOUS' AND created_at >= ?::timestamp AND created_at <= ?::timestamp", fiduciaryId, start, end));
+            metrics.put("anonymous_visitors", getCount(conn, pool, "SELECT COUNT(*) FROM data_principal WHERE fiduciary_id = ? AND principal_type = 'ANONYMOUS' AND created_at >= ?::timestamp AND created_at <= ?::timestamp", fiduciaryId, start, end));
 
             // 4. Purge Requests (Total and Pending)
             metrics.put("purge_total", getCount(conn, pool, "SELECT COUNT(*) FROM purge_requests WHERE fiduciary_id = ? AND initiated_at >= ?::timestamp AND initiated_at <= ?::timestamp", fiduciaryId, start, end));

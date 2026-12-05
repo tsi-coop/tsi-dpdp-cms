@@ -39,6 +39,11 @@
   var appId = script.getAttribute('data-app-id');
   if (!appId) { console.error('DPDP consent: data-app-id is required'); return; }
 
+  // The console's preview: this same script, in a frame without an origin, shown a configuration by the page around it.
+  // It asks the CMS nothing and records nothing. On any other page a data-preview tag does nothing at all.
+  var PREVIEW = script.hasAttribute('data-preview');
+  if (PREVIEW && !(window.parent !== window && window.origin === 'null')) return;
+
   var API = new URL('../../api/v1/widget/' + encodeURIComponent(appId), script.src).href;
   var KEY = 'dpdp_widget_' + appId, CACHE_KEY = 'dpdp_widget_cfg_' + appId;               // as a visitor
   var USER_KEY = 'dpdp_widget_user_' + appId, USER_CACHE_KEY = 'dpdp_widget_usercfg_' + appId; // as a signed-in user
@@ -562,6 +567,14 @@
     closeCentre();
     function show() { render(); if (fromCentre) restoreFocus(); }
     if (!saves.length) { show(); return; }
+    if (PREVIEW) {                                             // shown as chosen, on this screen only
+      change(function (s) {
+        s.token = 'preview';
+        saves.forEach(function (x) { x.choices.forEach(function (c) { s.choices[c.purpose_id] = c.granted; }); });
+      });
+      show();
+      return;
+    }
     change(function (s) {
       delete s.again;
       saves.forEach(function (x) {
@@ -703,7 +716,7 @@
   function safeLink(href) {
     if (!href) return null;
     try {
-      var url = new URL(href, location.href);
+      var url = new URL(href, state.base || location.href);
       return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
     } catch (e) { return null; }
   }
@@ -937,7 +950,25 @@
     reset: reset
   };
 
+  function preview() {
+    window.addEventListener('message', function (e) {
+      var d = e.source === window.parent && e.data && e.data.dpdpPreview;
+      if (!d) return;
+      state.cfg = d.config;
+      state.base = d.base;
+      state.ready = true;
+      state.lang = matchLanguage(languages(), d.language) || pickLanguage();
+      render();
+      if (d.view === 'centre') openCentre();
+    });
+    document.addEventListener('click', function (e) {           // links lead nowhere in a preview
+      if (e.composedPath().some(function (n) { return n.tagName === 'A'; })) e.preventDefault();
+    }, true);
+    window.parent.postMessage({ dpdpPreviewReady: true }, '*');
+  }
+
   function start() {
+    if (PREVIEW) { preview(); return; }
     document.addEventListener('click', function (e) {
       var t = e.target.closest && e.target.closest('[data-dpdp-open]');
       if (t) { e.preventDefault(); openCentre(); }

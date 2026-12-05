@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSI DPDP CMS - Widget Setup</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --tsi-primary: #006A67;
+            --tsi-accent: #008D8A;
+            --background: #f4fbf9;
+            --card-bg: #FFFFFF;
+            --radius: 0.5rem;
+        }
+
+        body {
+            background-color: var(--background);
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .primary-bg { background-color: var(--tsi-primary); }
+        .primary-text { color: var(--tsi-primary); }
+
+        .sidebar {
+            width: 250px;
+            background-color: #f8fafc;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+            padding-top: 20px;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: transform 0.3s ease-in-out;
+            transform: translateX(-250px);
+        }
+
+        .sidebar.open { transform: translateX(0); }
+
+        .nav-divider { height: 1px; background-color: #e2e8f0; margin: 10px 12px; }
+        .nav-divider:last-child, .nav-divider + .nav-divider { display: none; }
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 20px;
+            margin: 5px 0;
+            border-radius: 6px;
+            color: #4a5568;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background-color: #e5f5f4;
+            color: var(--tsi-primary);
+            font-weight: 600;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .mobile-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+
+        @media (min-width: 1024px) {
+            .sidebar { transform: translateX(0); }
+            .mobile-header { display: none; }
+            body { padding-left: 250px; }
+        }
+
+        .settings-section {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 1.5rem;
+        }
+
+        .settings-section > summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: #1e293b;
+        }
+
+        .settings-section > summary::-webkit-details-marker { display: none; }
+
+        .settings-section > summary .chevron {
+            transition: transform 0.2s ease;
+        }
+
+        .settings-section[open] > summary .chevron {
+            transform: rotate(90deg);
+        }
+
+        .settings-section-body {
+            padding: 0 20px 20px 20px;
+        }
+    </style>
+</head>
+
+<body class="flex lg:p-0">
+
+<!-- Mobile Header/Toggle -->
+<div class="mobile-header lg:hidden">
+    <button id="menu-toggle" class="p-2 rounded-md hover:bg-gray-100 primary-text">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    </button>
+    <span class="text-xl font-bold primary-text">Widget Setup</span>
+    <div class="text-sm text-gray-500">DPO User</div>
+</div>
+
+<!-- Sidebar Navigation -->
+<div id="sidebar" class="sidebar lg:relative flex flex-col justify-between">
+    <div>
+        <div class="px-5 pb-6 border-b border-gray-200 lg:block hidden">
+            <span class="text-xl font-bold primary-text">TSI DPDP CMS</span>
+        </div>
+        <nav class="flex flex-col space-y-1 mt-4 px-3">
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="policies.html" class="nav-link">Policies</a>
+            <a href="ropa.html" class="nav-link">ROPA</a>
+            <a href="apps.html" class="nav-link active">App Purposes</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="principals.html" class="nav-link">Principals</a>
+            <a href="compliance.html" class="nav-link">Compliance</a>
+            <a href="grievances.html" class="nav-link">Grievances</a>
+            <a href="rights-requests.html" class="nav-link">Rights</a>
+            <a href="breach.html" class="nav-link">Breach</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="audit.html" class="nav-link">Audit</a>
+            <a href="legal.html" class="nav-link">Legal</a>
+            <a href="reports.html" class="nav-link">Reports</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="team.html" class="nav-link">Team</a>
+            <a href="settings.html" class="nav-link">Settings</a>
+        </nav>
+    </div>
+    <div class="p-3 border-t border-gray-200">
+        <div class="mt-2 text-sm text-gray-500 p-2 rounded-md hover:bg-gray-100 cursor-pointer flex justify-between items-center">
+            <span id="username" class="font-bold text-slate-700">DPO User</span>
+            <a href="#" onclick="handleLogout()"><span class="text-xs font-semibold text-red-500">Logout</span></a>
+        </div>
+    </div>
+</div>
+
+<div id="sidebar-backdrop" class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden hidden"></div>
+
+<!-- Main Content Area -->
+<main class="flex-1 p-4 lg:p-8 overflow-y-auto max-w-5xl">
+    <div class="mb-6">
+        <a href="apps.html" class="text-sm text-indigo-600">&larr; App Purposes</a>
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight" id="page-title">Widget Setup</h1>
+        <p class="text-sm text-slate-600 mt-1">The hosted consent widget: a banner and preference centre the website adds with one script tag.</p>
+        <p class="text-sm mt-2">Status: <span id="status" class="font-black">...</span> <span id="addresses" class="text-slate-500"></span></p>
+    </div>
+    <p id="load-error" class="hidden p-3 mb-4 rounded-md bg-red-50 border border-red-300 text-sm text-red-800" role="alert"></p>
+    <div id="problems" class="hidden p-3 mb-4 rounded-md bg-amber-50 border border-amber-300 text-sm text-amber-900"></div>
+
+    <div id="page" class="hidden">
+        <details class="settings-section" open><summary>Sign-in <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body">
+                <p class="text-sm text-slate-600 mb-2">Which of the App's purpose links the widget serves. Links and matching purposes are set in <a href="apps.html" class="text-indigo-600">App Purposes</a>.</p>
+                <div id="audiences" class="space-y-3 text-sm"></div>
+            </div>
+        </details>
+
+        <details class="settings-section"><summary>Appearance <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body grid md:grid-cols-2 gap-3 text-sm">
+                <label class="block">Logo (https address)<input id="logo_url" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="https://www.example.com/logo.png"></label>
+                <label class="block">Accent colour<input id="accent_color" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="#006A67"></label>
+                <label class="block">Banner position<select id="position" class="block w-full p-2 border border-gray-300 rounded-md">
+                    <option value="bottom">Bottom</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>
+                <label class="block">Privacy page link<input id="privacy_url" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="/privacy.html or https://..."></label>
+            </div>
+        </details>
+
+        <details class="settings-section"><summary>Languages <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body">
+                <p class="text-sm text-slate-600 mb-2">Each language of the served policies needs the widget's interface labels. English is built in; give the others here or in the policy file. A label in the policy takes precedence.</p>
+                <div id="languages" class="space-y-4 text-sm"></div>
+            </div>
+        </details>
+
+        <details class="settings-section"><summary>Cookies <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body">
+                <p class="text-sm text-slate-600 mb-2">What the widget clears from the visitor's browser when a purpose is switched off. One name per line. Cookies the browser hides from scripts (HttpOnly) and other domains' cookies cannot be cleared this way.</p>
+                <div id="cleanup" class="space-y-4 text-sm"></div>
+            </div>
+        </details>
+
+        <details class="settings-section"><summary>Retention <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm">
+                <label class="block">Delete anonymous visitor records after this many days without activity
+                    <input id="retention" type="number" min="365" step="1" class="block w-48 p-2 border border-gray-300 rounded-md" placeholder="Keep"></label>
+                <p class="text-slate-600 mt-2">Blank keeps them; the minimum is 365. A save or a return visit counts as activity. Applied once a day.
+                    Visitors whose choices were copied to a signed-in user are kept, as are those under a legal hold or tied to a grievance, an open rights request or an unresolved breach.
+                    The visitor's consent records are deleted and cannot be recovered; audit entries stay.</p>
+            </div>
+        </details>
+
+        <div class="flex flex-wrap items-center gap-3 mb-6">
+            <button type="button" id="save" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Save settings</button>
+            <span id="save-state" class="text-sm text-slate-600" role="status"></span>
+        </div>
+
+        <details class="settings-section" open id="preview-section"><summary>Preview <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm">
+                <p class="text-slate-600 mb-2">Shows the settings on this page, saved or not. It records no consent and runs none of the website's scripts.</p>
+                <div class="flex flex-wrap items-end gap-3 mb-3">
+                    <label>Audience<select id="preview-audience" class="block p-2 border border-gray-300 rounded-md"></select></label>
+                    <label>Language<select id="preview-language" class="block p-2 border border-gray-300 rounded-md"></select></label>
+                    <label>Screen<select id="preview-view" class="block p-2 border border-gray-300 rounded-md"><option value="banner">Banner</option><option value="centre">Preference centre</option></select></label>
+                    <label>Width<select id="preview-width" class="block p-2 border border-gray-300 rounded-md"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></label>
+                    <button type="button" id="preview" class="primary-bg text-white px-4 py-2 rounded-md font-medium">Show preview</button>
+                </div>
+                <div id="preview-box" class="overflow-hidden border border-slate-300 rounded-md bg-slate-100 hidden"></div>
+            </div>
+        </details>
+
+        <details class="settings-section" open><summary>Activate <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm">
+                <p id="declared" class="text-slate-600 mb-2"></p>
+                <div id="activate-block">
+                    <label class="flex items-start gap-2 mb-3"><input type="checkbox" id="not-children" class="mt-1">
+                        <span>I declare that this website is not directed at children.</span></label>
+                    <button type="button" id="activate" class="primary-bg text-white px-4 py-2 rounded-md font-medium">Activate widget</button>
+                </div>
+                <button type="button" id="deactivate" class="hidden bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md font-medium">Deactivate widget</button>
+            </div>
+        </details>
+
+        <details class="settings-section" open><summary>Embed code <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm space-y-2">
+                <p>Give this to the web team. Add it to every page.</p>
+                <textarea id="snippet" readonly rows="2" class="w-full p-2 border border-gray-300 rounded-md font-mono text-xs" aria-label="Script tag"></textarea>
+                <button type="button" id="copy" class="bg-gray-200 text-gray-700 px-3 py-1 rounded-md">Copy</button>
+                <p id="csp" class="text-slate-600"></p>
+                <p>Hold back each optional script until its purpose is allowed:</p>
+                <pre id="tags" class="p-2 bg-slate-50 rounded border border-slate-200 text-xs overflow-x-auto"></pre>
+                <p>A "Cookie settings" link anywhere on the page reopens the choices:</p>
+                <pre class="p-2 bg-slate-50 rounded border border-slate-200 text-xs">&lt;a href="#" data-dpdp-open&gt;Cookie settings&lt;/a&gt;</pre>
+                <div id="signin-help" class="hidden space-y-2">
+                    <p><b>Signed-in users.</b> The website's server asks the CMS for a token with <code>issue_widget_token</code>, using the API key the administrator issued for this App. Never put that key in a page.
+                        Every signed-in page then adds <code>data-signed-in</code> to the script tag and passes the token to the widget, and sign-out calls <code>reset()</code>:</p>
+                    <pre class="p-2 bg-slate-50 rounded border border-slate-200 text-xs overflow-x-auto">DPDPConsent.identify(token);   // on each signed-in page
+DPDPConsent.reset();           // at sign-out</pre>
+                    <p class="text-slate-600">The full steps are in the system integration guide.</p>
+                </div>
+            </div>
+        </details>
+    </div>
+</main>
+
+<script>
+    if (localStorage.getItem('role') === 'OPERATOR') window.location.href = 'dashboard.html';
+    const AUTH_TOKEN = localStorage.getItem('authToken');
+    document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
+    const APP_ID = new URLSearchParams(location.search).get('app');
+    const AUDIENCES = { visitor: 'Visitors (not signed in)', signed_in: 'Signed-in users' };
+    // The English wording built into the widget, shown beside each label that has to be translated.
+    const ENGLISH = {
+        'widget_labels.close': 'Close', 'widget_labels.details': 'Details', 'widget_labels.legal_basis': 'Legal basis',
+        'widget_labels.data_used': 'Data used', 'widget_labels.shared_with': 'Shared with', 'widget_labels.retention': 'Retention',
+        'widget_labels.always_on': 'Always on', 'widget_labels.for_information': 'For your information', 'widget_labels.privacy_link': 'Privacy notice',
+        'widget_labels.language': 'Language', 'widget_labels.save_pending': 'Your choice is being saved.',
+        'widget_labels.guardian_message': 'Consent for a child has to be given by a parent or guardian. Please contact us.',
+        'buttons.accept_all': 'Accept all', 'buttons.reject_all_non_essential': 'Essential only', 'buttons.manage_preferences': 'Settings', 'buttons.save_preferences': 'Save'
+    };
+    let Widget = null, Link = null, Dirty = false, PreviewData = null;
+    const $ = id => document.getElementById(id);
+
+    function esc(s) {
+        if (s == null) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+    }
+    async function api(path, func, extra) {
+        try {
+            const response = await fetch('/api/v1/admin/' + path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+                body: JSON.stringify(Object.assign({ "_func": func, "app_id": APP_ID }, extra || {}))
+            });
+            let data = null; try { data = await response.json(); } catch (e) { }
+            return { ok: response.ok, data: data };
+        } catch (e) { return { ok: false, data: null }; }
+    }
+    const reason = r => (r.data && r.data.message) || 'The CMS did not answer.';
+
+    async function load() {
+        const w = await api('widget', 'get_widget');
+        const l = w.ok ? await api('app', 'get_app_link') : null;
+        if (!w.ok || !l.ok) {
+            $('load-error').textContent = 'Could not open the widget: ' + reason(w.ok ? l : w);
+            $('load-error').classList.remove('hidden');
+            return;
+        }
+        Widget = w.data; Link = l.data; Dirty = false;
+        $('page').classList.remove('hidden');
+        render();
+        await renderSnippet();
+    }
+
+    const linkFor = audience => Link.links.find(l => l.audience === audience);
+    function purposesOf(link) {
+        const policy = link && Link.policies.find(p => p.policy_id === link.policy_id);
+        return policy ? policy.purposes.filter(p => link.purpose_ids.includes(p.id)) : [];
+    }
+
+    function renderState() {
+        const active = Widget.status === 'ACTIVE';
+        $('page-title').textContent = 'Widget Setup: ' + Widget.name;
+        $('status').textContent = active ? 'Active' : 'Not active';
+        $('status').className = 'font-black ' + (active ? 'text-green-700' : 'text-slate-500');
+        $('addresses').textContent = Widget.web_addresses.length ? '| Web addresses: ' + Widget.web_addresses.join(', ') : '| No web address yet: ask the platform administrator.';
+        $('problems').classList.toggle('hidden', !Widget.problems.length);
+        $('problems').innerHTML = `<b>${active ? 'The widget is active, but check:' : 'Before the widget can be activated:'}</b><ul class="list-disc ml-5">${Widget.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
+        $('activate-block').classList.toggle('hidden', active);
+        $('deactivate').classList.toggle('hidden', !active);
+        $('declared').textContent = Widget.declared_not_for_children_by
+            ? `Last declared not directed at children by ${Widget.declared_not_for_children_by} on ${new Date(Widget.declared_not_for_children_at).toLocaleString()}.`
+            : 'Do not activate the widget on a website directed at children: it cannot obtain a parent\'s consent.';
+    }
+
+    function render() {
+        renderState();
+        $('audiences').innerHTML = ['visitor', 'signed_in'].map(aud => {
+            const link = linkFor(aud);
+            const visitor = purposesOf(linkFor('visitor'));
+            const pairs = aud === 'signed_in' && link ? Object.entries(link.pairs || {}).map(([mine, theirs]) => {
+                const a = visitor.find(p => p.id === theirs), b = purposesOf(link).find(p => p.id === mine);
+                return a && b ? `<div class="mt-2 grid md:grid-cols-2 gap-2"><div class="p-2 bg-slate-50 rounded"><b>Visitor is told (${esc(a.name || a.id)}):</b> ${esc(a.description)}</div>
+                    <div class="p-2 bg-slate-50 rounded"><b>Signed-in user is told (${esc(b.name || b.id)}):</b> ${esc(b.description)}</div></div>` : '';
+            }).join('') : '';
+            return `<div><label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-serve="${aud}" ${Widget.audiences.includes(aud) ? 'checked' : ''}>
+                <span><b>${AUDIENCES[aud]}</b><span class="block text-slate-600">${link ? `${esc(link.policy_id)}: ${purposesOf(link).map(p => esc(p.name || p.id)).join(', ')}` : 'No purpose link yet.'}</span></span></label>${pairs}</div>`;
+        }).join('');
+
+        const languages = Array.from(new Set([...Widget.languages, ...Object.keys(Widget.labels)])).sort();
+        $('languages').innerHTML = languages.map(code => {
+            const given = Widget.labels[code] || {};
+            const keys = new Set(Widget.missing_labels[code] || []);
+            Object.entries(given).forEach(([group, values]) => Object.keys(values).forEach(k => keys.add(group + '.' + k)));
+            if (!keys.size) return `<div><b>${esc(code)}</b> <span class="text-slate-500">${code === 'en' ? 'built in' : 'complete in the policy'}</span></div>`;
+            return `<fieldset class="border border-slate-200 rounded p-3"><legend class="font-bold px-1">${esc(code)}</legend><div class="grid md:grid-cols-2 gap-2">
+                ${Array.from(keys).map(key => `<label class="block">${esc(ENGLISH[key] || key)} <span class="text-[10px] text-slate-400">${esc(key)}</span>
+                <input class="block w-full p-2 border border-gray-300 rounded-md" lang="${esc(code)}" data-language="${esc(code)}" data-label="${esc(key)}" maxlength="500"
+                value="${esc((given[key.split('.')[0]] || {})[key.split('.')[1]] || '')}"></label>`).join('')}</div></fieldset>`;
+        }).join('') || '<p class="text-slate-500">Link a policy first.</p>';
+
+        const optional = new Map();
+        ['visitor', 'signed_in'].forEach(aud => purposesOf(linkFor(aud)).filter(p => p.consent_based).forEach(p => optional.set(p.id, p)));
+        $('cleanup').innerHTML = Array.from(optional.values()).map(p => {
+            const c = Widget.cleanup[p.id] || {};
+            const box = (kind, title) => `<label class="block">${title}<textarea rows="2" class="block w-full p-2 border border-gray-300 rounded-md font-mono text-xs" data-clean="${esc(p.id)}" data-kind="${kind}">${esc((c[kind] || []).join('\n'))}</textarea></label>`;
+            return `<fieldset class="border border-slate-200 rounded p-3"><legend class="font-bold px-1">${esc(p.name || p.id)}</legend><div class="grid md:grid-cols-2 gap-2">${box('cookies', 'Cookies')}${box('storage_keys', 'Local or session storage keys')}</div></fieldset>`;
+        }).join('') || '<p class="text-slate-500">No linked purpose can be switched off yet.</p>';
+
+        const b = Widget.branding;
+        ['logo_url', 'accent_color', 'privacy_url'].forEach(k => $(k).value = b[k] || '');
+        $('position').value = b.position || 'bottom';
+        $('retention').value = Widget.anonymous_retention_days == null ? '' : Widget.anonymous_retention_days;
+
+        const linked = Link.links.map(l => l.audience).sort().reverse();
+        const chosen = $('preview-audience').value;
+        $('preview-audience').innerHTML = linked.map(a => `<option value="${a}">${AUDIENCES[a]}</option>`).join('');
+        if (linked.includes(chosen)) $('preview-audience').value = chosen;
+        const language = $('preview-language').value;
+        $('preview-language').innerHTML = languages.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        $('preview-language').value = languages.includes(language) ? language : languages.includes('en') ? 'en' : languages[0] || '';
+        $('signin-help').classList.toggle('hidden', !Widget.audiences.includes('signed_in'));
+    }
+
+    async function renderSnippet() {
+        const r = await api('widget', 'get_snippet');
+        $('snippet').value = r.ok ? r.data.script : '';
+        $('csp').textContent = r.ok ? 'If the website sends a Content Security Policy: ' + r.data.content_security_policy : 'Could not make the script tag: ' + reason(r);
+        const seen = new Map();
+        Widget.audiences.slice().sort().reverse().forEach(aud => { if (aud === 'visitor' || !Widget.audiences.includes('visitor')) purposesOf(linkFor(aud)).forEach(p => seen.set(p.id, p)); });
+        $('tags').textContent = Array.from(seen.values()).map(p => `<!-- ${(p.name || p.id).replace(/--/g, '- -')} -->\n<script type="text/plain" data-consent-category="${p.id}" src="your-script.js"><\/script>`).join('\n') || 'Link a policy first.';
+    }
+
+    /** The settings as the page shows them. Entries for purposes and languages not on the page are kept as they are. */
+    function collect() {
+        const branding = { position: $('position').value };
+        ['logo_url', 'accent_color', 'privacy_url'].forEach(k => { if ($(k).value.trim()) branding[k] = $(k).value.trim(); });
+        const labels = JSON.parse(JSON.stringify(Widget.labels));
+        document.querySelectorAll('[data-label]').forEach(i => {
+            const [group, key] = i.dataset.label.split('.'), code = i.dataset.language;
+            const language = labels[code] || (labels[code] = {}), values = language[group] || (language[group] = {});
+            if (i.value.trim()) values[key] = i.value.trim(); else delete values[key];
+            if (!Object.keys(values).length) delete language[group];
+            if (!Object.keys(language).length) delete labels[code];
+        });
+        const cleanup = JSON.parse(JSON.stringify(Widget.cleanup));
+        document.querySelectorAll('[data-clean]').forEach(t => {
+            const entry = cleanup[t.dataset.clean] || (cleanup[t.dataset.clean] = {});
+            entry[t.dataset.kind] = t.value.split('\n').map(v => v.trim()).filter(v => v);
+            if (!entry[t.dataset.kind].length) delete entry[t.dataset.kind];
+            if (!Object.keys(entry).length) delete cleanup[t.dataset.clean];
+        });
+        const days = $('retention').validity.badInput ? 'invalid' : $('retention').value.trim();
+        return {
+            audiences: Array.from(document.querySelectorAll('[data-serve]:checked')).map(c => c.dataset.serve),
+            branding: branding, labels: labels, cleanup: cleanup,
+            anonymous_retention_days: days === '' ? null : Number.isNaN(Number(days)) ? days : Number(days)
+        };
+    }
+
+    function say(text, bad) {
+        $('save-state').textContent = text;
+        $('save-state').className = 'text-sm ' + (bad ? 'text-red-700 font-semibold' : 'text-slate-600');
+    }
+
+    $('save').addEventListener('click', async () => {
+        const settings = collect(), days = settings.anonymous_retention_days, before = Widget.anonymous_retention_days;
+        if (typeof days === 'number' && days >= 365 && (before == null || days < before)
+            && !confirm(`Anonymous visitors without activity for ${days} days will be deleted with their consent records, from the next daily run. This cannot be undone. Save?`)) return;
+        const r = await api('widget', 'save_widget', settings);
+        if (!r.ok) return say('Not saved. ' + reason(r), true);
+        Widget = r.data; Dirty = false; render(); await renderSnippet();
+        say('Saved.');
+    });
+
+    $('activate').addEventListener('click', async () => {
+        if (Dirty) return alert('Save the settings first.');
+        if (!$('not-children').checked) return alert('Tick the declaration to activate the widget.');
+        const r = await api('widget', 'activate_widget', { not_directed_at_children: true });
+        if (!r.ok) return alert(reason(r));
+        Widget = r.data; $('not-children').checked = false; renderState(); say('Widget activated.');
+    });
+    $('deactivate').addEventListener('click', async () => {
+        if (!confirm('Deactivate the widget? The website\'s pages will get no banner, and its optional scripts will stay blocked once visitors\' saved choices are a day old.')) return;
+        const r = await api('widget', 'deactivate_widget');
+        if (!r.ok) return alert(reason(r));
+        Widget = r.data; renderState(); say('Widget deactivated.');
+    });
+    $('copy').addEventListener('click', () => { $('snippet').select(); if (navigator.clipboard) navigator.clipboard.writeText($('snippet').value); else document.execCommand('copy'); });
+
+    // ---- preview: consent.js itself, in a frame that has no origin, so it can reach neither the console's session nor storage ----
+
+    let PreviewTurn = 0;
+    async function showPreview() {
+        const settings = collect(), turn = ++PreviewTurn;
+        const r = await api('widget', 'preview_widget', Object.assign({ audience: $('preview-audience').value }, settings));
+        if (turn !== PreviewTurn) return; // a later choice is on its way: this answer is out of date
+        const box = $('preview-box');
+        box.classList.remove('hidden');
+        if (!r.ok) { PreviewData = null; box.style.height = 'auto'; box.innerHTML = `<p class="p-3 text-red-700">${esc(reason(r))}</p>`; return; }
+        PreviewData = { config: r.data, language: $('preview-language').value, view: $('preview-view').value, base: Widget.web_addresses[0] || 'https://www.example.com' };
+        const mobile = $('preview-width').value === 'mobile';
+        const width = mobile ? 375 : 1200, height = mobile ? 667 : 720;
+        box.innerHTML = '';
+        box.style.width = 'auto';
+        const scale = Math.min(1, box.clientWidth / width);
+        const frame = document.createElement('iframe');
+        frame.title = 'Widget preview';
+        frame.id = 'preview-frame';
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.style.cssText = `width:${width}px;height:${height}px;border:0;background:#fff;display:block;transform:scale(${scale});transform-origin:top left`;
+        frame.srcdoc = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="font-family:system-ui,sans-serif;color:#94a3b8;padding:24px"><p>Your website</p><script src="${esc(location.origin)}/widget/v1/consent.js" data-app-id="${esc(APP_ID)}" data-preview><\/script></body></html>`;
+        box.style.boxSizing = 'content-box';
+        box.style.width = (width * scale) + 'px';
+        box.style.height = (height * scale) + 'px';
+        box.appendChild(frame);
+    }
+    window.addEventListener('message', e => {
+        const frame = $('preview-frame');
+        if (frame && e.source === frame.contentWindow && e.data && e.data.dpdpPreviewReady && PreviewData) frame.contentWindow.postMessage({ dpdpPreview: PreviewData }, '*');
+    });
+    $('preview').addEventListener('click', showPreview);
+    ['preview-audience', 'preview-language', 'preview-view', 'preview-width'].forEach(id => $(id).addEventListener('change', () => { if (!$('preview-box').classList.contains('hidden')) showPreview(); }));
+
+    $('page').addEventListener('input', e => { if (!e.target.closest('#preview-section') && e.target.id !== 'not-children' && !Dirty) { Dirty = true; say('Not saved yet.'); } });
+    window.addEventListener('beforeunload', e => { if (Dirty) e.preventDefault(); });
+
+    function toggleMenu() {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    }
+    document.getElementById('menu-toggle').addEventListener('click', toggleMenu);
+    document.getElementById('sidebar-backdrop').addEventListener('click', toggleMenu);
+    window.handleLogout = () => { localStorage.clear(); window.location.href = "../index.html"; };
+    load();
+</script>
+</body>
+</html>

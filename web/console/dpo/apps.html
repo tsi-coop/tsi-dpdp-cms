@@ -179,8 +179,8 @@
 
     <div class="card mb-6 overflow-x-auto">
         <table class="min-w-full text-sm">
-            <thead><tr class="text-left text-[10px] uppercase text-slate-400 border-b"><th class="py-2 pr-3">App</th><th class="pr-3">Type</th><th class="pr-3">Linked policy</th><th class="pr-3">Notes</th><th></th></tr></thead>
-            <tbody id="app-rows"><tr><td colspan="5" class="py-3 text-center text-gray-500">Loading...</td></tr></tbody>
+            <thead><tr class="text-left text-[10px] uppercase text-slate-400 border-b"><th class="py-2 pr-3">App</th><th class="pr-3">Type</th><th class="pr-3">Linked policy</th><th class="pr-3">Widget</th><th class="pr-3">Notes</th><th></th></tr></thead>
+            <tbody id="app-rows"><tr><td colspan="6" class="py-3 text-center text-gray-500">Loading...</td></tr></tbody>
         </table>
     </div>
 
@@ -225,7 +225,7 @@
 
     async function loadApps() {
         const rows = document.getElementById('app-rows');
-        const message = text => rows.innerHTML = `<tr><td colspan="5" class="py-3 text-center text-gray-500">${esc(text)}</td></tr>`;
+        const message = text => rows.innerHTML = `<tr><td colspan="6" class="py-3 text-center text-gray-500">${esc(text)}</td></tr>`;
         const r = await api('list_apps', { fiduciary_id: FIDUCIARY_ID || '', status: '', limit: 500 });
         if (!r.ok || !Array.isArray(r.data)) return message('Could not load the Apps.');
         Apps = r.data.filter(a => a.status === 'ACTIVE' || a.linked);
@@ -234,10 +234,16 @@
             <td class="py-2 pr-3 font-medium">${esc(a.name)}</td>
             <td class="pr-3 py-2">${esc(TYPES[a.app_type] || a.app_type)}</td>
             <td class="pr-3 py-2">${a.linked ? esc(a.linked_policies.join(', ')) : '<span class="text-gray-400">Not linked</span>'}</td>
+            <td class="pr-3 py-2">${a.app_type === 'website' ? `<span class="block" data-widget="${esc(a.app_id)}">...</span><a class="text-indigo-600 hover:text-indigo-900 font-medium" href="widget.html?app=${encodeURIComponent(a.app_id)}">Widget setup</a>` : '<span class="text-gray-400">-</span>'}</td>
             <td class="pr-3 py-2" data-notes="${esc(a.app_id)}">${a.status === 'ACTIVE' ? '' : '<span class="text-gray-500">Deactivated</span>'}</td>
             <td class="py-2 text-right"><button type="button" class="text-indigo-600 hover:text-indigo-900 font-medium" data-edit="${esc(a.app_id)}">${a.linked ? 'Edit link' : 'Link purposes'}</button></td>
         </tr>`).join('');
         rows.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEditor(b.dataset.edit)));
+        Apps.filter(a => a.app_type === 'website').forEach(async a => {
+            const response = await fetch('/api/v1/admin/widget', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` }, body: JSON.stringify({ "_func": "get_widget", "app_id": a.app_id }) });
+            const cell = rows.querySelector(`[data-widget="${CSS.escape(a.app_id)}"]`);
+            if (cell) cell.textContent = !response.ok ? 'Unknown' : (await response.json()).status === 'ACTIVE' ? 'Active' : 'Not active';
+        });
         // Flag what a new policy version added, and links whose policy is no longer active.
         for (const a of Apps.filter(a => a.linked)) {
             const l = await api('get_app_link', { app_id: a.app_id });

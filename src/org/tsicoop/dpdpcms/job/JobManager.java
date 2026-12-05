@@ -40,6 +40,7 @@ public class JobManager implements ServletContextListener {
     private static final String AUDIT_VERIFY_JOB_NAME = "AUDIT_CHAIN_VERIFY";
     private static final String NOMINATION_SWEEP_JOB_NAME = "NOMINATION_SWEEP";
     private static final String PURGE_SLA_JOB_NAME = "PURGE_SLA_SWEEP";
+    private static final String VISITOR_RETENTION_JOB_NAME = "VISITOR_RETENTION_SWEEP";
 
     @Override
     public void contextInitialized(ServletContextEvent sce) {
@@ -67,6 +68,7 @@ public class JobManager implements ServletContextListener {
             runLegalHoldSweep();
             runBoardDeadlineSweep();
             runDailyPurgeSlaSweep();
+            runDailyVisitorRetention();
             processNextPendingJob();
             new Audit().logEvents();
         } catch (Exception e) {
@@ -140,6 +142,28 @@ public class JobManager implements ServletContextListener {
             System.out.println("[JobManager] Purge SLA sweep: " + n + " purge(s) newly flagged.");
         } catch (Exception e) {
             System.err.println("[JobManager] Purge SLA sweep failed: " + e.getMessage());
+        }
+    }
+
+    /** Once a day: delete anonymous website visitors past the retention period set on their App's widget. */
+    private void runDailyVisitorRetention() {
+        PoolDB pool = null;
+        Connection conn = null;
+        try {
+            pool = new PoolDB();
+            conn = pool.getConnection();
+            if (!claimDailyRun(conn, VISITOR_RETENTION_JOB_NAME, LocalDate.now())) return;
+        } catch (Exception e) {
+            System.err.println("[JobManager] Visitor retention claim failed: " + e.getMessage());
+            return;
+        } finally {
+            if (pool != null && conn != null) pool.cleanup(null, null, conn);
+        }
+        try {
+            int n = org.tsicoop.dpdpcms.util.VisitorRetention.sweep();
+            if (n > 0) System.out.println("[JobManager] Visitor retention: " + n + " anonymous visitor(s) deleted.");
+        } catch (Exception e) {
+            System.err.println("[JobManager] Visitor retention failed: " + e.getMessage());
         }
     }
 

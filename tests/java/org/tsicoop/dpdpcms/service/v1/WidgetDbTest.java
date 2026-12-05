@@ -12,6 +12,7 @@ import org.tsicoop.dpdpcms.ces.CESService;
 import org.tsicoop.dpdpcms.framework.*;
 import org.tsicoop.dpdpcms.util.CaptureMechanism;
 import org.tsicoop.dpdpcms.util.Constants;
+import org.tsicoop.dpdpcms.util.VisitorRetention;
 import org.tsicoop.dpdpcms.util.WidgetLabels;
 
 import java.io.BufferedReader;
@@ -767,5 +768,157 @@ class WidgetDbTest {
             pool.shutdownNow();
         }
         assertEquals(1, records(s, u));
+    }
+
+    // ---- retention of anonymous visitors, the preview and the dashboard ----
+
+    /** A visitor who saved once and has not been heard from for the given number of days. */
+    private static String idle(Site s, int days) throws Exception {
+        Browser b = new Browser(s);
+        ok(200, b.save("accept_all", s.p("c1"), true, s.p("c2"), true));
+        String id = visitorId(s, b);
+        age(s, id, days);
+        return id;
+    }
+    private static void age(Site s, String id, int days) throws Exception {
+        sql("UPDATE data_principal SET created_at = NOW() - make_interval(days => ?), last_seen_at = NOW() - make_interval(days => ?) WHERE fiduciary_id = ? AND user_id = ?", days, days, s.org.id, id);
+        sql("UPDATE consent_records SET created_at = NOW() - make_interval(days => ?) WHERE fiduciary_id = ? AND user_id = ?", days, s.org.id, id);
+    }
+    private static Call retention(Site s, Object days) { return widget(body("_func", "save_widget", "app_id", s.app.toString(), "anonymous_retention_days", days), staff(s.org.dpo)); }
+    private static boolean kept(Site s, String id) throws Exception {
+        boolean principal = "1".equals(scalar("SELECT count(*) FROM data_principal WHERE fiduciary_id = ? AND user_id = ?", s.org.id, id));
+        assertEquals(principal, records(s, id) > 0, "a principal and its records go or stay together");
+        return principal;
+    }
+
+    @Test
+    void onlyVisitorsIdlePastThePeriodTheDpoSetAreDeleted() throws Exception {
+        Site s = new Site().live(), unset = new Site().live();
+        String old = idle(s, 400), recent = idle(s, 300), untouched = idle(unset, 4000);
+        VisitorRetention.sweep();
+        assertTrue(kept(s, old), "blank keeps them");
+
+        ok(400, retention(s, 364));
+        ok(200, retention(s, 365));
+        Browser returning = new Browser(s);
+        ok(200, returning.save("accept_all", s.p("c1"), true));
+        String back = visitorId(s, returning);
+        age(s, back, 400);
+        ok(200, returning.get("get_consent"));                                    // a visit counts, without a save
+        sql("INSERT INTO consent_validations (fiduciary_id, app_id, user_id, purpose_id) VALUES (?, ?, ?, ?)", s.org.id, s.app, old, s.p("c1"));
+        record(s, s.org.web, old, s.p("c1"), false);                              // a second record, chained to the first
+        age(s, old, 400);
+        sql("UPDATE consent_records SET app_id = ? WHERE fiduciary_id = ? AND user_id = ?", s.app, s.org.id, old);
+        String user = user();
+        ok(201, record(s, s.org.web, user, s.p("c1"), true));
+        sql("UPDATE data_principal SET created_at = NOW() - interval '900 days', last_seen_at = NULL WHERE fiduciary_id = ? AND user_id = ?", s.org.id, user);
+        sql("UPDATE consent_records SET created_at = NOW() - interval '900 days' WHERE fiduciary_id = ? AND user_id = ?", s.org.id, user);
+
+        assertTrue(VisitorRetention.sweep() >= 1);
+        assertFalse(kept(s, old));
+        assertEquals("0", scalar("SELECT count(*) FROM consent_validations WHERE fiduciary_id = ? AND user_id = ?", s.org.id, old));
+        assertTrue(kept(s, recent));
+        assertTrue(kept(s, back));
+        assertTrue(kept(s, user), "a known user is not a visitor");
+        assertTrue(kept(unset, untouched), "another App's visitors follow that App's setting");
+        VisitorRetention.sweep();
+        assertTrue(kept(s, recent) && kept(s, back));
+        new Audit().logEvents();
+        assertEquals("1", scalar("SELECT count(*) FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'ANONYMOUS_VISITORS_DELETED' AND context_details LIKE '%count=1 %'", s.org.id));
+        assertEquals("1", scalar("SELECT count(*) FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'WIDGET_RETENTION_CHANGED'", s.org.id));
+    }
+
+    @Test
+    void aDeletedVisitorsTokenIsRefusedSoTheyAreAskedAgain() throws Exception {
+        Site s = new Site().live();
+        ok(200, retention(s, 365));
+        Browser b = new Browser(s);
+        ok(200, b.save("accept_all", s.p("c1"), true));
+        String id = visitorId(s, b);
+        age(s, id, 366);
+        VisitorRetention.sweep();
+        assertFalse(kept(s, id));
+        assertEquals("invalid_token", ok(401, b.get("get_config")).get("error"));
+    }
+
+    @Test
+    void holdsComplaintsRequestsAndBreachesKeepAVisitor() throws Exception {
+        Site s = new Site().live();
+        UUID fid = s.org.id;
+        String held = idle(s, 400), complaining = idle(s, 400), cited = idle(s, 400), asking = idle(s, 400), breached = idle(s, 400), done = idle(s, 400);
+        sql("INSERT INTO legal_holds (fiduciary_id, user_id, reason, placed_by, valid_until) VALUES (?, ?, 'court', 'dpo', NOW() + interval '30 days')", fid, held);
+        String grievance = "INSERT INTO grievances (user_id, fiduciary_id, type, subject, description, status, consent_record_id) VALUES (?, ?, 'OTHER', 's', 'd', ?, ?::uuid)";
+        sql(grievance, complaining, fid, "IN_PROGRESS", null);
+        sql(grievance, cited, fid, "CLOSED", latest(s, cited, "id::text"));
+        sql("INSERT INTO rights_requests (reference_number, user_id, fiduciary_id, type, description) VALUES (?, ?, ?, 'ACCESS', 'd')", "R-" + requestId().substring(0, 20), asking, fid);
+        UUID breach = UUID.randomUUID();
+        sql("INSERT INTO breach_incidents (id, fiduciary_id, title, description, detected_at, actionable_steps) VALUES (?, ?, 't', 'd', NOW(), 'a')", breach, fid);
+        sql("INSERT INTO breach_affected_principals (breach_id, user_id) VALUES (?, ?)", breach, breached);
+        // Matters that are over keep nobody.
+        sql("INSERT INTO legal_holds (fiduciary_id, user_id, reason, placed_by, valid_until, released_at) VALUES (?, ?, 'court', 'dpo', NOW() + interval '30 days', NOW())", fid, done);
+        sql(grievance, done, fid, "RESOLVED", null);
+
+        ok(200, retention(s, 365));
+        VisitorRetention.sweep();
+        assertTrue(kept(s, held), "legal hold");
+        assertTrue(kept(s, complaining), "open grievance");
+        assertTrue(kept(s, cited), "a grievance names the record");
+        assertTrue(kept(s, asking), "open rights request");
+        assertTrue(kept(s, breached), "unresolved breach");
+        assertFalse(kept(s, done));
+
+        sql("UPDATE legal_holds SET released_at = NOW() WHERE fiduciary_id = ?", fid);
+        sql("UPDATE breach_incidents SET status = 'RESOLVED' WHERE id = ?", breach);
+        VisitorRetention.sweep();
+        assertFalse(kept(s, held));
+        assertFalse(kept(s, breached));
+    }
+
+    @Test
+    void aVisitorWhoseChoicesWereCopiedToAUserIsKept() throws Exception {
+        Site s = signedInSite();
+        Browser v = new Browser(s);
+        ok(200, v.save("accept_all", s.p("c1"), true, s.p("c2"), true));
+        String visitor = visitorId(s, v), u = user();
+        ok(200, transfer(signedIn(s, u), v.token));
+        age(s, visitor, 4000);
+        ok(200, retention(s, 365));
+        VisitorRetention.sweep();
+        assertTrue(kept(s, visitor));
+        assertTrue(kept(s, u));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void thePreviewShowsUnsavedSettingsAndWritesNothing() throws Exception {
+        Site s = new Site();
+        String count = "SELECT (SELECT count(*) FROM data_principal WHERE fiduciary_id = ?) || '/' || (SELECT count(*) FROM consent_records WHERE fiduciary_id = ?) || '/' || (SELECT count(*) FROM widget_settings WHERE app_id = ?)";
+        String before = scalar(count, s.org.id, s.org.id, s.app);
+        JSONObject ask = body("_func", "preview_widget", "app_id", s.app.toString(), "branding", body("accent_color", "#123456"),
+                "labels", body("en", body("buttons", body("accept_all", "Haan"))), "anonymous_retention_days", 400);
+        JSONObject shown = ok(200, widget(ask, staff(s.org.dpo)));
+        assertEquals("#123456", ((JSONObject) shown.get("branding")).get("accent_color"));
+        JSONObject content = (JSONObject) ((JSONObject) shown.get("policy")).get("content");
+        assertEquals(3, ((JSONArray) ((JSONObject) content.get("en")).get("data_processing_purposes")).size());
+        assertTrue(content.get("en").toString().contains("Haan"));
+        assertNull(shown.get("visitor"));
+        assertEquals(before, scalar(count, s.org.id, s.org.id, s.app));
+        ok(200, widget(ask, staff(operator("OPERATOR", s.org.id))));
+        ok(403, widget(ask, staff(new Org().dpo)));
+        ok(400, widget(body("_func", "preview_widget", "app_id", s.app.toString(), "branding", body("logo_url", "javascript:x")), staff(s.org.dpo)));
+        ok(409, widget(body("_func", "preview_widget", "app_id", s.app.toString(), "audience", "signed_in"), staff(s.org.dpo)));
+        assertEquals(list("en", "hi"), ok(200, widget(body("_func", "get_widget", "app_id", s.app.toString()), staff(s.org.dpo))).get("languages"));
+    }
+
+    @Test
+    void theDashboardCountsAnonymousVisitorsApartFromDataPrincipals() throws Exception {
+        Site s = new Site().live();
+        idle(s, 1);
+        idle(s, 1);
+        ok(201, record(s, s.org.web, user(), s.p("c1"), true));
+        JSONObject metrics = (JSONObject) ok(200, call((q, r) -> new AdminDash().post(q, r),
+                body("_func", "get_dpo_metrics", "fiduciary_id", s.org.id.toString(), "start_date", "1970-01-01", "end_date", "9999-12-31"), staff(s.org.dpo))).get("metrics");
+        assertEquals(1L, metrics.get("data_principals"));
+        assertEquals(2L, metrics.get("anonymous_visitors"));
     }
 }

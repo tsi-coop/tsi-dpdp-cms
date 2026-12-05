@@ -1257,3 +1257,24 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Expected Result:** No prompt for copied choices; only unanswered purposes are asked; changes from elsewhere apply at the next load; sign-out leaves a new visitor with cookies cleared; no reload loop; the minor sees the guardian message.
 **Automated:** `tests/widget-browser-walkthrough.mjs`
 **Last Verified:** 2026-12-05 · pass (headless Chrome)
+
+### TC-V06-53: Setting up a widget from the console
+**Type:** UI · **Priority:** High
+**Steps:** As Admin create a website App and edit its web address. As DPO link visitor and signed-in purposes, open Widget setup, fill missing labels, preview each audience, language and width, save, activate with the declaration, use the script tag on the example site, deactivate. Open the setup page as Operator.
+**Expected Result:** No API call by hand is needed; the preview records and saves nothing and makes no call from its frame; refused settings are reported; the site shows the banner and records a choice; the Operator is sent to the dashboard.
+**Automated:** `tests/console-widget-walkthrough.mjs`, `WidgetDbTest`
+**Last Verified:** 2026-12-05 · pass (headless Chrome, 46 checks; JUnit)
+
+### TC-V06-54: Retention of anonymous visitors
+**Type:** Compliance · **Priority:** Critical
+**Steps:** With retention blank and then set to 365 days, age visitors past and within the period, including ones who return, were copied to a user, are under a legal hold, have an open or record-naming grievance, an open rights request or an unresolved breach; run the sweep.
+**Expected Result:** Only idle visitors of that App without those ties are deleted, with their records; users and other Apps' visitors stay; periods under 365 are refused; the change and the deletion count are audited; a deleted visitor's token is refused.
+**Automated:** `WidgetDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit; one scheduled run confirmed on a running instance)
+
+### TC-V06-55: Dashboard counts
+**Type:** UI · **Priority:** Medium
+**Steps:** With known users and anonymous visitors, open the dashboard as DPO and Operator.
+**Expected Result:** Data Principals excludes anonymous visitors, which are counted on their own line.
+**Automated:** `WidgetDbTest`, `tests/console-widget-walkthrough.mjs`
+**Last Verified:** 2026-12-05 · pass

@@ -306,6 +306,13 @@ file; parts whose inputs are missing are skipped.
 CMS_URL=http://localhost:8080 SITE_URL=http://localhost:3555 APP_ID=<uuid> node tests/widget-browser-walkthrough.mjs
 ```
 
+## Console Widget Walk-through
+
+`console-widget-walkthrough.mjs` takes a new website from App creation to a working snippet using only the console
+screens, in headless Chrome: the Admin creates and edits the App, the DPO links, previews (checking that nothing is
+recorded), saves, activates and deactivates, the example site is started with the new App, and the DPO and Operator
+dashboards are checked. The variables and test data it expects are at the top of the file.
+
 ## Widget API Refusals
 
 `widget-api-refusals.sh` checks, with `curl` against a running **test** instance, what the public widget API must
@@ -368,7 +375,8 @@ mvn test
 - `PolicyAdditionsDbTest` (legal basis types, "ask everyone again" through activation, what `get_active_consent` says
   needs an answer, non-consent purposes in `validate_consent` and the wallet) needs the same database variables and `db/32`.
 - `WidgetDbTest` (widget set-up and activation, what the public widget API takes and refuses, withdrawals, retries,
-  concurrent saves, limits, user tokens, copying visitor choices at sign-in, children) needs the same database variables
+  concurrent saves, limits, user tokens, copying visitor choices at sign-in, children,
+  anonymous visitor retention, the preview and dashboard counts) needs the same database variables
   and `db/34`. `TransferRulesTest` (the copy table) needs none.
 - `PersonaDbTest` (persona list, one active policy per persona, `link_user` across policies) needs the same database
   variables and `db/29`.

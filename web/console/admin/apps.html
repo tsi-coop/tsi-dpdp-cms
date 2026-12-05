@@ -563,7 +563,6 @@
             document.getElementById('app-type').value = app.app_type || 'other';
             document.getElementById('web-addresses').value = (app.web_addresses || []).join('\n');
             showWebAddresses();
-            appStatusSelect.value = app.status || 'ACTIVE';
 
             // Lock fields that should not be changed easily
             appNameInput.disabled = true;
@@ -665,8 +664,9 @@
             "web_addresses": data.app_type === 'website' ? data.web_addresses.split(/\s+/).filter(a => a) : [],
             "_func": func,
             "app_id": data.appId,
-            "fiduciary_id": data.fiduciary_id,
-            "name": data.name,
+            // Both are locked while editing, and a form leaves locked fields out.
+            "fiduciary_id": fiduciarySelect.value,
+            "name": appNameInput.value,
             "email": data.email,
             "phone": data.phone,
             "processing_purposes": data.processing_purpose,

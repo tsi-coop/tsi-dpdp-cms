@@ -31,6 +31,7 @@ public final class AccessMap {
         m.put("apikey.revoke_api_key", "apikeys:manage");
         m.put("apikey.update_api_key_status", "apikeys:manage");
         m.put("widget.get_widget", "widget:read");
+        m.put("widget.preview_widget", "widget:read");
         m.put("widget.save_widget", "widget:write");
         m.put("widget.activate_widget", "widget:write");
         m.put("widget.deactivate_widget", "widget:write");

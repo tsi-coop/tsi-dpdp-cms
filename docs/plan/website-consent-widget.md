@@ -1,8 +1,7 @@
 # Design Note: App Purposes and the Hosted Website Consent Widget
 
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
-0.7. **Steps 1 to 7 are built** (each step in section 14 says how it differs); steps 8 and 9 are not, so the widget
-has no console screen and anonymous records are not yet removed.
+0.7. **Steps 1 to 8 are built** (each step in section 14 says how it differs); step 9, the release, is not done.
 
 Reading order: decisions (section 2), design (3 to 13), implementation plan (14), testing and completion (15,
 16), open questions (18) and existing behaviour to fix (19).
@@ -695,8 +694,8 @@ Done when: existing policies publish and behave as before, and the new fields ar
   version adds a language: the widget stays active and `get_widget` lists what is missing.
 - `save_widget` refuses a change that would newly break an active widget.
 - `get_snippet` builds the address from the console it is called from.
-- Saving the anonymous retention setting works; nothing is deleted until step 8. `source_record_id` is unused until
-  step 7. Until step 8, dashboard principal counts include anonymous visitors.
+- Saving the anonymous retention setting works; deletion came with step 8. `source_record_id` is unused until
+  step 7. Dashboard principal counts included anonymous visitors until step 8.
 - `switched_off_individually` is kept by the widget only. The client API drops it from `record_consent`; accepting
   it from Apps with their own interface moves to step 7, where it is first read.
 - History reads and the consent export carry the capture mechanism and web address.
@@ -814,6 +813,29 @@ Tests: database tests for retention; a browser check for each role; preview reco
 
 Done when: an Admin and a DPO can take a new website from App creation to a working snippet without calling an
 API by hand.
+
+**Built** (5 December 2026). No database script. Differences and additions:
+
+- The page is `web/console/dpo/widget.html`, opened from a website App on **App Purposes**, which now shows each
+  widget's status. Settings are saved together; links and pairs are still edited on App Purposes and shown here.
+- Preview: a new function, `preview_widget` (`widget:read`), returns what a browser would be given for unsaved
+  settings. The page shows it with `consent.js` in `data-preview` mode, in a sandboxed frame with no origin. In that
+  mode the script makes no call to the CMS and keeps nothing; on a page that has an origin the tag does nothing.
+- The preview does not show the signed-in banner's behaviour of asking only unanswered purposes: it shows all.
+- Retention (`util/VisitorRetention`, daily): activity is the later of the visitor's last visit or save and any
+  record. Kept besides the cases in section 6: a visitor with an open rights request, and one whose record a
+  grievance names, even a closed one. A visitor also recorded by another App is kept. Rows that only name the
+  visitor (validations, notifications, retention reviews, recent saves) are deleted too; purge requests stay.
+  One audit entry per App and run gives the count, with no visitor IDs. At most 50 000 per App per run.
+- The period applies whether or not the widget is active. The console warns before a period is set or shortened.
+- "Open breach" means a breach not marked `RESOLVED`.
+- The DPO dashboard shows anonymous visitors under the Data Principals count. The Principals screen and the
+  principal export still list them.
+- The Admin has all permissions and can therefore open widget settings too.
+- On **Admin -> Apps**, **Edit** raised a script error and left the name and fiduciary unlocked; fixed.
+
+Not verified: browsers other than Chrome; the console page on a phone; the daily run against a large number of
+visitors (step 9 load test).
 
 ### Step 9: Release
 

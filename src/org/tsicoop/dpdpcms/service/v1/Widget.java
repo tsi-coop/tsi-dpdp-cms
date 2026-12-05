@@ -8,6 +8,7 @@ import org.json.simple.parser.JSONParser;
 import org.tsicoop.dpdpcms.framework.Action;
 import org.tsicoop.dpdpcms.framework.InputProcessor;
 import org.tsicoop.dpdpcms.framework.OutputProcessor;
+import org.tsicoop.dpdpcms.util.AppPurposes;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.WidgetRules;
 import org.tsicoop.dpdpcms.util.WidgetStore;
@@ -34,7 +35,7 @@ public class Widget implements Action {
         try {
             JSONObject input = InputProcessor.getInput(req);
             String func = String.valueOf(input.get("_func")).toLowerCase();
-            boolean reading = func.equals("get_widget");
+            boolean reading = func.equals("get_widget") || func.equals("preview_widget");
             if (!reading && InputProcessor.rejectIfOperator(req, res)) return;
             UUID appId;
             try { appId = UUID.fromString(String.valueOf(input.get("app_id"))); }
@@ -51,20 +52,12 @@ public class Widget implements Action {
                     OutputProcessor.send(res, 200, describe(w));
                     break;
                 case "save_widget": {
-                    JSONObject given = new JSONObject();
-                    for (String key : SETTINGS) if (input.containsKey(key)) given.put(key, input.get(key));
+                    JSONObject given = given(input);
                     String problem = WidgetRules.settingsProblem(given);
                     if (problem != null) { error(req, res, 400, problem); return; }
                     List<String> before = w.active ? WidgetStore.activationProblems(w) : List.of();
                     Integer retention = w.retentionDays;
-                    if (given.containsKey("audiences")) w.audiences = (JSONArray) given.get("audiences");
-                    if (given.containsKey("branding")) w.branding = (JSONObject) given.get("branding");
-                    if (given.containsKey("labels")) w.labels = (JSONObject) given.get("labels");
-                    if (given.containsKey("cleanup")) w.cleanup = (JSONObject) given.get("cleanup");
-                    if (given.containsKey("anonymous_retention_days")) {
-                        Object days = given.get("anonymous_retention_days");
-                        w.retentionDays = days == null ? null : ((Number) days).intValue();
-                    }
+                    apply(w, given);
                     if (w.active) {
                         List<String> broken = new ArrayList<>(WidgetStore.activationProblems(w));
                         broken.removeAll(before);
@@ -74,6 +67,21 @@ public class Widget implements Action {
                     audit(w, loginUserId, "WIDGET_SAVED", "settings=" + String.join(",", new TreeSet<String>(given.keySet())));
                     if (!Objects.equals(retention, w.retentionDays)) audit(w, loginUserId, "WIDGET_RETENTION_CHANGED", "from=" + retention + " to=" + w.retentionDays);
                     OutputProcessor.send(res, 200, describe(w));
+                    break;
+                }
+                case "preview_widget": {
+                    // What a browser would be given if these settings were saved. Nothing is saved or recorded.
+                    JSONObject given = given(input);
+                    String problem = WidgetRules.settingsProblem(given);
+                    if (problem != null) { error(req, res, 400, problem); return; }
+                    apply(w, given);
+                    String audience = input.get("audience") == null ? AppPurposes.VISITOR : String.valueOf(input.get("audience"));
+                    AppPurposes.Link link = null;
+                    for (AppPurposes.Link l : AppPurposes.links(appId)) if (l.audience.equals(audience)) link = l;
+                    if (link == null) { error(req, res, 409, "The App has no " + audience + " purpose link."); return; }
+                    WidgetStore.Notice notice = WidgetStore.notice(w.fiduciaryId, link.policyId);
+                    if (notice == null) { error(req, res, 409, "Policy '" + link.policyId + "' has no active version."); return; }
+                    OutputProcessor.send(res, 200, preview(w, link, notice));
                     break;
                 }
                 case "activate_widget": {
@@ -118,6 +126,43 @@ public class Widget implements Action {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    private static JSONObject given(JSONObject input) {
+        JSONObject given = new JSONObject();
+        for (String key : SETTINGS) if (input.containsKey(key)) given.put(key, input.get(key));
+        return given;
+    }
+
+    /** Puts settings that have passed WidgetRules.settingsProblem onto the widget. */
+    private static void apply(WidgetStore.Widget w, JSONObject given) {
+        if (given.containsKey("audiences")) w.audiences = (JSONArray) given.get("audiences");
+        if (given.containsKey("branding")) w.branding = (JSONObject) given.get("branding");
+        if (given.containsKey("labels")) w.labels = (JSONObject) given.get("labels");
+        if (given.containsKey("cleanup")) w.cleanup = (JSONObject) given.get("cleanup");
+        if (given.containsKey("anonymous_retention_days")) {
+            Object days = given.get("anonymous_retention_days");
+            w.retentionDays = days == null ? null : ((Number) days).intValue();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static JSONObject preview(WidgetStore.Widget w, AppPurposes.Link link, WidgetStore.Notice notice) throws Exception {
+        JSONObject policy = new JSONObject();
+        policy.put("policy_id", notice.policyId);
+        policy.put("version", notice.version);
+        policy.put("content", WidgetRules.withLabels(AppPurposes.filter(notice.content, link.purposes), w.labels, true));
+        Set<String> closedNow = new Consent().getClosedPurposes(w.fiduciaryId);
+        JSONArray closed = new JSONArray();
+        for (String id : link.purposes) if (closedNow.contains(id)) closed.add(id);
+        policy.put("closed_purposes", closed);
+        JSONObject out = new JSONObject();
+        out.put("audiences", w.audiences);
+        out.put("branding", w.branding);
+        out.put("cleanup", new JSONObject()); // a preview has nothing to clear
+        out.put("policy", policy);
+        return out;
+    }
+
     private static void error(HttpServletRequest req, HttpServletResponse res, int status, String message) {
         String title = status == 400 ? "Bad Request" : status == 403 ? "Forbidden" : status == 404 ? "Not Found" : status == 409 ? "Conflict" : "Internal Server Error";
         OutputProcessor.errorResponse(res, status, title, message, req.getRequestURI());
@@ -144,16 +189,34 @@ public class Widget implements Action {
         origins.addAll(w.origins);
         out.put("web_addresses", origins);
         JSONObject missing = new JSONObject();
-        WidgetStore.missingLabels(w).forEach((language, labels) -> {
+        WidgetStore.missingLabels(w, true).forEach((language, labels) -> {
             JSONArray a = new JSONArray();
             a.addAll(labels);
             missing.put(language, a);
         });
         out.put("missing_labels", missing);
+        out.put("languages", languages(w));
         JSONArray problems = new JSONArray();
         problems.addAll(WidgetStore.activationProblems(w));
         // While active, these are warnings: a later policy version may have added a language, which shows English labels.
         out.put("problems", problems);
+        return out;
+    }
+
+    /** The languages of the policies linked to the App. */
+    @SuppressWarnings("unchecked")
+    private static JSONArray languages(WidgetStore.Widget w) throws Exception {
+        Set<String> found = new TreeSet<>();
+        for (AppPurposes.Link link : AppPurposes.links(w.appId)) {
+            WidgetStore.Notice n = WidgetStore.notice(w.fiduciaryId, link.policyId);
+            if (n == null) continue;
+            for (Object o : n.content.entrySet()) {
+                Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
+                if (e.getValue() instanceof JSONObject) found.add(String.valueOf(e.getKey()));
+            }
+        }
+        JSONArray out = new JSONArray();
+        out.addAll(found);
         return out;
     }
 }

@@ -73,7 +73,11 @@ How it behaves:
 
 #### Setting it up, and the API behind it
 
-Set-up: the administrator makes the App a website with its web addresses, the DPO links its visitor purposes, then the DPO calls `/api/v1/admin/widget` with `save_widget` (optional) and `activate_widget` (`"not_directed_at_children": true`). Every language of the policy needs the widget's interface labels, from the policy or from `save_widget`; `get_widget` lists what is missing.
+Set-up: the administrator makes the App a website with its web addresses; the DPO links its visitor purposes under **App Purposes**, opens **Widget setup**, fills in any missing labels, previews, activates (declaring that the site is not directed at children) and copies the script tag. Every language of the policy needs the widget's interface labels, from the policy or the setup page.
+
+The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
+
+**Anonymous visitor retention** is off unless the DPO sets a period (at least 365 days). Visitors with no save or visit for that long are then deleted daily with their consent records; a returning browser is asked again. If you keep visitor IDs elsewhere, expect them to stop resolving.
 
 The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application/json` from a listed address:
 
@@ -99,7 +103,7 @@ curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://
 
 #### Signed-in users in the widget
 
-Set-up: the DPO also links the App's **signed-in** policy, pairs its consent purposes with visitor purposes, and saves the widget with `"audiences": ["visitor", "signed_in"]`. Then:
+Set-up: the DPO also links the App's **signed-in** policy, pairs its consent purposes with visitor purposes, and ticks **Signed-in users** on the setup page (`"audiences": ["visitor", "signed_in"]`). Then:
 
 1. When your server renders a page for a signed-in user, it calls the client API with the App's key (`WRITE`). The secret stays on the server.
 

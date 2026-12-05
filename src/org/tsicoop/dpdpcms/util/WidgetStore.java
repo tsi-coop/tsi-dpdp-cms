@@ -130,9 +130,14 @@ public final class WidgetStore {
 
     /** Per language of the served policies, the interface labels neither the policy nor the DPO has given. */
     public static Map<String, Set<String>> missingLabels(Widget w) throws SQLException {
+        return missingLabels(w, false);
+    }
+
+    /** @param everyLink also the policies linked for an audience not served yet, so that the DPO can prepare it */
+    public static Map<String, Set<String>> missingLabels(Widget w, boolean everyLink) throws SQLException {
         Map<String, Set<String>> missing = new TreeMap<>();
         for (AppPurposes.Link link : AppPurposes.links(w.appId)) {
-            if (!w.serves(link.audience)) continue;
+            if (!everyLink && !w.serves(link.audience)) continue;
             Notice n = notice(w.fiduciaryId, link.policyId);
             if (n == null) continue;
             WidgetLabels.missing(WidgetRules.withLabels(n.content, w.labels, false))

@@ -8,12 +8,15 @@
 **Website consent widget**
 - A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. Example: `examples/integration/website-widget`.
 - A new public path, `/api/v1/widget/{app_id}`, lets a browser on a website's listed address read the notice and record an anonymous visitor's choices, with no API key. It answers only for a website App whose widget has been activated.
-- The widget is set up through the console API (`/api/v1/admin/widget`; new permissions `widget:read` and `widget:write`). **There is no console screen yet**, so nothing changes unless you call these APIs.
+- **DPO console -> App Purposes -> Widget setup** configures a website's widget: audiences, appearance, missing labels, cookies to clear, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
+- **Anonymous visitor retention:** the DPO may set a number of days without activity (at least 365; blank, the default, keeps everything). A daily job then deletes those visitors and their consent records for good. Visitors copied to a user, under a legal hold, or tied to a grievance, open rights request or unresolved breach are kept; audit entries stay.
+- **Dashboard:** the Data Principals count no longer includes anonymous visitors, which are shown separately.
 - **Signed-in users:** the website's backend calls the new client function `issue_widget_token` and its page passes the token to the widget. The visitor's choices are then copied to the user, without a prompt, for the purposes the DPO paired; only unanswered purposes are asked. Copying never switches on something the user had switched off. Apps with their own interface can use `transfer_visitor_consent`. Both need the `WRITE` scope.
 - Client `record_consent` now keeps `switched_off_individually` on a "no" (before, it was dropped).
 - Switching a purpose off goes through the same path as `withdraw_consent`. Anonymous visitors are sent no notifications.
 - Consent history and the consent export now show the capture mechanism and, for widget records, the web address.
 - Behind a reverse proxy, set `TRUSTED_PROXY`, or all visitors count as one address against the widget's limits.
+- **Fix:** editing an App on **Admin -> Apps** raised a script error and left its name and Data Fiduciary editable.
 
 **Policies and asking again**
 - **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.

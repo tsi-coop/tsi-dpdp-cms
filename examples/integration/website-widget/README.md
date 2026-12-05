@@ -22,20 +22,9 @@ On a local instance (`http://localhost:8080`):
 2. **DPO:** publish the sample policy `examples/policy/website/website_visitor_v1.json` (persona `visitor`), then open
    **App Purposes** and link the App's **visitor** policy with `purpose_site_essential`, `purpose_analytics` and
    `purpose_marketing`.
-3. **DPO, activate the widget.** The console screen for this is not built yet, so call the API:
-
-```bash
-CMS=http://localhost:8080
-APP_ID=<the App's id>
-TOKEN=$(curl -s -X POST $CMS/api/v1/admin/operator -H "Origin: $CMS" -H 'Content-Type: application/json' \
-  -d '{"_func":"login","identifier":"<DPO email>","password":"<password>"}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["token"])')
-widget() { curl -s -X POST $CMS/api/v1/admin/widget -H "Authorization: Bearer $TOKEN" -H "Origin: $CMS" -H 'Content-Type: application/json' -d "$1"; echo; }
-
-widget '{"_func":"save_widget","app_id":"'$APP_ID'","cleanup":{"purpose_analytics":{"cookies":["demo_analytics"]},"purpose_marketing":{"cookies":["demo_marketing"]}}}'
-widget '{"_func":"activate_widget","app_id":"'$APP_ID'","not_directed_at_children":true}'
-```
-
-A DPO enrolled in MFA gets a challenge instead of a token from `login`; use a local test account.
+3. **DPO, activate the widget:** on **App Purposes** open the App's **Widget setup**. Under **Cookies** list
+   `demo_analytics` for Website Analytics and `demo_marketing` for Advertising & Marketing Measurement, **Save**, look
+   at the **Preview**, tick the declaration and **Activate**.
 
 4. **Run the site:**
 
@@ -49,7 +38,7 @@ CMS_URL=http://localhost:8080 APP_ID=<the App's id> python3 server.py
 1. **DPO:** publish `examples/policy/website/website_customer_v1.json` (persona `customer`). In **App Purposes** add the
    App's **signed-in** link with its four purposes, and pair `customer_analytics` with `purpose_analytics` and
    `customer_marketing` with `purpose_marketing`.
-2. **DPO:** serve both audiences: `widget '{"_func":"save_widget","app_id":"'$APP_ID'","audiences":["visitor","signed_in"]}'`
+2. **DPO:** on **Widget setup**, under **Sign-in**, tick **Signed-in users** and save.
 3. **Administrator:** create an API key for the App with `READ` and `WRITE`.
 4. Start the server with the key. The sign-in is offered only while it listens on this machine alone, because it lets
    anyone sign in under any name:
