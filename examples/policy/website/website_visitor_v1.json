@@ -156,7 +156,7 @@
       }
     ],
     "data_subject_categories": [
-      "website_visitor"
+      "visitor"
     ],
     "security_measures": "TLS 1.3 in transit, AES-256 encryption at rest for CRM and mailing-list data, role-based access, WAF and bot protection, IP truncation for analytics, and non-essential tags blocked until consent is recorded.",
     "processors": [
@@ -397,7 +397,7 @@
       }
     ],
     "data_subject_categories": [
-      "website_visitor"
+      "visitor"
     ],
     "security_measures": "ट्रांज़िट में TLS 1.3, CRM और मेलिंग-सूची डेटा के लिए AES-256 एन्क्रिप्शन, भूमिका-आधारित पहुँच, WAF व बॉट सुरक्षा, एनालिटिक्स हेतु IP ट्रंकेशन, और सहमति दर्ज होने तक गैर-आवश्यक टैग अवरुद्ध।",
     "processors": [

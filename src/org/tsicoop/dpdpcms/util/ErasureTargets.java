@@ -44,6 +44,7 @@ public final class ErasureTargets {
         t("grievances", "user_id", Disposition.PSEUDONYMISE, "the complaint record; its attachments are deleted with the principal"),
         t("rights_requests", "user_id", Disposition.PSEUDONYMISE, "access and correction requests"),
         t("nominations", "user_id", Disposition.DELETE, "the principal's nominee (the nominee's own details are deleted with it)"),
+        t("retention_reviews", "user_id", Disposition.DELETE, "overdue purposes waiting for the DPO; the purge request is the evidence"),
         t("legal_holds", "user_id", Disposition.RETAIN_EVIDENCE, "a hold exists because the data must be kept: ends first, then erasure proceeds"),
         t("parental_verification_logs", "child_principal_id", Disposition.PSEUDONYMISE, "guardian verification evidence"),
         t("parental_verification_logs", "guardian_principal_id", Disposition.PSEUDONYMISE, "guardian verification evidence"),

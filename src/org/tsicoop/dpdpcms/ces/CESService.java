@@ -3,17 +3,24 @@ package org.tsicoop.dpdpcms.ces;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
+import org.json.simple.parser.ParseException;
 import org.tsicoop.dpdpcms.framework.PoolDB;
 import org.tsicoop.dpdpcms.framework.WebhookDispatcher;
 import org.tsicoop.dpdpcms.service.v1.App;
 import org.tsicoop.dpdpcms.service.v1.Audit;
 import org.tsicoop.dpdpcms.util.Constants;
+import org.tsicoop.dpdpcms.util.ExpiryDates;
+import org.tsicoop.dpdpcms.util.PrincipalLock;
+import org.tsicoop.dpdpcms.util.PolicyBlock;
+import org.tsicoop.dpdpcms.util.RetentionDue;
 
 import java.sql.*;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 
@@ -96,6 +103,7 @@ public class CESService {
          * 7. Update the data principal with the latest consent mechanism and the ces run timestamp
          */
 
+        auditBackfill(UUID.fromString(fiduciaryId));
         Timestamp newCESRun = Timestamp.from(Instant.now());
         JSONObject recent = getRecentConsent(principalId, fiduciaryId);
         if(recent == null) {
@@ -114,6 +122,7 @@ public class CESService {
             if(createdAt.after(lastCESRun)){
                 System.out.println("[CES DEBUG] processPrincipal: dispatching to handleErasure for principal=" + principalId);
                 handleErasure(recent, principalId, fiduciaryId, newCESRun);
+                supersedeReviews(UUID.fromString(fiduciaryId), principalId, new ArrayList<>());
                 updatePrincipalComplianceMetadata(fiduciaryId, principalId, mechanism, newCESRun);
             } else {
                 System.out.println("[CES DEBUG] processPrincipal: ERASURE_REQUEST found but record createdAt=" + createdAt
@@ -121,7 +130,7 @@ public class CESService {
             }
         } else {
             handleRetentionNotification(recent, principalId, fiduciaryId, lastCESRun, newCESRun);
-            handleRetentionPurge(recent, principalId, fiduciaryId, lastCESRun, newCESRun);
+            handleRetentionPurge(recent, principalId, fiduciaryId, newCESRun);
             updatePrincipalComplianceMetadata(fiduciaryId, principalId, mechanism, newCESRun);
         }
     }
@@ -137,7 +146,7 @@ public class CESService {
         PoolDB pool = null;
         Connection conn = null;
 
-        String checkSql = "SELECT id, consent_mechanism, data_point_consents, created_at FROM consent_records WHERE user_id = ? AND fiduciary_id = ? ORDER BY created_at DESC LIMIT 1";
+        String checkSql = "SELECT id, consent_mechanism, data_point_consents, created_at, policy_id, policy_version FROM consent_records WHERE user_id = ? AND fiduciary_id = ? ORDER BY created_at DESC LIMIT 1";
         try{
             pool = new PoolDB();
             conn = pool.getConnection();
@@ -155,6 +164,8 @@ public class CESService {
                 recent.put("mechanism",mechanism);
                 recent.put("created_at",createdAt);
                 recent.put("consents",consents);
+                recent.put("policy_id", rs.getString("policy_id"));
+                recent.put("policy_version", rs.getString("policy_version"));
                 System.out.println("[CES DEBUG] getRecentConsent: principal=" + principalId
                         + " recordId=" + recordId + " mechanism=" + mechanism
                         + " createdAt=" + createdAt + " consents=" + consents.toJSONString());
@@ -269,156 +280,296 @@ public class CESService {
     }
 
     private void handleRetentionNotification(JSONObject recent, String principalId, String fiduciaryId, Timestamp lastCESRun, Timestamp newCESRun) throws SQLException{
-        JSONObject consent = null;
-        String purposeId = null;
-        boolean granted = false;
-        String expiry = null;
-        Timestamp tsExpiry = null;
-        Instant notifInstant = null;
-        Timestamp tsNotif = null;
-        Instant expiryinstant = null;
-        Timestamp createdAtTs = (Timestamp) recent.get("created_at");
-        Instant createdAtInstant = createdAtTs == null ? null : createdAtTs.toInstant();
-        JSONObject ropaRetention = getRopaRetention(fiduciaryId);
-        Long ropaRetentionDays = null;
-        boolean ropaCollection = false;
-        if (ropaRetention != null) {
-            ropaRetentionDays = (Long) ropaRetention.get("retention_period_days");
-            ropaCollection = "COLLECTION".equals(ropaRetention.get("retention_start_event"));
-        }
-        JSONArray consents = (JSONArray) recent.get("consents");
-        Iterator<JSONObject> consentIt = consents.iterator();
-        while(consentIt.hasNext()){
-            consent = (JSONObject) consentIt.next();
-            purposeId = (String) consent.get("data_point_id");
-            granted = (boolean) consent.get("consent_granted");
-            expiry = (String) consent.get("consent_expiry");
-            //System.out.println("Printing: " + principalId + " | Purpose: " + purposeId + " | Granted: " + granted+ " | Expiry: " + expiry);
-            // The same expiry the erasure itself will use: the RoPA retention period when there is one, else the consent's own expiry.
-            Instant parsedExpiry = org.tsicoop.dpdpcms.util.ExpiryDates.effective(createdAtInstant, ropaRetentionDays, ropaCollection, expiry);
-            if(expiry != null && parsedExpiry == null) {
-                System.err.println("[CES] unreadable consent_expiry '" + expiry + "' for principal " + principalId + " purpose " + purposeId + ": skipped");
-            }
-            if(parsedExpiry != null){
-                tsExpiry = Timestamp.from(parsedExpiry);
-                expiryinstant = tsExpiry.toInstant();
-                notifInstant = expiryinstant.minus(5, ChronoUnit.DAYS);
-                tsNotif = Timestamp.from(notifInstant);
-                if(tsNotif.after(lastCESRun) && tsNotif.before(newCESRun) && newCESRun.before(tsExpiry)){
-                    //System.out.println("Sending retention notification to : " + principalId + " | Purpose: " + purposeId);
-                    // Create notification
-                    // Send purge notification to data processor
-                    insertNotification( "PRINCIPAL",
-                                                    principalId,
-                                                    fiduciaryId,
-                                                    Constants.NOTIF_EXPIRY_REMINDER);
-                }
+        for (Map.Entry<String, RetentionDue.Due> d : dueDates(recent, UUID.fromString(fiduciaryId)).entrySet()) {
+            Instant expiry = d.getValue().at();
+            Instant remindAt = expiry.minus(5, ChronoUnit.DAYS);
+            if (remindAt.isAfter(lastCESRun.toInstant()) && remindAt.isBefore(newCESRun.toInstant()) && newCESRun.toInstant().isBefore(expiry)) {
+                insertNotification("PRINCIPAL", principalId, fiduciaryId, Constants.NOTIF_EXPIRY_REMINDER);
             }
         }
     }
 
-    private JSONObject getRopaRetention(String fiduciaryId) {
-        String sql = "SELECT retention_period_days, retention_start_event FROM ropa_entries WHERE fiduciary_id = ? AND status = 'active' ORDER BY updated_at DESC LIMIT 1";
-        PoolDB pool = null;
-        Connection conn = null;
-        PreparedStatement pstmt = null;
-        ResultSet rs = null;
-        try {
-            pool = new PoolDB();
-            conn = pool.getConnection();
-            pstmt = conn.prepareStatement(sql);
-            pstmt.setObject(1, UUID.fromString(fiduciaryId));
-            rs = pstmt.executeQuery();
-            if (rs.next() && rs.getObject("retention_period_days") != null) {
-                JSONObject result = new JSONObject();
-                result.put("retention_period_days", rs.getLong("retention_period_days"));
-                result.put("retention_start_event", rs.getString("retention_start_event"));
-                return result;
-            }
-        } catch (Exception e) {
-            // non-blocking - fall back to JSONB expiry
-        } finally {
-            if (pool != null) pool.cleanup(rs, pstmt, conn);
-        }
-        return null;
-    }
-
-    private void handleRetentionPurge(JSONObject recent, String principalId, String fiduciaryId, Timestamp lastCESRun, Timestamp tsFromInstant) throws SQLException{
+    /**
+     * When each purpose of the record falls due: counted from the purpose's own dates, over the period of the active RoPA
+     * entry for that purpose in the record's policy, else the policy's own. The reminder and the purge both use this.
+     */
+    private Map<String, RetentionDue.Due> dueDates(JSONObject recent, UUID fiduciaryId) throws SQLException {
+        Map<String, RetentionDue.Due> out = new LinkedHashMap<>();
+        String policyId = (String) recent.get("policy_id");
         Timestamp createdAt = (Timestamp) recent.get("created_at");
-
-        // Prefer ROPA-derived retention for COLLECTION start event; fall back to JSONB consent_expiry
-        JSONObject ropaRetention = getRopaRetention(fiduciaryId);
-        Long ropaRetentionDays = null;
-        boolean ropaCollection = false;
-        if (ropaRetention != null) {
-            ropaRetentionDays = (Long) ropaRetention.get("retention_period_days");
-            ropaCollection = "COLLECTION".equals(ropaRetention.get("retention_start_event"));
-        }
-
-        JSONObject consent = null;
-        String purposeId = null;
-        boolean granted = false;
-        String expiry = null;
-        Timestamp tsExpiry = null;
-        JSONArray consents = (JSONArray) recent.get("consents");
-        Iterator<JSONObject> consentIt = consents.iterator();
-        while(consentIt.hasNext()){
-            consent = (JSONObject) consentIt.next();
-            purposeId = (String) consent.get("data_point_id");
-            granted = (boolean) consent.get("consent_granted");
-            expiry = (String) consent.get("consent_expiry");
-            Instant dueInstant = org.tsicoop.dpdpcms.util.ExpiryDates.effective(createdAt == null ? null : createdAt.toInstant(), ropaRetentionDays, ropaCollection, expiry);
-            if (dueInstant != null) {
-                tsExpiry = Timestamp.from(dueInstant); // accepts a date alone too
-            } else {
-                if (expiry != null) System.err.println("[CES] unreadable consent_expiry '" + expiry + "' for principal " + principalId + " purpose " + purposeId + ": skipped");
-                tsExpiry = null;
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            JSONObject block = null;
+            try (PreparedStatement p = conn.prepareStatement("SELECT policy_content::text FROM consent_policies WHERE id = ? AND version = ? AND fiduciary_id = ?")) {
+                p.setString(1, policyId);
+                p.setString(2, (String) recent.get("policy_version"));
+                p.setObject(3, fiduciaryId);
+                try (ResultSet r = p.executeQuery()) {
+                    if (r.next()) block = PolicyBlock.of((JSONObject) new JSONParser().parse(r.getString(1)), null);
+                } catch (ParseException e) {
+                    System.err.println("[CES] unreadable content of policy " + policyId + ": " + e);
+                }
             }
-            if(tsExpiry != null){
-                //System.out.println("TS Expiry:"+tsExpiry+" Instant:"+tsFromInstant);
-                if(tsExpiry.after(lastCESRun) && tsExpiry.before(tsFromInstant)){
-                    // Identify Apps (Data Processors)
-                    List<JSONObject> appids = getAppIdsByPurpose(principalId, fiduciaryId, purposeId);
-                    if (appids.isEmpty()) {
-                        System.out.println("[CES DEBUG] handleRetentionPurge: NO apps found in consent_validations for principal=" + principalId
-                                + " fiduciary=" + fiduciaryId + " purpose=" + purposeId + " -- recording orphan compliance event so DPO is not blind to this");
-                        recordOrphanComplianceEvent(principalId, fiduciaryId, purposeId, Constants.PURGE_TRIGGER_EXPIRY,
-                                "Consent/retention period expired but no linked data processor found for this purpose - manual review/erasure confirmation required.");
+            try (PreparedStatement ropa = conn.prepareStatement("SELECT retention_period_days, retention_start_event FROM ropa_entries " +
+                    "WHERE fiduciary_id = ? AND status = 'active' AND source_purpose_id = ? AND linked_policy_ids @> jsonb_build_array(?::text) ORDER BY updated_at DESC LIMIT 1")) {
+                for (Object o : (JSONArray) recent.get("consents")) {
+                    JSONObject consent = (JSONObject) o;
+                    String purposeId = (String) consent.get("data_point_id");
+                    Long days = null;
+                    String start = null;
+                    ropa.setObject(1, fiduciaryId);
+                    ropa.setString(2, purposeId);
+                    ropa.setString(3, policyId);
+                    try (ResultSet r = ropa.executeQuery()) {
+                        if (r.next() && r.getObject(1) != null) { days = r.getLong(1); start = r.getString(2); }
                     }
-                    // Notify the Data Principal that purge has been initiated for this purpose,
-                    // once per purpose, regardless of whether a linked App was found.
-                    insertNotification("PRINCIPAL", principalId, fiduciaryId,
-                            isHeld(fiduciaryId, principalId, purposeId) ? Constants.NOTIF_LEGAL_ONHOLD : Constants.NOTIF_PURGE_INIT);
-                    Iterator<JSONObject> appidIt = appids.iterator();
-                    while(appidIt.hasNext()){
-                        JSONObject appidJSON = (JSONObject) appidIt.next();
-                        String appid = (String) appidJSON.get("app_id");
-                        System.out.println("Enforcing Purge for Principal: " + principalId + " | App: "+ appid+" | Purpose: " + purposeId);
-                        // Create Purge Request
-                        JSONObject retentionPurge = insertPurgeRequest( principalId,
-                                fiduciaryId,
-                                purposeId,
-                                appid,
-                                Constants.PURGE_TRIGGER_EXPIRY,
-                                Constants.EVENT_PURGE_INITIATED);
-                        // Send purge notification to data processor (not while a legal hold defers the purge)
-                        if (!Boolean.TRUE.equals(retentionPurge.get("held"))) insertNotification( "APP",
-                                appid,
-                                fiduciaryId,
-                                Constants.NOTIF_PURGE_INIT);
-                        // log audit event
-                        // log audit event
-                        JSONObject auditContext = new JSONObject();
-                        auditContext.put("principal", principalId);
-                        auditContext.put("trigger", Constants.PURGE_TRIGGER_EXPIRY);
-                        auditContext.put("app", new App().getAppName(UUID.fromString(appid), UUID.fromString(fiduciaryId)));
-                        auditContext.put("purpose",purposeId);
-                        new Audit().logEventAsync(principalId, UUID.fromString(fiduciaryId), "SYSTEM", null , Constants.EVENT_PURGE_INITIATED, auditContext.toJSONString());
+                    RetentionDue.Due due = RetentionDue.of(consent, days, start, PolicyBlock.purpose(block, purposeId),
+                            createdAt == null ? null : createdAt.toInstant());
+                    if (due != null) out.put(purposeId, due);
+                    else if (consent.get("consent_expiry") != null && org.tsicoop.dpdpcms.util.ExpiryDates.parse(String.valueOf(consent.get("consent_expiry"))) == null) {
+                        System.err.println("[CES] unreadable consent_expiry '" + consent.get("consent_expiry") + "' for purpose " + purposeId + ": skipped");
                     }
                 }
             }
+        } finally {
+            pool.cleanup(null, null, conn);
         }
+        return out;
+    }
 
+    /**
+     * Raises a purge for every purpose that is overdue and has not had one, however long ago it fell due. A purpose that
+     * was already overdue when db/30 was applied is listed for the DPO and raised only once confirmed.
+     *
+     * @return the number of purge requests raised
+     */
+    private int handleRetentionPurge(JSONObject recent, String principalId, String fiduciaryId, Timestamp newCESRun) throws SQLException{
+        UUID fid = UUID.fromString(fiduciaryId);
+        Instant baseline = retentionBaseline();
+        List<String> waiting = new ArrayList<>();
+        Map<String, Instant> lapsed = new LinkedHashMap<>();   // overdue, and purged or being purged
+        int raised = 0;
+        for (Map.Entry<String, RetentionDue.Due> d : dueDates(recent, fid).entrySet()) {
+            String purposeId = d.getKey();
+            RetentionDue.Due due = d.getValue();
+            if (!due.at().isBefore(newCESRun.toInstant())) continue;
+
+            // Identify Apps (Data Processors) that have not yet been sent a purge for this due date
+            List<JSONObject> appids = getAppIdsByPurpose(principalId, fiduciaryId, purposeId);
+            boolean orphan = appids.isEmpty();
+            List<String> owed = new ArrayList<>();
+            for (JSONObject a : appids) {
+                String appId = (String) a.get("app_id");
+                if (!hasPurgeSince(fid, principalId, purposeId, appId, due.since())) owed.add(appId);
+            }
+            if (orphan ? hasPurgeSince(fid, principalId, purposeId, null, due.since()) : owed.isEmpty()) {
+                lapsed.put(purposeId, due.at());
+                continue;
+            }
+
+            if (due.at().isBefore(baseline) && !confirmedOrList(fid, principalId, purposeId, due.at())) {
+                waiting.add(purposeId);
+                continue;
+            }
+            lapsed.put(purposeId, due.at());
+
+            if (orphan) {
+                recordOrphanComplianceEvent(principalId, fiduciaryId, purposeId, Constants.PURGE_TRIGGER_EXPIRY,
+                        "Consent/retention period expired but no linked data processor found for this purpose - manual review/erasure confirmation required.");
+                raised++;
+            }
+            // Notify the Data Principal that purge has been initiated for this purpose,
+            // once per purpose, regardless of whether a linked App was found.
+            insertNotification("PRINCIPAL", principalId, fiduciaryId,
+                    isHeld(fiduciaryId, principalId, purposeId) ? Constants.NOTIF_LEGAL_ONHOLD : Constants.NOTIF_PURGE_INIT);
+            for (String appid : owed) {
+                JSONObject retentionPurge = insertPurgeRequest(principalId, fiduciaryId, purposeId, appid,
+                        Constants.PURGE_TRIGGER_EXPIRY, Constants.EVENT_PURGE_INITIATED);
+                raised++;
+                // Send purge notification to data processor (not while a legal hold defers the purge)
+                if (!Boolean.TRUE.equals(retentionPurge.get("held"))) insertNotification("APP", appid, fiduciaryId, Constants.NOTIF_PURGE_INIT);
+                // log audit event
+                JSONObject auditContext = new JSONObject();
+                auditContext.put("principal", principalId);
+                auditContext.put("trigger", Constants.PURGE_TRIGGER_EXPIRY);
+                auditContext.put("app", new App().getAppName(UUID.fromString(appid), fid));
+                auditContext.put("purpose", purposeId);
+                new Audit().logEventAsync(principalId, fid, "SYSTEM", null, Constants.EVENT_PURGE_INITIATED, auditContext.toJSONString());
+            }
+        }
+        supersedeReviews(fid, principalId, waiting);
+        correctExpiry(fid, principalId, (String) recent.get("id"), lapsed);
+        return raised;
+    }
+
+    /**
+     * validate_consent goes by the stored consent_expiry, which earlier faults could push past the date the data is due
+     * (and a shorter RoPA period never shortened). For a purpose that has lapsed, it is brought back to the due date.
+     * Only the principal's current record is touched; if a newer one has been written meanwhile, the next run sees it.
+     */
+    @SuppressWarnings("unchecked")
+    private void correctExpiry(UUID fiduciaryId, String userId, String recordId, Map<String, Instant> lapsed) throws SQLException {
+        if (lapsed.isEmpty()) return;
+        JSONArray corrected = new JSONArray();
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            conn.setAutoCommit(false);
+            PrincipalLock.acquire(conn, fiduciaryId, userId);
+            JSONArray entries = null;
+            try (PreparedStatement p = conn.prepareStatement("SELECT id::text, data_point_consents::text FROM consent_records " +
+                    "WHERE user_id = ? AND fiduciary_id = ? ORDER BY created_at DESC LIMIT 1")) {
+                p.setString(1, userId);
+                p.setObject(2, fiduciaryId);
+                try (ResultSet r = p.executeQuery()) {
+                    if (r.next() && r.getString(1).equals(recordId)) entries = (JSONArray) new JSONParser().parse(r.getString(2));
+                }
+            }
+            if (entries != null) {
+                for (Object o : entries) {
+                    JSONObject entry = (JSONObject) o;
+                    Instant due = lapsed.get((String) entry.get("data_point_id"));
+                    if (due == null) continue;
+                    Object stored = entry.get("consent_expiry");
+                    Instant until = stored == null ? null : ExpiryDates.parse(stored.toString());
+                    if (stored != null && (until == null || !until.isAfter(due))) continue;   // unreadable already counts as expired
+                    entry.put("consent_expiry", due.toString());
+                    JSONObject change = new JSONObject();
+                    change.put("purpose", entry.get("data_point_id"));
+                    change.put("from", stored);
+                    change.put("to", due.toString());
+                    corrected.add(change);
+                }
+            }
+            if (!corrected.isEmpty()) {
+                try (PreparedStatement u = conn.prepareStatement("UPDATE consent_records SET data_point_consents = ?::jsonb, last_updated_at = NOW() WHERE id = ?::uuid")) {
+                    u.setString(1, entries.toJSONString());
+                    u.setString(2, recordId);
+                    u.executeUpdate();
+                }
+            }
+            conn.commit();
+        } catch (ParseException e) {
+            throw new SQLException("Unreadable data_point_consents on record " + recordId, e);
+        } finally {
+            if (conn != null) { if (!conn.getAutoCommit()) { conn.rollback(); conn.setAutoCommit(true); } }
+            pool.cleanup(null, null, conn);
+        }
+        if (!corrected.isEmpty()) {
+            JSONObject context = new JSONObject();
+            context.put("consent_record_id", recordId);
+            context.put("corrected", corrected);
+            new Audit().logEventAsync(userId, fiduciaryId, "SYSTEM", null, "CONSENT_EXPIRY_CORRECTED", context.toJSONString());
+        }
+    }
+
+    /** Raises the purges now due for one principal, outside the nightly run (after the DPO confirms overdue ones). */
+    public int raiseDuePurges(UUID fiduciaryId, String principalId) throws Exception {
+        JSONObject recent = getRecentConsent(principalId, fiduciaryId.toString());
+        if (recent == null || Constants.ACTION_ERASURE_REQUEST.equalsIgnoreCase((String) recent.get("mechanism"))) return 0;
+        return handleRetentionPurge(recent, principalId, fiduciaryId.toString(), Timestamp.from(Instant.now()));
+    }
+
+    private boolean hasPurgeSince(UUID fiduciaryId, String userId, String purposeId, String appId, Instant since) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        PreparedStatement p = null;
+        ResultSet r = null;
+        try {
+            conn = pool.getConnection();
+            p = conn.prepareStatement("SELECT 1 FROM purge_requests WHERE fiduciary_id = ? AND user_id = ? AND purpose_id = ? AND initiated_at >= ?" +
+                    (appId == null ? "" : " AND app_id = ?::uuid") + " LIMIT 1");
+            p.setObject(1, fiduciaryId);
+            p.setString(2, userId);
+            p.setString(3, purposeId);
+            p.setTimestamp(4, Timestamp.from(since));
+            if (appId != null) p.setString(5, appId);
+            r = p.executeQuery();
+            return r.next();
+        } finally {
+            pool.cleanup(r, p, conn);
+        }
+    }
+
+    private Instant retentionBaseline() throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        PreparedStatement p = null;
+        ResultSet r = null;
+        try {
+            conn = pool.getConnection();
+            p = conn.prepareStatement("SELECT applied_at FROM retention_baseline");
+            r = p.executeQuery();
+            if (!r.next()) throw new SQLException("retention_baseline is empty: apply db/30_retention_dates.sql");
+            return r.getTimestamp(1).toInstant();
+        } finally {
+            pool.cleanup(r, p, conn);
+        }
+    }
+
+    /** @return true if the DPO has confirmed this overdue purpose; otherwise it is listed for them */
+    private boolean confirmedOrList(UUID fiduciaryId, String userId, String purposeId, Instant dueAt) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        PreparedStatement p = null;
+        ResultSet r = null;
+        try {
+            conn = pool.getConnection();
+            p = conn.prepareStatement("INSERT INTO retention_reviews (fiduciary_id, user_id, purpose_id, due_at) VALUES (?, ?, ?, ?) " +
+                    "ON CONFLICT (fiduciary_id, user_id, purpose_id, due_at) DO UPDATE SET status = CASE WHEN retention_reviews.status = 'SUPERSEDED' THEN 'PENDING' ELSE retention_reviews.status END " +
+                    "RETURNING status");
+            p.setObject(1, fiduciaryId);
+            p.setString(2, userId);
+            p.setString(3, purposeId);
+            p.setTimestamp(4, Timestamp.from(dueAt.truncatedTo(ChronoUnit.MILLIS)));
+            r = p.executeQuery();
+            return r.next() && "CONFIRMED".equals(r.getString(1));
+        } finally {
+            pool.cleanup(r, p, conn);
+        }
+    }
+
+    /** Entries still waiting for the DPO that are no longer overdue (the principal's consent has since changed). */
+    private void supersedeReviews(UUID fiduciaryId, String userId, List<String> stillWaiting) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        PreparedStatement p = null;
+        try {
+            conn = pool.getConnection();
+            p = conn.prepareStatement("UPDATE retention_reviews SET status = 'SUPERSEDED' WHERE fiduciary_id = ? AND user_id = ? AND status = 'PENDING' AND NOT (purpose_id = ANY (?))");
+            p.setObject(1, fiduciaryId);
+            p.setString(2, userId);
+            p.setArray(3, conn.createArrayOf("varchar", stillWaiting.toArray()));
+            p.executeUpdate();
+        } finally {
+            pool.cleanup(null, p, conn);
+        }
+    }
+
+    /** Records in the audit log, once per organisation, that db/30 filled dates into stored consent records. */
+    private void auditBackfill(UUID fiduciaryId) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        PreparedStatement p = null;
+        ResultSet r = null;
+        Integer filled = null;
+        try {
+            conn = pool.getConnection();
+            p = conn.prepareStatement("UPDATE retention_backfill SET audited_at = NOW() WHERE fiduciary_id = ? AND audited_at IS NULL RETURNING records_filled");
+            p.setObject(1, fiduciaryId);
+            r = p.executeQuery();
+            if (r.next()) filled = r.getInt(1);
+        } finally {
+            pool.cleanup(r, p, conn);
+        }
+        if (filled != null) {
+            JSONObject context = new JSONObject();
+            context.put("records_filled", filled);
+            new Audit().logEventAsync("SYSTEM", fiduciaryId, "SYSTEM", null, "RETENTION_DATES_BACKFILLED", context.toJSONString());
+        }
     }
 
     /** The id of an active legal hold covering this principal and purpose (a hold naming no purpose covers all), or null. */

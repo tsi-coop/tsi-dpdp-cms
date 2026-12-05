@@ -205,7 +205,7 @@ class PurposeLifecycleDbTest {
         UUID f = fiduciary();
         String dpo = operator("DPO", f);
         String pid = "rv-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"Service\"},{\"id\":\"a2\",\"name\":\"Marketing\"}]},\"hi\":{\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"S\"},{\"id\":\"a2\",\"name\":\"M\"}]}}";
+        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"Service\"},{\"id\":\"a2\",\"name\":\"Marketing\"}]},\"hi\":{\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"S\"},{\"id\":\"a2\",\"name\":\"M\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
 
         // not closed yet: refused
@@ -258,7 +258,7 @@ class PurposeLifecycleDbTest {
         UUID f = fiduciary();
         String dpo = operator("DPO", f);
         String pid = "ov-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_processing_purposes\":[{\"id\":\"b1\",\"name\":\"Service\"},{\"id\":\"b2\",\"name\":\"Marketing\"}]}}";
+        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"b1\",\"name\":\"Service\"},{\"id\":\"b2\",\"name\":\"Marketing\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
         assertEquals(200, purpose(body("_func", "close_purpose", "purpose_id", "b2", "reason", "Marketing is discontinued."), staff(dpo)).status);
 

@@ -8,6 +8,8 @@ import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 import org.tsicoop.dpdpcms.util.Constants;
+import org.tsicoop.dpdpcms.util.PersonaRules;
+import org.tsicoop.dpdpcms.util.PersonaStore;
 import org.tsicoop.dpdpcms.util.PolicyCache;
 import org.tsicoop.dpdpcms.util.PolicyVersion;
 import org.tsicoop.dpdpcms.util.RopaDeriver;
@@ -175,6 +177,7 @@ public class Policy implements Action {
                     }
 
                     output = savePolicyToDb(policyIdStr, versionStr, fiduciaryId, effectiveDate, jurisdiction, policyContent, "DRAFT");
+                    addPersonaWarnings(output, fiduciaryId, policyContent);
                     OutputProcessor.send(res, HttpServletResponse.SC_CREATED, output);
                     break;
 
@@ -212,6 +215,7 @@ public class Policy implements Action {
                     }
 
                     output = updatePolicyInDb(policyIdStr, versionStr, fiduciaryId, policyContent);
+                    addPersonaWarnings(output, UUID.fromString((String) existingPolicy.get().get("fiduciary_id")), policyContent);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     break;
 
@@ -245,8 +249,21 @@ public class Policy implements Action {
                         return;
                     }
 
+                    PersonaStore.Refusal personaRefusal = PersonaStore.checkSubmission(policyFidId, policyIdStr, versionStr);
+                    if (personaRefusal != null) {
+                        OutputProcessor.errorResponse(res, personaRefusal.overlap ? HttpServletResponse.SC_CONFLICT : HttpServletResponse.SC_BAD_REQUEST,
+                                personaRefusal.overlap ? "Conflict" : "Bad Request", personaRefusal.message, req.getRequestURI());
+                        return;
+                    }
+
                     publishPolicyInDb(policyIdStr, versionStr, policyFidId, policyJurisdiction);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); put("message", "Policy published successfully."); }});
+                    break;
+
+                case "list_personas":
+                case "add_persona":
+                case "remove_persona":
+                    handlePersonas(func.toLowerCase(), input, fiduciaryId, req, res);
                     break;
 
                 case "delete_policy": // Soft delete
@@ -422,6 +439,66 @@ public class Policy implements Action {
         }
 
         return result;
+    }
+
+    // --- Personas ---
+
+    private void handlePersonas(String func, JSONObject input, UUID fiduciaryId, HttpServletRequest req, HttpServletResponse res) throws SQLException {
+        if (!"list_personas".equals(func) && InputProcessor.rejectIfOperator(req, res)) return;
+        if (fiduciaryId == null) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'fiduciary_id' is required for '" + func + "'.", req.getRequestURI());
+            return;
+        }
+        if (!InputProcessor.callerOwns(req, fiduciaryId)) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "You may only manage your own fiduciary's personas.", req.getRequestURI());
+            return;
+        }
+        if ("list_personas".equals(func)) {
+            OutputProcessor.send(res, HttpServletResponse.SC_OK, PersonaStore.describe(fiduciaryId));
+            return;
+        }
+        String persona = (String) input.get("persona_id");
+        if (persona == null || persona.isEmpty()) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'persona_id' is required for '" + func + "'.", req.getRequestURI());
+            return;
+        }
+        String actor = InputProcessor.getEmail(req);
+        if ("add_persona".equals(func)) {
+            if (!PersonaRules.isValidNewId(persona)) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "A persona ID has 2 to 64 lower-case letters, digits or underscores, and starts with a letter.", req.getRequestURI());
+                return;
+            }
+            if (!PersonaStore.add(fiduciaryId, persona, actor)) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "Persona '" + persona + "' is already on the list.", req.getRequestURI());
+                return;
+            }
+        } else {
+            List<String> users = PersonaStore.usedBy(fiduciaryId, persona);
+            if (!users.isEmpty()) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "Persona '" + persona + "' is used by: " + String.join(", ", users) + ". Archive those versions first.", req.getRequestURI());
+                return;
+            }
+            if (!PersonaStore.remove(fiduciaryId, persona)) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "Persona '" + persona + "' is not on the list.", req.getRequestURI());
+                return;
+            }
+        }
+        boolean added = "add_persona".equals(func);
+        new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, fiduciaryId,
+                added ? "PERSONA_ADDED" : "PERSONA_REMOVED", "persona:" + persona + (actor == null ? "" : ", by:" + actor));
+        JSONObject out = new JSONObject();
+        out.put("success", true);
+        out.put("persona_id", persona);
+        OutputProcessor.send(res, added ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK, out);
+    }
+
+    /** Tells the author about personas that will stop the draft from being submitted. */
+    private void addPersonaWarnings(JSONObject output, UUID fiduciaryId, JSONObject policyContent) throws SQLException {
+        List<String> warnings = PersonaStore.draftWarnings(fiduciaryId, policyContent);
+        if (warnings.isEmpty()) return;
+        JSONArray list = new JSONArray();
+        list.addAll(warnings);
+        output.put("warnings", list);
     }
 
     // --- Helper Methods for Policy Management ---

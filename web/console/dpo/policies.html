@@ -257,6 +257,8 @@
         </button>
     </div>
 
+    <div id="persona-overlaps" class="hidden mb-4 p-3 rounded-md bg-amber-50 border border-amber-200 text-sm text-amber-800"></div>
+
     <!-- Policy List Card -->
     <div class="card">
         <h2 class="text-lg font-bold text-slate-700 mb-4 tracking-tight">Search & Filter</h2>
@@ -366,6 +368,7 @@
                         <div class="bg-slate-50 p-6 rounded-xl border border-slate-200 sticky top-0">
                             <h3 class="text-xs font-black text-slate-400 uppercase tracking-widest mb-4">Validation Quick Tips</h3>
                             <ul class="text-[11px] text-slate-600 space-y-4 leading-relaxed list-disc list-outside ml-3">
+                                <li><strong>Personas:</strong> <code>data_subject_categories</code> must name at least one of: <span id="persona-values" class="font-mono">loading...</span>. The DPO adds others under Settings.</li>
                                 <li><strong>Language parity:</strong> Make sure all field names are filled-in all supported languages.</li>
                                 <li><strong>Unique Purpose ID:</strong> The "id" field in <code>data_processing_purposes</code> must be a unique string.</li>
                                 <li><strong>Referential Integrity:</strong> <code>data_categories_involved</code> must be a subset of <code>data_categories_details</code>.</li>
@@ -517,7 +520,30 @@
     let policyIdHidden, policyIdInput, policyJurisdictionSelect, policyVersionInput;
     let parsedPolicyJson = null;
 
+    // Valid personas beside the upload, and a notice for personas that sit in more than one active policy.
+    async function loadPersonas() {
+        const values = document.getElementById('persona-values');
+        const notice = document.getElementById('persona-overlaps');
+        try {
+            const res = await fetch(API_URL_POLICY, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+                body: JSON.stringify({ _func: 'list_personas', fiduciary_id: localStorage.getItem('fiduciary_id') })
+            });
+            const list = await res.json();
+            if (!res.ok || !Array.isArray(list)) throw new Error('list_personas failed');
+            values.textContent = list.map(p => p.persona_id).join(', ');
+            const overlaps = list.filter(p => p.overlap).map(p =>
+                p.persona_id + ' (' + [...new Set(p.used_by.filter(u => u.status === 'ACTIVE').map(u => u.policy_id))].join(', ') + ')');
+            notice.textContent = overlaps.length ? 'Personas in more than one active policy: ' + overlaps.join('; ') + '. Combine these policies when you next revise them.' : '';
+            notice.classList.toggle('hidden', !overlaps.length);
+        } catch (e) {
+            values.textContent = 'not available';
+        }
+    }
+
     async function loadPolicies() {
+        loadPersonas();
         const searchTerm = searchInput.value || "";
         const statusVal = statusFilter.value === 'ALL' ? "" : statusFilter.value;
         tableBody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-gray-500 font-medium">Syncing with Registry...</td></tr>`;
@@ -1034,6 +1060,7 @@
         const btn = document.getElementById('publish-all-btn');
         btn.disabled = true; btn.textContent = 'Publishing...';
         const failed = [];
+        const warnings = new Set();
         for (const id of ids) {
             const res = await fetch('/api/v1/admin/ropa', {
                 method: 'POST',
@@ -1042,10 +1069,12 @@
             });
             let d = null; try { d = await res.json(); } catch (e) { /* not JSON */ }
             if (!(res.ok && d && d.success)) failed.push(id.slice(0, 8) + ': ' + ((d && d.missing_fields) ? 'missing ' + d.missing_fields.join(', ') : ((d && d.message) || res.status)));
+            else (d.warnings || []).forEach(w => warnings.add(w));
         }
         btn.disabled = false;
         if (currentReviewPolicyId) await loadRopaReviewEntries(currentReviewPolicyId);
         if (failed.length) alert(failed.length + ' activit' + (failed.length === 1 ? 'y was' : 'ies were') + ' not published:\n\u2022 ' + failed.join('\n\u2022 '));
+        if (warnings.size) alert([...warnings].join('\n'));
     }
     window.publishAllRopaEntries = publishAllRopaEntries;
 
@@ -1057,6 +1086,7 @@
         });
         const data = await res.json();
         if (res.ok && data.success) {
+            if (data.warnings) alert(data.warnings.join('\n'));
             if (currentReviewPolicyId) await loadRopaReviewEntries(currentReviewPolicyId);
         } else {
             const msg = data.missing_fields

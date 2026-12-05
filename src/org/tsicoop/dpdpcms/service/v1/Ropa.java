@@ -178,11 +178,14 @@ public class Ropa implements Action {
                 "ROPA_ENTRY_PUBLISHED", "id:" + entryId);
 
         // Activate each linked policy if all its non-retired ROPA entries are now active
+        JSONArray notActivated = new JSONArray();
         for (String policyId : parseLinkedPolicyIds(existing.get("linked_policy_ids"))) {
-            activatePolicyIfComplete(policyId, fiduciaryId);
+            String refusal = activatePolicyIfComplete(policyId, fiduciaryId);
+            if (refusal != null) notActivated.add("Policy '" + policyId + "' was not made live. " + refusal);
         }
 
         JSONObject out = new JSONObject();
+        if (!notActivated.isEmpty()) out.put("warnings", notActivated);
         out.put("success", true);
         out.put("message", "ROPA entry published.");
         OutputProcessor.send(res, HttpServletResponse.SC_OK, out);
@@ -793,7 +796,8 @@ public class Ropa implements Action {
         return ids;
     }
 
-    void activatePolicyIfComplete(String policyId, UUID fiduciaryId) {
+    /** @return why a complete policy was not made live, or null */
+    String activatePolicyIfComplete(String policyId, UUID fiduciaryId) {
         String countSql = "SELECT COUNT(*) FROM ropa_entries " +
                 "WHERE linked_policy_ids @> ?::jsonb AND fiduciary_id = ? " +
                 "AND status NOT IN ('active', 'retired')";
@@ -821,6 +825,14 @@ public class Ropa implements Action {
                             "SELECT version FROM consent_policies WHERE id = ? AND fiduciary_id = ? AND status = 'UNDER_REVIEW' ORDER BY created_at DESC, effective_date DESC LIMIT 1")) {
                         nv.setString(1, policyId); nv.setObject(2, fiduciaryId);
                         try (ResultSet nr = nv.executeQuery()) { if (nr.next()) newest = nr.getString(1); }
+                    }
+                    org.tsicoop.dpdpcms.util.PersonaStore.Refusal refusal = newest == null ? null
+                            : org.tsicoop.dpdpcms.util.PersonaStore.checkActivation(conn, fiduciaryId, policyId, newest);
+                    if (refusal != null) {
+                        conn.rollback();
+                        new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE,
+                                fiduciaryId, "POLICY_ACTIVATION_REFUSED", "policy:" + policyId + ", " + refusal.message);
+                        return refusal.message;
                     }
                     if (newest == null) { archived = 0; activated = 0; }
                     else {
@@ -862,5 +874,6 @@ public class Ropa implements Action {
         } finally {
             if (pool != null) try { pool.cleanup(rs, pstmt, conn); } catch (Exception ignored) {}
         }
+        return null;
     }
 }

@@ -1,6 +1,5 @@
 package org.tsicoop.dpdpcms.service.v1;
 
-import org.tsicoop.dpdpcms.ces.CESUtil;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.PolicyVersion;
 import org.tsicoop.dpdpcms.framework.*;
@@ -202,11 +201,9 @@ public class Wallet implements Action {
             return res;
         }
 
-        JSONArray revisedConsents = CESUtil.appendConsentExpiry(policy, dataPointConsents, Constants.ACTION_CONSENT_GIVEN);
-        Timestamp timestamp = Timestamp.from(Instant.now());
-        JSONObject dbResult = new Consent().recordConsentToDb(ctx.userId, fiduciaryUuid, policyId, policyVersion,
-                timestamp, "IN", "en", "CONSENT_GIVEN", "WALLET_GRANT",
-                "0.0.0.0", null, revisedConsents, null, null,
+        new Consent().recordConsentToDb(ctx.userId, fiduciaryUuid, policyId, policyVersion, policy,
+                "IN", "en", "CONSENT_GIVEN", "WALLET_GRANT",
+                "0.0.0.0", null, dataPointConsents, null, null,
                 org.tsicoop.dpdpcms.util.CaptureMechanism.WALLET, null);
 
         res.put("success", true);
@@ -283,12 +280,13 @@ public class Wallet implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
 
-        String selectSql = "SELECT id, policy_id, policy_version, data_point_consents FROM consent_records " +
+        String selectSql = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records " +
                 "WHERE user_id = ? AND fiduciary_id::text = ? AND is_active_consent = TRUE LIMIT 1";
 
         try {
             conn = pool.getConnection();
             conn.setAutoCommit(false);
+            org.tsicoop.dpdpcms.util.PrincipalLock.acquire(conn, UUID.fromString(ctx.fiduciaryId), ctx.userId);
 
             pstmt = conn.prepareStatement(selectSql);
             pstmt.setString(1, ctx.userId);
@@ -304,11 +302,10 @@ public class Wallet implements Action {
 
             for (Object obj : consents) {
                 JSONObject item = (JSONObject) obj;
-                if (purposeId.equals(item.get("data_point_id"))) {
-                    item.put("consent_granted", false);
-                    item.put("timestamp_updated", Instant.now().toString());
-                }
+                if (purposeId.equals(item.get("data_point_id"))) item.put("timestamp_updated", Instant.now().toString());
             }
+            consents = Consent.deny(consents, rs.getTimestamp("created_at").toInstant(), java.util.Set.of(purposeId),
+                    Consent.policyContent(conn, pId, pVer, UUID.fromString(ctx.fiduciaryId)), Constants.ACTION_CONSENT_WITHDRAWN);
 
             String dSql = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE id = ?";
             try (PreparedStatement dStmt = conn.prepareStatement(dSql)) {
@@ -321,7 +318,7 @@ public class Wallet implements Action {
             // history tab does an exact string match on this value to decide whether to show
             // WITHDRAWN/PARTIALLY WITHDRAWN; a wallet-specific label like "WALLET_REVOKE" was
             // silently falling through to "ACTIVE" instead.
-            String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, NOW(), 'IN', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', ?::jsonb, TRUE, NOW(), 'en', '0.0.0.0', 'WALLET', ?)";
+            String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', ?::jsonb, TRUE, clock_timestamp(), 'en', '0.0.0.0', 'WALLET', ?)";
             try (PreparedStatement iStmt = conn.prepareStatement(iSql)) {
                 iStmt.setString(1, ctx.userId);
                 try { iStmt.setObject(2, UUID.fromString(ctx.fiduciaryId)); } catch (Exception ex) { iStmt.setString(2, ctx.fiduciaryId); }
@@ -350,11 +347,12 @@ public class Wallet implements Action {
         PreparedStatement pstmt = null;
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
-        String sSql = "SELECT id, policy_id, policy_version, data_point_consents FROM consent_records WHERE user_id = ? AND fiduciary_id::text = ? AND is_active_consent = TRUE LIMIT 1";
+        String sSql = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records WHERE user_id = ? AND fiduciary_id::text = ? AND is_active_consent = TRUE LIMIT 1";
 
         try {
             conn = pool.getConnection();
             conn.setAutoCommit(false);
+            org.tsicoop.dpdpcms.util.PrincipalLock.acquire(conn, UUID.fromString(ctx.fiduciaryId), ctx.userId);
             pstmt = conn.prepareStatement(sSql);
             pstmt.setString(1, ctx.userId);
             pstmt.setString(2, ctx.fiduciaryId);
@@ -366,11 +364,9 @@ public class Wallet implements Action {
                 String pVer = rs.getString("policy_version");
                 JSONArray consents = (JSONArray) new JSONParser().parse(rs.getString("data_point_consents"));
 
-                for (Object obj : consents) {
-                    JSONObject item = (JSONObject) obj;
-                    item.put("consent_granted", false);
-                    item.put("timestamp_updated", Instant.now().toString());
-                }
+                for (Object obj : consents) ((JSONObject) obj).put("timestamp_updated", Instant.now().toString());
+                consents = Consent.deny(consents, rs.getTimestamp("created_at").toInstant(), null,
+                        Consent.policyContent(conn, pId, pVer, UUID.fromString(ctx.fiduciaryId)), Constants.ACTION_ERASURE_REQUEST);
 
                 String dSql = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE id = ?";
                 try (PreparedStatement dStmt = conn.prepareStatement(dSql)) {
@@ -378,7 +374,7 @@ public class Wallet implements Action {
                     dStmt.executeUpdate();
                 }
 
-                String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, NOW(), 'IN', 'ERASURE_REQUEST', 'ERASURE_REQUEST', ?::jsonb, FALSE, NOW(), 'en', '0.0.0.0', 'WALLET', ?)";
+                String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', 'ERASURE_REQUEST', 'ERASURE_REQUEST', ?::jsonb, FALSE, clock_timestamp(), 'en', '0.0.0.0', 'WALLET', ?)";
                 try (PreparedStatement iStmt = conn.prepareStatement(iSql)) {
                     iStmt.setString(1, ctx.userId);
                     try { iStmt.setObject(2, UUID.fromString(ctx.fiduciaryId)); } catch (Exception ex) { iStmt.setString(2, ctx.fiduciaryId); }

@@ -1,5 +1,29 @@
 # Release Notes
 
+### Unreleased
+
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql` and `db/30_retention_dates.sql` before you deploy
+([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
+
+**Retention and consent fixes**
+- A retention period counted from collection no longer restarts when consent is saved again, another purpose changes, or one purpose is withdrawn. Each purpose now keeps `collected_at` and `changed_at`.
+- A RoPA retention period now applies only to its own purpose in its own policy, not to every purpose of the organisation. A RoPA entry created by hand, with no purpose from a policy, no longer sets any purge date.
+- Purposes that are overdue and have no purge request are now picked up, however long ago they fell due. Those already overdue at the upgrade are listed under **Compliance Enforcement -> Overdue Retention** and wait for the DPO.
+- A purpose that was only ever declined gets no `consent_expiry`.
+- Saves for the same principal at the same moment now take turns; before, one could fail or be lost.
+- Consent can be recorded under a policy with no English (`en`) block.
+- A consent granted from the wallet now keeps the choices it does not mention, as the API does.
+- Where an earlier fault (or a shorter RoPA period) left a stored `consent_expiry` later than the due date, the compliance check brings it back to the due date once the purpose has lapsed, so `validate_consent` stops allowing it. For purposes already overdue at the upgrade this happens only when the DPO confirms them. `db/30` itself changes no expiry. Each correction is audited (`CONSENT_EXPIRY_CORRECTED`).
+
+**Personas**
+- **Persona list:** each organisation keeps a list of valid personas under **Settings**. It starts with `visitor`, `customer`, `employee` and every persona its policies already use.
+- **Submitting a policy** is refused if it names no persona, names one that is not on the list, or names one that already belongs to another active policy. Saving a draft only warns. Policies that are already active stay active, including ones that share a persona, and their new versions can still be published.
+- **Approving the last activity** of a version no longer makes it live if that would give a persona a second policy; the console says why.
+- **`link_user`** is refused (`409`) when the anonymous ID and the account hold consent under different policies. Before, the account's consent was switched off.
+- **Sample policies:** `examples/policy/website` now uses the persona `visitor`. Other samples use their own personas, such as `beneficiary`; add them to the list before submitting.
+
+---
+
 ### v0.6.1
 **Upgrading.** No database migration needed.
 - **Docker:** `docker compose pull && docker compose up -d` (or pin `IMAGE_NAME=tsicoop/tsi-dpdp-cms:0.6.1` in `.env` first) pulls the patched image and recreates the container.

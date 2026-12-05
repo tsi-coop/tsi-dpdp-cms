@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "confirm_retention_reviews",
+  "type": "object",
+  "properties": {
+    "_func": { "type": "string" },
+    "fiduciary_id": { "type": "string" },
+    "ids": { "type": "array", "items": { "type": "string" }, "maxItems": 500 },
+    "all": { "type": "boolean" }
+  },
+  "required": ["_func"]
+}

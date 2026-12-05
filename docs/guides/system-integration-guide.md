@@ -81,7 +81,21 @@ Always call the base path shown above. Anything appended after it (e.g. `/api/v1
 - **Nothing identifying in it.** No names, email addresses, phone numbers or national ID numbers, in the prefix or the rest.
 - The ID is stored in the consent records, the audit trail, webhook payloads and exports. An opaque ID does not identify anyone by itself, so a leaked copy of the CMS data reveals far less. It is still personal data, because you can link it to a person, which is why the database disk and its backups must be encrypted (see the [Production Deployment Guide](production-deployment-guide.md)).
 - Anywhere this guide shows `user_id`, `child_principal_id`, `guardian_principal_id` or `authenticated_user_id`, the value is this opaque ID.
+- Use a **different ID for each persona** of the same person, for example one as a customer and another as an employee. The CMS holds one current consent record per ID.
 - The CMS does not check the format, so existing integrations keep working. This is a recommendation to follow for new ones.
+
+### Dates on each purpose
+
+Each entry in a stored record's `data_point_consents` carries two server-set dates (values you send are ignored):
+
+- `changed_at`: when the answer for that purpose last changed.
+- `collected_at`: when the current "yes" was first given. Saving the same "yes" again, changing another purpose or withdrawing does not move it; a "yes" after a withdrawal starts a new one. A purpose never granted has none, and no `consent_expiry`.
+
+For retention counted from collection, `consent_expiry` is `collected_at` plus the period, so re-sending an unchanged "yes" does not extend it. The retention job uses the period of the active RoPA entry for that purpose in that policy, else the policy's own. Once a purpose has lapsed, a stored `consent_expiry` later than its due date is brought back to that date, and `validate_consent` refuses it.
+
+### Personas
+
+A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `visitor`, `customer` and `employee`). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy.
 
 ### Get Active Policy
 
@@ -166,6 +180,8 @@ If the principal is a child, **your application is responsible** for collecting 
 ```
 
 Consolidates an anonymous pre-login session's consent history onto the authenticated account ID, once the user logs in.
+
+Both IDs must hold their consent under the same policy. If the anonymous ID's current consent is under another policy than the account's, the call is refused with `409 Conflict` and nothing changes.
 
 ## 6. Processing & Validation
 

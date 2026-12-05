@@ -1,7 +1,8 @@
 # Design Note: App Purposes and the Hosted Website Consent Widget
 
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
-0.7. **Nothing described as new here is built.**
+0.7. **Steps 1 and 2 are built; nothing else described as new here is.** Section 18, question 1 must be answered before
+step 3.
 
 Reading order: decisions (section 2), design (3 to 13), implementation plan (14), testing and completion (15,
 16), open questions (18) and existing behaviour to fix (19).
@@ -551,6 +552,9 @@ Step 3 is useful on its own: Apps with their own interface get purpose-level con
 
 ### Step 1: Personas (0.6.x)
 
+**Built on 5 December 2026**, with `PersonaRulesTest` and `PersonaDbTest`. Differences from the list below: a
+fiduciary with no persona list gets the defaults on first use, so no change to fiduciary creation was needed.
+
 Build:
 1. `db/29_personas.sql`, with seeding. New fiduciaries get the defaults in code.
 2. `util/PersonaRules.java`: read personas from the `en` block (else the first), check them against the list,
@@ -573,6 +577,13 @@ Done when: an unlisted persona and a new overlap cannot go live, and existing ac
 ### Step 2: Existing consent behaviour (0.6.x)
 
 Independent of the widget.
+
+**Built on 5 December 2026.** All four items reproduced in tests before the fix. No evidence signature covers
+`data_point_consents` (certificates sign the audit trail). Differences from the list below: `db/30` records when
+it ran (`retention_baseline`), and the retention job lists any purpose already due by then, rather than the
+script computing due dates; the script does not rewrite `consent_expiry`, but the retention job brings a
+later stored expiry back to the due date once a purpose has lapsed (for those listed, after the DPO confirms); the wallet's grant now merges like
+`record_consent`.
 
 1. For each of items 9 to 12, write a test that reproduces it. Drop any that does not reproduce.
 2. Item 11: lock per principal around read, merge and write. The widget depends on this.
@@ -778,15 +789,16 @@ to an App's purposes.
 
 ## 18. Open Questions
 
-None of these stops step 1 from starting. The plan assumes the default until answered.
+Question 1 blocks step 3. The plan assumes the default until answered.
 
 | # | Question | Default assumed | Needed by |
 |---|---|---|---|
-| 1 | Counsel: does a "yes" after withdrawal start a new period, and does the period run from when consent was recorded where collection continues? | Yes to both. An unchanged "yes" does not restart it, and there is no "renew consent" action | Step 2 |
-| 2 | How does an App with its own interface learn that a new version needs fresh consent? | It compares versions | Step 4 |
-| 3 | Counsel: minimum retention for anonymous visitor records | 365 days | Step 8 |
-| 4 | Counsel: is a "yes" copied from the visitor notice valid consent under the signed-in policy? | Yes | Step 7 |
-| 5 | Should anonymous compliance events be grouped, to limit volume? | Not grouped | Step 5 |
+| 1 | **Shared purpose IDs are refused today.** `publish_policy` rejects a purpose ID already used by another active or submitted policy of the fiduciary (`Policy.publishPolicyInDb`), but copying at sign-in (section 6) and the RoPA lookup (section 19) assume the visitor and signed-in policies share IDs. Map matching purposes in the App link, or relax the rule between those two policies? | Not decided. Mapping is recommended, as it leaves the rule in place | Step 3 |
+| 2 | Counsel: does a "yes" after withdrawal start a new period, and does the period run from when consent was recorded where collection continues? | Yes to both. An unchanged "yes" does not restart it, and there is no "renew consent" action | Step 2 |
+| 3 | How does an App with its own interface learn that a new version needs fresh consent? | It compares versions | Step 4 |
+| 4 | Counsel: minimum retention for anonymous visitor records | 365 days | Step 8 |
+| 5 | Counsel: is a "yes" copied from the visitor notice valid consent under the signed-in policy? | Yes | Step 7 |
+| 6 | Should anonymous compliance events be grouped, to limit volume? | Not grouped | Step 5 |
 
 ## 19. Existing Behaviour to Fix
 
@@ -887,7 +899,7 @@ A self-review on 4 December found these gaps in the earlier design. Gaps 1 to 7 
 | 1 | Shared computer: A's "yes" could be recorded as B's | Accepted risk |
 | 2 | A "no" given elsewhere did not stop website scripts | Current choices fetched first; 24-hour rule (section 6) |
 | 3 | The visitor token survived sign-in and sign-out | Closed after copying, cleared at sign-out (section 6) |
-| 4 | Purge requests did not reach website tags | Sent to linked Apps, closed in bulk where there is no backend (section 5); grouping is section 18, question 5 |
+| 4 | Purge requests did not reach website tags | Sent to linked Apps, closed in bulk where there is no backend (section 5); grouping is section 18, question 6 |
 | 5 | A "yes" could run scripts with no central record | Applies only once recorded (section 10) |
 | 6 | Free-text personas could bypass the one-policy rule | Persona list checked by the server (section 3) |
 | 7 | A notice change outside linked purposes did not ask again | "Ask everyone again" (section 3) |

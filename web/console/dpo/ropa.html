@@ -557,10 +557,12 @@
     async function wizDoApprove() {
         wizSetNext('Approving...', null);
         const failed = [];
+        wiz.notActivated = wiz.notActivated || [];
         for (const e of wiz.pendingEntries) {
             const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` }, body: JSON.stringify({ _func: 'publish_entry', id: e.id }) });
             let d = null; try { d = await res.json(); } catch (x) { /* not JSON */ }
             if (!(res.ok && d && d.success)) failed.push(e.activity_name + ': ' + ((d && d.missing_fields) ? 'missing ' + d.missing_fields.join(', ') : ((d && d.message) || res.status)));
+            else wiz.notActivated.push(...(d.warnings || []));
         }
         if (failed.length) {
             wiz.pendingEntries = await wizLoadPending();
@@ -578,10 +580,12 @@
         wizSetNext('Working...', null);
         let left = [];
         try { left = await wizLoadPending(); } catch (e) { /* ignore */ }
-        const live = !left.length;
+        const blocked = wiz.notActivated || [];
+        const live = !left.length && !blocked.length;
         const lines = ['<li>Purpose <b>' + esc(wiz.name) + '</b> is closed. Consent ended for ' + esc(wiz.invalidated) + ' principal(s); they have been notified.</li>'];
         if (wiz.items.length) {
-            lines.push('<li>Revised policy: ' + wiz.items.map(i => esc(i.policy_id) + ' v' + esc(i.version)).join(', ') + (live ? ' is <b>live</b>; the previous version is archived.' : ' is under review: ' + left.length + ' activit' + (left.length === 1 ? 'y still needs' : 'ies still need') + ' approval.') + '</li>');
+            lines.push('<li>Revised policy: ' + wiz.items.map(i => esc(i.policy_id) + ' v' + esc(i.version)).join(', ') + (live ? ' is <b>live</b>; the previous version is archived.' : blocked.length ? ' is under review.' : ' is under review: ' + left.length + ' activit' + (left.length === 1 ? 'y still needs' : 'ies still need') + ' approval.') + '</li>');
+            blocked.forEach(w => lines.push('<li class="text-red-700">' + esc(w) + '</li>'));
             if (live) lines.push('<li>The activity for this purpose has left the register.</li>');
         } else {
             lines.push('<li>No active policy lists this purpose, so there is no policy to revise.</li>');
@@ -605,7 +609,7 @@
             body: JSON.stringify({ _func: 'publish_entry', id })
         });
         let data = null; try { data = await res.json(); } catch (e) { /* not JSON */ }
-        if (res.ok && data && data.success) { loadEntries(); return true; }
+        if (res.ok && data && data.success) { if (data.warnings) alert(data.warnings.join('\n')); loadEntries(); return true; }
         alert(data && data.missing_fields ? 'Cannot approve. Missing fields:\n\u2022 ' + data.missing_fields.join('\n\u2022 ') : ((data && data.message) || 'Approval failed.'));
         return false;
     }
@@ -614,13 +618,16 @@
     async function approveAll(policyId, ids) {
         if (!confirm('Approve all ' + ids.length + ' pending activities of policy ' + policyId + '?\n\nYou can open View on any activity first to check its details. When all are approved, the new version goes live and replaces the previous one.')) return;
         const failed = [];
+        const warnings = new Set();
         for (const id of ids) {
             const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` }, body: JSON.stringify({ _func: 'publish_entry', id }) });
             let d = null; try { d = await res.json(); } catch (e) { /* not JSON */ }
             if (!(res.ok && d && d.success)) failed.push((d && d.missing_fields) ? id.slice(0, 8) + ': missing ' + d.missing_fields.join(', ') : id.slice(0, 8) + ': ' + ((d && d.message) || res.status));
+            else (d.warnings || []).forEach(w => warnings.add(w));
         }
         await loadEntries();
         if (failed.length) alert(failed.length + ' activit' + (failed.length === 1 ? 'y was' : 'ies were') + ' not approved:\n\u2022 ' + failed.join('\n\u2022 '));
+        if (warnings.size) alert([...warnings].join('\n'));
     }
 
     function toggleSidebar() {

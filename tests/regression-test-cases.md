@@ -1103,3 +1103,45 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Steps:** Restore a v0.5.4 database, apply `db/18` to `db/28` twice, deploy the v0.6.0 WAR.
 **Expected Result:** Every script runs cleanly twice; the audit chain verifies; existing consents, policies and grievances are intact; users are signed in again; the post-upgrade checks in the Production Deployment Guide pass.
 **Last Verified:** not run (migrations 01-27 were applied from scratch and 25-27 re-run on a throwaway database on 2026-11-14; an upgrade from a populated v0.5.4 database was not tried)
+
+### TC-V06-31: Persona list
+**Type:** Function · **Priority:** High
+**Steps:** Open Settings -> Personas as DPO; add and remove a persona; try to remove one that a policy uses; repeat as an OPERATOR and as another organisation's DPO; apply `db/29` twice on a database with existing policies.
+**Expected Result:** The list starts with `visitor`, `customer`, `employee` and the personas already in use; a used persona cannot be removed; operators and other organisations are refused; the second run changes nothing.
+**Automated:** `PersonaDbTest#aNewFiduciaryStartsWithTheDefaultsAndTheDpoMaintainsTheList`, `PersonaDbTest#theUpgradeScriptSeedsUsedPersonasAndIsSafeToRerun`, `PersonaRulesTest`
+**Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database)
+
+### TC-V06-32: One active policy per persona
+**Type:** Function · **Priority:** High
+**Steps:** Save a draft with an unlisted persona; submit it; submit a policy with no persona; submit a second policy for a persona; publish a new version of an already overlapping policy; approve two submitted policies that share a persona.
+**Expected Result:** The draft is saved with a warning; submission is refused naming the value and the valid ones, or the persona and the other policy; the new version of an existing overlap goes live; only the first of the two approved policies goes live and the console says why.
+**Automated:** `PersonaDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database)
+
+### TC-V06-33: `link_user` across policies
+**Type:** API · **Priority:** High
+**Steps:** Record consent for an anonymous ID under one policy and for an account under another; call `link_user`; repeat with both under one policy.
+**Expected Result:** The first call returns 409 and changes nothing; the second links as before.
+**Automated:** `PersonaDbTest#linkUserIsRefusedAcrossPolicies`
+**Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database)
+
+### TC-V06-34: Retention dates per purpose
+**Type:** Function · **Priority:** Critical
+**Steps:** Record two purposes kept a year from collection; save one again unchanged, change the other, withdraw one; give one purpose its own RoPA period; run the retention job after the due date, twice.
+**Expected Result:** `collected_at` and the due date of an unchanged "yes" do not move; a "yes" after withdrawal starts again; a declined purpose has no expiry; only the purpose with the RoPA period uses it; each overdue purpose gets one purge request per app.
+**Automated:** `RetentionDbTest`, `RetentionDueTest`
+**Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database)
+
+### TC-V06-35: Upgrade backfill and overdue confirmation
+**Type:** Ops · **Priority:** Critical
+**Steps:** On a database with consent history apply `db/30` twice; run the compliance check; open Overdue Retention as DPO; confirm one row, then all; try as OPERATOR and as another organisation's DPO.
+**Expected Result:** Current records gain both dates and history is unchanged; the second run changes nothing; nothing overdue at the upgrade is purged before confirmation; confirming raises the purge requests once and brings a later stored expiry back to the due date, so `validate_consent` refuses it; unconfirmed rows still validate; others are refused.
+**Automated:** `RetentionDbTest#theUpgradeScriptFillsTheDatesFromHistoryAndIsSafeToRerun`, `RetentionDbTest#whatWasOverdueAtTheUpgradeWaitsForTheDpo`, `RetentionDbTest#confirmingAnOverduePurposeCorrectsItsStoredExpiry`, `RetentionDbTest#aPurposeThatFallsDueOrAlreadyHasItsPurgeIsCorrectedToo`
+**Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database; not tried on a copy of real data)
+
+### TC-V06-36: Concurrent saves and a policy without English
+**Type:** API · **Priority:** High
+**Steps:** Send several `record_consent` calls for one principal at once, each naming a different purpose; record consent under a policy that has only a Hindi block.
+**Expected Result:** Every call succeeds, no choice is lost and the newest record is the active one; the Hindi-only policy records consent with an expiry.
+**Automated:** `RetentionDbTest#savesAtTheSameTimeAllSucceedAndNoneIsLost`, `RetentionDbTest#aPolicyWithoutEnglishCanTakeConsent`
+**Last Verified:** 2026-12-05 · pass (JUnit on a throwaway database)

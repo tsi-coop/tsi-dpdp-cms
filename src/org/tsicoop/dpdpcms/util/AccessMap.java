@@ -51,6 +51,8 @@ public final class AccessMap {
         m.put("compliance.assign_purge_request", "purges:manage");
         m.put("compliance.place_legal_hold", "purges:manage");
         m.put("compliance.list_legal_holds", "purges:read");
+        m.put("compliance.list_retention_reviews", "purges:read");
+        m.put("compliance.confirm_retention_reviews", "purges:manage");
         m.put("compliance.release_legal_hold", "purges:manage");
         m.put("compliance.get_purge_request", "purges:read");
         m.put("compliance.initiate_purge_request", "purges:write");
@@ -112,13 +114,16 @@ public final class AccessMap {
         m.put("operator.update_user", "AUTH");
         m.put("operator.verify_mfa", "NOAUTH");
         m.put("operator.verify_recovery_key", "NOAUTH");
+        m.put("policy.add_persona", "policies:write");
         m.put("policy.create_policy", "policies:write");
         m.put("policy.delete_policy", "policies:write");
         m.put("policy.get_active_policy", "policies:read");
         m.put("policy.get_policy", "policies:read");
         m.put("policy.list_active_policies", "policies:read");
+        m.put("policy.list_personas", "policies:read");
         m.put("policy.list_policies", "policies:read");
         m.put("policy.publish_policy", "policies:write");
+        m.put("policy.remove_persona", "policies:write");
         m.put("policy.update_policy", "policies:write");
         m.put("principal.list_active_fiduciaries", "NONE");
         m.put("principal.list_fiduciary_personas", "NONE");

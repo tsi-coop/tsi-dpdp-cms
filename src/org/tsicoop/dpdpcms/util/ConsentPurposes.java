@@ -41,13 +41,12 @@ public final class ConsentPurposes {
         return problems;
     }
 
-    /** Purpose ids declared in the language block (falling back to "en"); null if the policy has none to read. */
+    /** Purpose ids declared in the language block (falling back to "en", then any other); null if the policy has none to read. */
     public static Set<String> declaredPurposes(JSONObject policy, String language) {
         if (policy == null) return null;
-        Object block = language != null ? policy.get(language) : null;
-        if (!(block instanceof JSONObject)) block = policy.get("en");
-        if (!(block instanceof JSONObject)) return null;
-        Object arr = ((JSONObject) block).get("data_processing_purposes");
+        JSONObject block = PolicyBlock.of(policy, language);
+        if (block == null) return null;
+        Object arr = block.get("data_processing_purposes");
         if (!(arr instanceof JSONArray)) return null;
         Set<String> ids = new LinkedHashSet<>();
         for (Object p : (JSONArray) arr) {

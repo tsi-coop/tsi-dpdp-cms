@@ -296,6 +296,17 @@ public class Compliance implements Action {
                     break;
                 }
 
+                case "list_retention_reviews":
+                case "confirm_retention_reviews": {
+                    if (callerRole == null) { OutputProcessor.errorResponse(res, 403, "Forbidden", "Staff only.", req.getRequestURI()); return; }
+                    if (InputProcessor.rejectIfOperator(req, res)) return; // erasing overdue data is the DPO's decision
+                    UUID reviewFid = "ADMIN".equalsIgnoreCase(callerRole) ? fiduciaryId : InputProcessor.getCallerFiduciaryId(req);
+                    if (reviewFid == null) { OutputProcessor.errorResponse(res, 400, "Bad Request", "'fiduciary_id' is required.", req.getRequestURI()); return; }
+                    if (func.equalsIgnoreCase("list_retention_reviews")) listRetentionReviews(reviewFid, res);
+                    else confirmRetentionReviews(input, reviewFid, InputProcessor.getEmail(req), loginUserId, res, req);
+                    break;
+                }
+
                 default:
                     OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Unknown or unsupported '_func' value: " + func, req.getRequestURI());
                     break;
@@ -383,6 +394,80 @@ public class Compliance implements Action {
             pool.cleanup(rs, pstmt, conn);
         }
         return new JSONObject() {{ put("success", true); put("data", output); }};
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Overdue retention: purposes already past their date when db/30 was applied, purged only once the DPO confirms
+    // ---------------------------------------------------------------------------------------
+    private static final int REVIEW_BATCH = 500;
+
+    private void listRetentionReviews(UUID fid, HttpServletResponse res) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = pool.getConnection();
+            ps = conn.prepareStatement("SELECT id, user_id, purpose_id, due_at, found_at, COUNT(*) OVER () AS total FROM retention_reviews " +
+                    "WHERE fiduciary_id = ? AND status = 'PENDING' ORDER BY due_at, user_id, purpose_id LIMIT " + REVIEW_BATCH);
+            ps.setObject(1, fid);
+            rs = ps.executeQuery();
+            JSONArray rows = new JSONArray();
+            long total = 0;
+            while (rs.next()) {
+                JSONObject r = new JSONObject();
+                r.put("id", rs.getString("id")); r.put("user_id", rs.getString("user_id")); r.put("purpose_id", rs.getString("purpose_id"));
+                r.put("due_at", rs.getTimestamp("due_at").toInstant().toString()); r.put("found_at", rs.getTimestamp("found_at").toInstant().toString());
+                rows.add(r);
+                total = rs.getLong("total");
+            }
+            JSONObject out = new JSONObject();
+            out.put("total", total); out.put("reviews", rows);
+            OutputProcessor.send(res, 200, out);
+        } finally { pool.cleanup(rs, ps, conn); }
+    }
+
+    /** Takes 'ids', or "all": true for the oldest batch, and raises the purges at once. */
+    private void confirmRetentionReviews(JSONObject input, UUID fid, String actor, UUID actorId, HttpServletResponse res, HttpServletRequest req) throws SQLException {
+        boolean all = Boolean.TRUE.equals(input.get("all"));
+        List<String> ids = new ArrayList<>();
+        if (!all && input.get("ids") instanceof JSONArray) for (Object o : (JSONArray) input.get("ids")) ids.add(UUID.fromString(String.valueOf(o)).toString());
+        if (!all && (ids.isEmpty() || ids.size() > REVIEW_BATCH)) {
+            OutputProcessor.errorResponse(res, 400, "Bad Request", "Give 'ids' (at most " + REVIEW_BATCH + ") or \"all\": true.", req.getRequestURI());
+            return;
+        }
+        java.util.Set<String> users = new java.util.LinkedHashSet<>();
+        long confirmed = 0, remaining = 0;
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = pool.getConnection();
+            String pick = all ? "SELECT id FROM retention_reviews WHERE fiduciary_id = ? AND status = 'PENDING' ORDER BY due_at LIMIT " + REVIEW_BATCH
+                    : "SELECT id FROM retention_reviews WHERE fiduciary_id = ? AND id = ANY (?)";
+            ps = conn.prepareStatement("UPDATE retention_reviews SET status = 'CONFIRMED', confirmed_by = ?, confirmed_at = NOW() " +
+                    "WHERE status = 'PENDING' AND id IN (" + pick + ") RETURNING user_id");
+            ps.setString(1, actor == null ? "UNKNOWN" : actor);
+            ps.setObject(2, fid);
+            if (!all) ps.setArray(3, conn.createArrayOf("uuid", ids.toArray()));
+            rs = ps.executeQuery();
+            while (rs.next()) { users.add(rs.getString(1)); confirmed++; }
+            rs.close(); ps.close();
+            ps = conn.prepareStatement("SELECT COUNT(*) FROM retention_reviews WHERE fiduciary_id = ? AND status = 'PENDING'");
+            ps.setObject(1, fid);
+            rs = ps.executeQuery();
+            if (rs.next()) remaining = rs.getLong(1);
+        } finally { pool.cleanup(rs, ps, conn); }
+
+        long raised = 0, failed = 0;
+        for (String user : users) {
+            try { raised += new CESService().raiseDuePurges(fid, user); }
+            catch (Exception e) { failed++; System.err.println("[ERROR] Compliance.confirmRetentionReviews: " + e); } // stays confirmed: the nightly run raises it
+        }
+        JSONObject out = new JSONObject();
+        out.put("success", true); out.put("confirmed", confirmed); out.put("purge_requests_raised", raised);
+        out.put("principals_deferred", failed); out.put("remaining", remaining);
+        OutputProcessor.send(res, 200, out);
+        if (confirmed > 0) {
+            JSONObject ctx = new JSONObject();
+            ctx.put("confirmed", confirmed); ctx.put("purge_requests_raised", raised); ctx.put("principals", new ArrayList<>(users).toString());
+            new Audit().logEventAsync(actor == null ? "UNKNOWN" : actor, fid, Constants.SERVICE_TYPE_DPO_CONSOLE, actorId, "OVERDUE_PURGES_CONFIRMED", ctx.toJSONString());
+        }
     }
 
     // ---------------------------------------------------------------------------------------

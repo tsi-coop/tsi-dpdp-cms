@@ -176,6 +176,27 @@
 
     <details class="settings-section">
         <summary>
+            <span>Personas</span>
+            <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </summary>
+        <div class="settings-section-body">
+            <p class="text-sm text-slate-600 mb-3">
+                The people your policies cover. A policy names them in <code>data_subject_categories</code>, and only the
+                values listed here are accepted when a policy is submitted. Each persona may belong to one active policy.
+            </p>
+            <div class="flex gap-2 mb-4">
+                <input type="text" id="new-persona-id" placeholder="e.g. beneficiary" maxlength="64" class="flex-1 p-2 border border-gray-300 rounded-md text-sm" aria-label="New persona ID">
+                <button class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-opacity-90" onclick="addPersona()">Add Persona</button>
+            </div>
+            <table class="min-w-full text-sm">
+                <thead><tr class="text-left text-[10px] uppercase text-slate-400 border-b"><th class="py-2 pr-3">Persona</th><th class="pr-3">Used by</th><th class="pr-3">Notes</th><th></th></tr></thead>
+                <tbody id="persona-rows"></tbody>
+            </table>
+        </div>
+    </details>
+
+    <details class="settings-section">
+        <summary>
             <span>Breach Notification Deadline</span>
             <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </summary>
@@ -303,6 +324,70 @@
     ];
 
     let SUPPORTED_LANGUAGES = ['en'];
+
+    // ---- Personas ----
+    async function personaCall(body) {
+        const response = await fetch(API_URL_POLICY, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+            body: JSON.stringify({ ...body, fiduciary_id: FIDUCIARY_ID })
+        });
+        let data = null; try { data = await response.json(); } catch (e) { /* not JSON */ }
+        return { ok: response.ok, data };
+    }
+
+    async function loadPersonas() {
+        const tbody = document.getElementById('persona-rows');
+        const message = text => {
+            const cell = document.createElement('td');
+            cell.colSpan = 4; cell.className = 'py-3 text-slate-400 italic'; cell.textContent = text;
+            const row = document.createElement('tr'); row.appendChild(cell); tbody.replaceChildren(row);
+        };
+        try {
+            const { ok, data } = await personaCall({ _func: 'list_personas' });
+            if (!ok || !Array.isArray(data)) return message('Could not load the persona list.');
+            // Values can come from policy files, so they are only ever written as text.
+            tbody.replaceChildren(...data.map(p => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-slate-100';
+                const cell = (text, cls) => { const td = document.createElement('td'); td.className = 'py-2 pr-3 ' + (cls || ''); td.textContent = text; row.appendChild(td); return td; };
+                cell(p.persona_id, 'font-mono');
+                cell(p.used_by.length ? p.used_by.map(u => `${u.policy_id} v${u.version} (${u.status})`).join(', ') : 'not used');
+                const notes = [];
+                if (p.overlap) notes.push('In more than one active policy');
+                if (p.similar_to.length) notes.push('Looks like: ' + p.similar_to.join(', '));
+                cell(notes.join('. '), 'text-amber-700');
+                const actions = cell('');
+                if (!p.used_by.length) {
+                    const button = document.createElement('button');
+                    button.className = 'text-red-600 text-xs font-bold';
+                    button.textContent = 'Remove';
+                    button.addEventListener('click', () => removePersona(p.persona_id));
+                    actions.appendChild(button);
+                }
+                return row;
+            }));
+        } catch (e) {
+            message('Could not load the persona list.');
+        }
+    }
+
+    async function addPersona() {
+        const input = document.getElementById('new-persona-id');
+        const id = input.value.trim();
+        if (!id) return alert("Enter a persona ID, e.g. 'beneficiary'.");
+        const { ok, data } = await personaCall({ _func: 'add_persona', persona_id: id });
+        if (!ok) return alert((data && data.message) || 'Could not add the persona.');
+        input.value = '';
+        loadPersonas();
+    }
+
+    async function removePersona(id) {
+        if (!confirm(`Remove the persona "${id}" from the list?`)) return;
+        const { ok, data } = await personaCall({ _func: 'remove_persona', persona_id: id });
+        if (!ok) alert((data && data.message) || 'Could not remove the persona.');
+        loadPersonas();
+    }
 
     function toggleMenu() {
         document.getElementById('sidebar').classList.toggle('open');
@@ -704,6 +789,7 @@
     }
 
     async function init() {
+        loadPersonas();
         loadBreachDeadline();
         const [languages, existingMessages, webhookConfigs, rightsAppConfig] = await Promise.all([
             loadSupportedLanguages(), loadExistingMessages(), loadWebhookConfigs(), loadRightsAppConfig()
@@ -720,6 +806,7 @@
 
     init();
 
+    window.addPersona = addPersona;
     window.saveMessage = saveMessage;
     window.addBreachType = addBreachType;
     window.saveBreachDeadline = saveBreachDeadline;

@@ -338,6 +338,10 @@ mvn test
 - `ConsentCaptureDbTest` (consent evidence, single-purpose consent, history chain, minors, `link_user`) and
   `GrievanceDbTest` (reference number, channel, auto-assignment, resolution summary, attachments, feedback) need
   the same database variables.
+- `RetentionDbTest` (retention dates, concurrent saves, `db/30` backfill) needs the same database variables and
+  `db/30`. It moves the `retention_baseline` date, so use a throwaway database.
+- `PersonaDbTest` (persona list, one active policy per persona, `link_user` across policies) needs the same database
+  variables and `db/29`.
 - `NominationsDbTest` (s.14 nominations) and `PurposeLifecycleDbTest` (closing a purpose, the closed-grant refusal, purge action,
   withdrawal implications) need the same database variables.
 - `PurgeAndHoldsDbTest` (purge confirmation rules, API-key erasure, legal holds, sweeps, SLA flag) and `BreachBoardDbTest`
