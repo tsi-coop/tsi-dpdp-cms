@@ -47,9 +47,31 @@ Every `_func` below requires one of three scopes, enforced on every call against
 
 This is enforced today, not aspirational - request only the scopes your integration actually needs when your fiduciary's admin issues your App's key. A processor that only validates consent, for instance, needs `READ` alone.
 
-### Website widget API (no hosted script yet)
+### Website consent widget
 
-For a website App, the CMS can take consent straight from the browser, with no API key and no backend. The hosted script that will use this is not released yet; the API below is.
+For a website App, the CMS hosts the consent banner and preference centre. The website adds a script tag and needs no API key and no backend. So far it serves anonymous visitors; signed-in users are not supported by the widget yet.
+
+```html
+<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
+
+<!-- held back until the purpose may run -->
+<script type="text/plain" data-consent-category="purpose_analytics" src="analytics.js"></script>
+
+<!-- opens the preference centre; without such an element the widget shows its own button -->
+<a href="#" data-dpdp-open>Cookie settings</a>
+```
+
+`data-lang` sets the starting language; otherwise the page's `<html lang>`, then the browser's. `window.DPDPConsent` offers `open()`, `getPreferences()`, `hasConsent(id)`, `onChange(fn)` and `renderNotice(element)`; the event `dpdp:consent` fires when what may run changes. The script is loaded with `defer`, so use these from deferred scripts or after `DOMContentLoaded`. A working site is in [`examples/integration/website-widget`](../../examples/integration/website-widget/).
+
+How it behaves:
+
+- A "yes" runs a script only once the CMS has recorded it. An "off" applies at once, reloading the page if the script had run, and clears the cookies and storage keys listed for the purpose in the widget settings (not `HttpOnly` or other-domain cookies). Unsent saves are retried.
+- Current choices are fetched before gated scripts run. If the CMS does not answer in about 2 seconds, a copy it confirmed within the last 24 hours is used; otherwise optional scripts stay blocked. Purposes not based on consent still run.
+- The browser keeps the widget script for an hour and may use that copy for a further day while fetching a new one. If the CMS is unreachable and the browser has no usable copy, the widget does not start and **no** gated script runs.
+- Deactivating the widget or removing a web address looks like an outage to a browser that already holds a choice: it can go on using that copy for up to 24 hours.
+- Content Security Policy: allow the CMS in `script-src` and `connect-src`; add the logo's host to `img-src` if you set one. No `unsafe-inline` is needed. A `nonce` on a held-back script is carried over.
+
+#### Setting it up, and the API behind it
 
 Set-up: the administrator makes the App a website with its web addresses, the DPO links its visitor purposes, then the DPO calls `/api/v1/admin/widget` with `save_widget` (optional) and `activate_widget` (`"not_directed_at_children": true`). Every language of the policy needs the widget's interface labels, from the policy or from `save_widget`; `get_widget` lists what is missing.
 

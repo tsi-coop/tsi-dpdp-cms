@@ -1,0 +1,4 @@
+body { font-family: system-ui, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; line-height: 1.6; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #ddd; padding: 6px 10px; text-align: left; }
+footer { margin-top: 60px; border-top: 1px solid #ddd; padding-top: 12px; font-size: 14px; }

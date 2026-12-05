@@ -294,6 +294,18 @@ Docker instance on one machine, not production hardware, network, or
 concurrent real-world traffic. "Zero leaks" and "graceful degradation"
 are true for the concurrency levels actually tried here. Tuning `maximumPoolSize=15` for your needs should give you the right result.
 
+## Widget Browser Walk-through
+
+`widget-browser-walkthrough.mjs` drives headless Chrome (Node 22+, no packages) through the hosted widget on
+[`examples/integration/website-widget`](../examples/integration/website-widget/) against a running **test** instance:
+first visit, keyboard only, withdrawal, an unreachable and a slow CMS, the 24-hour rule, languages, new policy
+versions, refusals and the Content Security Policy. The variables and the App set-up it expects are at the top of the
+file; parts whose inputs are missing are skipped.
+
+```bash
+CMS_URL=http://localhost:8080 SITE_URL=http://localhost:3555 APP_ID=<uuid> node tests/widget-browser-walkthrough.mjs
+```
+
 ## Widget API Refusals
 
 `widget-api-refusals.sh` checks, with `curl` against a running **test** instance, what the public widget API must

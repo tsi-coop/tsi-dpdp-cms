@@ -1,8 +1,8 @@
 # Design Note: App Purposes and the Hosted Website Consent Widget
 
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
-0.7. **Steps 1 to 5 are built** (each step in section 14 says how it differs); steps 6 to 9 are not, so there is no
-hosted script or console screen for the widget yet.
+0.7. **Steps 1 to 6 are built** (each step in section 14 says how it differs); steps 7 to 9 are not, so the widget
+serves anonymous visitors only and has no console screen.
 
 Reading order: decisions (section 2), design (3 to 13), implementation plan (14), testing and completion (15,
 16), open questions (18) and existing behaviour to fix (19).
@@ -721,6 +721,28 @@ Tests: database tests for withdrawal results equal to `withdraw_consent`, safe r
 Done when: every refusal passes and a visitor can record and read consent with `curl` and an allowed origin.
 
 ### Step 6: Hosted widget
+
+**Built on 5 December 2026**, with `tests/widget-browser-walkthrough.mjs` (headless Chrome against a running
+instance and the example site). Differences from the list below, and limits found:
+
+- `identify`, `reset`, `data-signed-in` and the guardian message come with step 7.
+- A new filter on `/widget/*` lets the browser keep the script for an hour and use that copy for a further day while
+  refetching (`stale-while-revalidate`), so that the 24-hour rule can work during an outage. If the CMS is
+  unreachable and the browser has no usable copy, the widget does not start and no gated script runs, including
+  purposes that need no consent.
+- A browser cannot read a refusal that has no CORS headers, so a deactivated widget or a removed address looks like
+  an outage: a saved copy confirmed within 24 hours is still used.
+- The scripts of non-consent purposes run once the notice is known. A mandatory consent purpose needs a recorded
+  "yes" like any other, but that "yes" does not expire after 24 hours without the CMS.
+- Purposes that need an answer are shown off. Leaving off something the CMS still holds as "yes" is sent as a
+  separate save that does not mark it as switched off individually.
+- A refused "yes" (old notice) puts the question again, even if no linked purpose changed.
+- Closed purposes are not shown. The widget shows its own settings button only on pages with no `data-dpdp-open`
+  element.
+- The rest of the notice (security, processors, transfers, rights, grievance) is shown without headings, as there
+  are no interface labels for them.
+- Tried in Chrome only. Not tried: Firefox, Safari, phones, screen readers. Mandatory consent purposes and closed
+  purposes are not in the browser walk-through.
 
 Build:
 1. `web/widget/v1/consent.js` from the reference banner: banner, preference centre, languages, right-to-left,

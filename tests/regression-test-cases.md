@@ -1215,3 +1215,24 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Expected Result:** Every check passes.
 **Automated:** `tests/widget-api-refusals.sh`, `WidgetDbTest`, `WidgetFrameworkTest`
 **Last Verified:** 2026-12-05 · pass (45 of 45 script checks against a running instance)
+
+### TC-V06-47: Hosted widget, first visit and withdrawal
+**Type:** UI · **Priority:** Critical
+**Steps:** On the example site under its strict Content Security Policy: first visit, accept some purposes using only the keyboard, reload, switch one off; open the site from an unlisted address; deactivate the widget.
+**Expected Result:** Nothing optional runs before a recorded "yes"; focus stays in the dialog; the "off" stops the script and clears its listed cookie; no policy violations; the unlisted address and a new visitor to a deactivated widget get nothing.
+**Automated:** `tests/widget-browser-walkthrough.mjs`
+**Last Verified:** 2026-12-05 · pass (headless Chrome)
+
+### TC-V06-48: Hosted widget when the CMS is unreachable, slow or changed elsewhere
+**Type:** UI · **Priority:** Critical
+**Steps:** Block and slow the widget API, then stop the CMS; switch one purpose off and another on; age the saved copy past 24 hours; switch a purpose off outside the browser.
+**Expected Result:** The "off" applies at once and is delivered later; the "on" runs nothing until recorded; a copy older than 24 hours runs no optional script; the outside change applies at the next page load.
+**Automated:** `tests/widget-browser-walkthrough.mjs`
+**Last Verified:** 2026-12-05 · pass (headless Chrome, including a real stop of the CMS container)
+
+### TC-V06-49: Hosted widget languages and new versions
+**Type:** UI · **Priority:** High
+**Steps:** Switch through every policy language in the preference centre and on the privacy page, including a right-to-left code; publish a changed purpose; publish with "ask everyone again"; save from a page open on an old version.
+**Expected Result:** Each language displays fully; right-to-left for `ur`, `ks`, `sd`; only the changed purpose waits; everyone is asked when requested; an old-notice "yes" is not taken and is asked again.
+**Automated:** `tests/widget-browser-walkthrough.mjs`
+**Last Verified:** 2026-12-05 · pass (headless Chrome; the right-to-left language used English text)

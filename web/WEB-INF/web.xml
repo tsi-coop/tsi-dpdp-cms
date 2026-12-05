@@ -64,6 +64,18 @@
 		<dispatcher>FORWARD</dispatcher>
 	</filter-mapping>
 
+	<!-- The hosted consent widget's script, loaded by other websites. -->
+	<filter>
+		<filter-name>WIDGET_ASSET_FILTER</filter-name>
+		<filter-class>org.tsicoop.dpdpcms.framework.WidgetAssetFilter</filter-class>
+	</filter>
+
+	<filter-mapping>
+		<filter-name>WIDGET_ASSET_FILTER</filter-name>
+		<url-pattern>/widget/*</url-pattern>
+		<dispatcher>REQUEST</dispatcher>
+	</filter-mapping>
+
 	<!--
       Partner/reseller white-labeling: rewrites the brand name in served HTML
       when BRAND_NAME is configured (see BrandConfig / BrandingFilter). The

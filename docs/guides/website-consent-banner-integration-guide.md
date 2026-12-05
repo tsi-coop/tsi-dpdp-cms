@@ -5,6 +5,10 @@
 
 ---
 
+> **No backend?** The CMS also hosts a widget that needs one script tag and no API key, for anonymous visitors. See
+> [Website consent widget](system-integration-guide.md#website-consent-widget). This guide covers the other route:
+> your own banner behind your own backend.
+
 ## What this guide gets you
 
 A consent banner on your website, backed by TSI DPDP CMS:

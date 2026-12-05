@@ -21,7 +21,8 @@ The banner shows and records whatever the CMS returns for its App. To give this 
 A purpose that does not rest on consent (`legal_basis_type`), such as `purpose_site_essential`, is shown for information and not recorded.
 
 Keep any purpose you gate scripts on (`data-consent-category`) among the ticked ones. The sign-in demo records the
-account under the same policy; separate visitor and signed-in policies need the hosted widget, which is not built yet.
+account under the same policy. For a site with no backend, see [`../website-widget`](../website-widget/), which uses the
+widget hosted by the CMS (anonymous visitors only so far).
 
 ## Run the demo
 
