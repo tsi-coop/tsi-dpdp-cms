@@ -836,12 +836,21 @@ public class Ropa implements Action {
                     }
                     if (newest == null) { archived = 0; activated = 0; }
                     else {
+                        // "Ask everyone again" chosen for a version that this one overtakes before it went live still applies.
+                        try (PreparedStatement ak = conn.prepareStatement(
+                                "UPDATE consent_policies n SET ask_everyone_again = TRUE, ask_again_reason = o.ask_again_reason FROM " +
+                                "(SELECT ask_again_reason FROM consent_policies WHERE id = ? AND fiduciary_id = ? AND status = 'UNDER_REVIEW' AND version <> ? AND ask_everyone_again ORDER BY created_at DESC LIMIT 1) o " +
+                                "WHERE n.id = ? AND n.fiduciary_id = ? AND n.version = ? AND NOT n.ask_everyone_again")) {
+                            ak.setString(1, policyId); ak.setObject(2, fiduciaryId); ak.setString(3, newest);
+                            ak.setString(4, policyId); ak.setObject(5, fiduciaryId); ak.setString(6, newest);
+                            ak.executeUpdate();
+                        }
                         try (PreparedStatement ar = conn.prepareStatement(
                                 "UPDATE consent_policies SET status = 'ARCHIVED', last_updated_at = NOW() WHERE id = ? AND fiduciary_id = ? AND status IN ('ACTIVE', 'UNDER_REVIEW') AND version <> ?")) {
                             ar.setString(1, policyId); ar.setObject(2, fiduciaryId); ar.setString(3, newest);
                             archived = ar.executeUpdate();
                         }
-                        pstmt = conn.prepareStatement("UPDATE consent_policies SET status = 'ACTIVE', last_updated_at = NOW() WHERE id = ? AND fiduciary_id = ? AND version = ? AND status = 'UNDER_REVIEW'");
+                        pstmt = conn.prepareStatement("UPDATE consent_policies SET status = 'ACTIVE', went_live_at = clock_timestamp(), last_updated_at = NOW() WHERE id = ? AND fiduciary_id = ? AND version = ? AND status = 'UNDER_REVIEW'");
                         pstmt.setString(1, policyId); pstmt.setObject(2, fiduciaryId); pstmt.setString(3, newest);
                         activated = pstmt.executeUpdate();
                     }

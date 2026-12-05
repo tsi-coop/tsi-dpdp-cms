@@ -351,10 +351,11 @@
         const consentsList = document.getElementById('details-consents');
         consentsList.innerHTML = `<div class="p-4 bg-slate-50 flex justify-between items-center"><span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Purpose Allowances</span></div>`;
         f.consents.forEach(c => {
+            const info = (f.informationOnly || []).includes(c.id);
             const row = document.createElement('div');
             row.className = "p-4 flex justify-between items-start";
-            const canRevoke = !isTerminated && !c.mandatory && c.status === 'GRANTED' && f.status === 'IDLE';
-            row.innerHTML = `<div class="max-w-[70%]"><p class="text-xs font-black text-slate-800">${esc(c.name)}</p><p class="text-[10px] text-slate-400 mt-1 italic leading-tight">Current Status: ${esc(c.status)}</p></div><div class="flex flex-col items-end gap-2"><span class="text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${c.status === 'GRANTED' ? 'bg-green-100 text-green-700' : 'bg-red-50 text-red-600'}">${esc(c.status)}</span>${canRevoke ? `<button data-fid="${esc(f.id)}" data-cid="${esc(c.id)}" class="revoke-btn text-[9px] font-black text-red-500 hover:underline tracking-tighter">REVOKE RIGHTS</button>` : ''}</div>`;
+            const canRevoke = !info && !isTerminated && !c.mandatory && c.status === 'GRANTED' && f.status === 'IDLE';
+            row.innerHTML = `<div class="max-w-[70%]"><p class="text-xs font-black text-slate-800">${esc(c.name)}</p><p class="text-[10px] text-slate-400 mt-1 italic leading-tight">${info ? 'For your information: not based on consent' : 'Current Status: ' + esc(c.status)}</p></div><div class="flex flex-col items-end gap-2"><span class="text-[8px] font-black px-1.5 py-0.5 rounded uppercase ${info ? 'bg-slate-100 text-slate-500' : c.status === 'GRANTED' ? 'bg-green-100 text-green-700' : 'bg-red-50 text-red-600'}">${info ? 'INFO' : esc(c.status)}</span>${canRevoke ? `<button data-fid="${esc(f.id)}" data-cid="${esc(c.id)}" class="revoke-btn text-[9px] font-black text-red-500 hover:underline tracking-tighter">REVOKE RIGHTS</button>` : ''}</div>`;
             if (canRevoke) {
                 const btn = row.querySelector('.revoke-btn');
                 if (btn) btn.addEventListener('click', () => secureRevoke(btn.dataset.fid, btn.dataset.cid));
@@ -424,13 +425,14 @@
                 <div class="max-w-[70%]">
                     <p class="text-xs font-black text-slate-800">${esc(p.name)}</p>
                     <p class="text-[10px] text-slate-400 mt-1 italic leading-tight">${esc(p.description || '')}</p>
-                    ${p.is_mandatory_for_service ? '<p class="text-[8px] font-black text-amber-600 uppercase mt-1">Required for service</p>' : ''}
+                    ${p.information_only ? '<p class="text-[8px] font-black text-slate-500 uppercase mt-1">For your information: not based on consent</p>' : (p.is_mandatory_for_service ? '<p class="text-[8px] font-black text-amber-600 uppercase mt-1">Required for service</p>' : '')}
                 </div>
-                <input type="checkbox" class="grant-consent-chk w-5 h-5 accent-teal-700 mt-1 shrink-0" value="${esc(p.id)}" data-name="${esc(p.name)}" ${p.is_mandatory_for_service ? 'checked disabled' : ''}>
+                ${p.information_only ? '' : `<input type="checkbox" class="grant-consent-chk w-5 h-5 accent-teal-700 mt-1 shrink-0" value="${esc(p.id)}" data-name="${esc(p.name)}" ${p.is_mandatory_for_service ? 'checked disabled' : ''}>`}
             `;
             consentsList.appendChild(row);
         });
 
+        if (f.pendingPurposes.every(p => p.information_only)) { actionsArea.innerHTML = ''; return; } // nothing to choose
         actionsArea.innerHTML = `
             <div class="p-6 bg-teal-700 rounded-[32px] text-white shadow-xl shadow-teal-100">
                 <h4 class="text-sm font-black mb-1 text-center uppercase tracking-tight">Provide Consent</h4>
@@ -517,6 +519,7 @@
                     personas: detailRes.personas || [],
                     pendingPurposes: null,
                     consents: mappedConsents,
+                    informationOnly: detailRes.information_only_purposes || [],
                     audit: [{ phase: 'COLLECTION', action: noActiveConsent ? 'PCA Imported - No Consent Provided Yet' : 'PCA Imported & Registry Synced', time: 'Just now', actor: 'WALLET', status: noActiveConsent ? 'PENDING_CONSENT' : 'VERIFIED' }]
                 };
 

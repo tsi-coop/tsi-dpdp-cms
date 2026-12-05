@@ -10,6 +10,7 @@
         "name": "KYC & Identity Verification",
         "description": "To verify your identity and prevent fraud using government-issued identifiers. This is a mandatory regulatory requirement for financial services.",
         "legal_basis": "Statutory Obligation (PMLA & DPDP Act)",
+        "legal_basis_type": "legal_obligation",
         "data_categories_involved": ["full_name", "pan_card", "masked_aadhaar", "photo", "voter_id"],
         "recipients_or_third_parties": ["CERSAI"],
         "retention_policy": "Statutory retention of 5 years after account closure as per RBI norms.",
@@ -52,6 +53,7 @@
         "name": "Promotional Offers & New Products",
         "description": "To inform you about new loan products, insurance top-ups, and financial literacy programs.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
+        "legal_basis_type": "consent",
         "data_categories_involved": ["mobile_number", "email_address"],
         "recipients_or_third_parties": ["Twilio"],
         "retention_policy": "Until consent is withdrawn.",
@@ -117,6 +119,7 @@
         "name": "केवाईसी और पहचान सत्यापन",
         "description": "सरकारी पहचान-पत्रों का उपयोग करके आपकी पहचान सत्यापित करने और धोखाधड़ी रोकने के लिए। वित्तीय सेवाओं के लिए यह एक अनिवार्य नियामक आवश्यकता है।",
         "legal_basis": "वैधानिक बाध्यता (PMLA एवं DPDP अधिनियम)",
+        "legal_basis_type": "legal_obligation",
         "data_categories_involved": ["पूरा नाम", "पैन कार्ड", "आधार नंबर", "फोटो"],
         "recipients_or_third_parties": ["CERSAI"],
         "retention_policy": "आरबीआई मानदंडों के अनुसार खाता बंद होने के बाद 5 वर्षों का वैधानिक प्रतिधारण।",
@@ -169,6 +172,7 @@
         "name": "प्रचार प्रस्ताव और नए उत्पाद",
         "description": "नए ऋण उत्पादों, बीमा टॉप-अप और वित्तीय साक्षरता कार्यक्रमों के बारे में आपको सूचित करने के लिए।",
         "legal_basis": "सहमति (डीपीडीपी अधिनियम, धारा 6(1)(a))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "मोबाइल नंबर",
           "ईमेल पता"

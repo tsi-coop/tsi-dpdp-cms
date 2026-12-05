@@ -11,6 +11,15 @@
     },
     "version": {
       "type": "string"
+    },
+    "fiduciary_id": {
+      "type": "string"
+    },
+    "ask_everyone_again": {
+      "type": "boolean"
+    },
+    "ask_again_reason": {
+      "type": "string"
     }
   },
   "required": [

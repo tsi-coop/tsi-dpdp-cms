@@ -10,6 +10,7 @@
         "name": "Support, Referral & Follow-up",
         "description": "To listen and support you, speak in your language, call back if the line drops and, if you ask, connect you to a Banyan service or local mental health provider and check on you later. A nickname is fine. Press 1 on the call to agree.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "caller_name",
           "mobile_number",
@@ -36,6 +37,7 @@
         "name": "Reporting Someone Who Needs Help",
         "description": "If you tell us about a person in distress or living on the street, we note where they are and what help they need so our team can reach them. We keep your contact only to ask for details.",
         "legal_basis": "Consent of the reporter (DPDP Act, Section 6(1)(a)); Legitimate Use for the person in distress (Section 7)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "caller_name",
           "mobile_number",
@@ -55,6 +57,7 @@
         "name": "Emergency Response (Risk to Life)",
         "description": "If you or someone you speak of is at immediate risk of suicide, self-harm or harm by others, the counsellor will first ask you to confirm that we may share your location and phone number with emergency services (112) or a nearby responder. If you cannot or do not respond and your life is at risk, we may still do so to keep you safe.",
         "legal_basis": "Consent where the caller confirms; otherwise Legitimate Use - Medical Emergency / Threat to Life (DPDP Act, Section 7)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "caller_name",
           "mobile_number",
@@ -172,6 +175,7 @@
         "name": "ஆதரவு, பரிந்துரை & பின்தொடர்தல்",
         "description": "உங்களுக்குச் செவிமடுத்து ஆதரவளிக்க, உங்கள் மொழியில் பேச, அழைப்பு துண்டிக்கப்பட்டால் மீண்டும் அழைக்க, நீங்கள் கேட்டால் பனியன் சேவை அல்லது உள்ளூர் மனநல சேவையுடன் இணைத்து பின்னர் நலம் விசாரிக்க. புனைபெயர் போதுமானது. சம்மதிக்க அழைப்பில் 1 ஐ அழுத்தவும்.",
         "legal_basis": "சம்மதம் (DPDP சட்டம், பிரிவு 6(1)(a))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "caller_name",
           "mobile_number",
@@ -198,6 +202,7 @@
         "name": "உதவி தேவைப்படுபவரைப் பற்றித் தெரிவித்தல்",
         "description": "துயரத்தில் உள்ளவர் அல்லது தெருவில் வாழ்பவரைப் பற்றித் தெரிவித்தால், அவர் இருக்கும் இடத்தையும் தேவையான உதவியையும் குறித்துக் கொள்கிறோம். விவரம் கேட்க மட்டுமே உங்கள் தொடர்பை வைத்திருப்போம்.",
         "legal_basis": "தெரிவிப்பவரின் சம்மதம் (பிரிவு 6(1)(a)); துயரத்தில் உள்ளவருக்கு நியாயமான பயன்பாடு (பிரிவு 7)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "caller_name",
           "mobile_number",
@@ -217,6 +222,7 @@
         "name": "அவசரகால நடவடிக்கை (உயிருக்கு ஆபத்து)",
         "description": "நீங்கள் அல்லது நீங்கள் குறிப்பிடும் ஒருவர் தற்கொலை, தன்னைத்தானே காயப்படுத்துதல் அல்லது பிறரால் தீங்கு ஏற்படும் உடனடி ஆபத்தில் இருந்தால், உங்கள் இருப்பிடம் மற்றும் தொலைபேசி எண்ணை அவசர சேவைகளுக்கு (112) அல்லது அருகிலுள்ள உதவியாளருக்குப் பகிர ஆலோசகர் முதலில் உங்கள் உறுதிப்படுத்தலைக் கேட்பார். நீங்கள் பதிலளிக்க இயலாவிட்டால் அல்லது பதிலளிக்காவிட்டால், உங்கள் உயிருக்கு ஆபத்து இருக்கும் நிலையில், உங்களைப் பாதுகாக்க நாங்கள் அவ்வாறு செய்யலாம்.",
         "legal_basis": "அழைப்பாளர் உறுதிப்படுத்தினால் சம்மதம்; இல்லையெனில் நியாயமான பயன்பாடு - மருத்துவ அவசரம் / உயிருக்கு அச்சுறுத்தல் (DPDP சட்டம், பிரிவு 7)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "caller_name",
           "mobile_number",

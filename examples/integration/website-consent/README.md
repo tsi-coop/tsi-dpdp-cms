@@ -18,6 +18,8 @@ The banner shows and records whatever the CMS returns for its App. To give this 
 2. As DPO, open **App Purposes**, link the App's **visitor** policy (the sample `website_visitor_v1`), and tick only the purposes this site uses, for example `purpose_site_essential` and `purpose_analytics`.
 3. Reload the demo: the banner and the privacy page list only those purposes, and the CMS refuses a record for any other.
 
+A purpose that does not rest on consent (`legal_basis_type`), such as `purpose_site_essential`, is shown for information and not recorded.
+
 Keep any purpose you gate scripts on (`data-consent-category`) among the ticked ones. The sign-in demo records the
 account under the same policy; separate visitor and signed-in policies need the hosted widget, which is not built yet.
 

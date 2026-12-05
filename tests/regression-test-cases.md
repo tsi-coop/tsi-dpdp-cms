@@ -1173,3 +1173,24 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 **Expected Result:** Each App gets one request; only the DPO closes, with a note; held requests stay open; each closed request is audited.
 **Automated:** `AppLinksDbTest`
 **Last Verified:** 2026-12-05 · pass (JUnit; bulk close checked in headless Chrome)
+
+### TC-V06-41: Legal basis type
+**Type:** API · **Priority:** High
+**Steps:** Submit versions with an unknown `legal_basis_type` and one differing between languages; with a legitimate-use purpose, call `validate_consent`, record from a linked and an unlinked App, and use the wallet.
+**Expected Result:** Bad types are refused; the purpose never validates; the linked App and wallet cannot record a choice for it; the unlinked App behaves as before; existing policies are unaffected.
+**Automated:** `LegalBasisTest`, `PolicyAdditionsDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit)
+
+### TC-V06-42: Ask everyone again and what needs an answer
+**Type:** API · **Priority:** Critical
+**Steps:** Submit a version with and without a reason; approve it; submit a second version over one still under review; call `get_active_consent` with App keys before and after changing a purpose and asking again; answer.
+**Expected Result:** The flag needs a reason, is audited, survives activation and takes effect only when live; only new or changed purposes are listed otherwise; answered purposes drop off.
+**Automated:** `ReconsentRulesTest`, `PolicyAdditionsDbTest`
+**Last Verified:** 2026-12-05 · pass (JUnit)
+
+### TC-V06-43: Information-only purposes on screen
+**Type:** UI · **Priority:** Medium
+**Steps:** Submit a policy from DPO console with "Ask everyone again"; open the wallet and the website demo for a policy with a legitimate-use purpose.
+**Expected Result:** The reason is required; the purpose shows as information with no switch in both, and its tagged scripts run in the demo.
+**Automated:** none
+**Last Verified:** 2026-12-05 · pass (headless Chrome; the wallet screens were drawn from sample data, not a loaded consent file)

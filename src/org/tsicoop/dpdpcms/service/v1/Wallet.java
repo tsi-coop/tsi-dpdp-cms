@@ -139,11 +139,12 @@ public class Wallet implements Action {
         }
 
         if (policyIdForMeta != null) {
-            JSONObject policyContent = new Consent().getPolicy(policyIdForMeta, "", UUID.fromString(ctx.fiduciaryId));
+            JSONObject policyContent = activePolicy(policyIdForMeta, UUID.fromString(ctx.fiduciaryId));
             if (policyContent != null) {
                 res.put("policy_id", policyIdForMeta);
                 res.put("policy_title", extractPolicyTitle(policyContent));
                 res.put("personas", extractPersonas(policyContent));
+                res.put("information_only_purposes", toArray(org.tsicoop.dpdpcms.util.LegalBasis.informationOnly(policyContent)));
             }
         }
         return res;
@@ -160,7 +161,7 @@ public class Wallet implements Action {
             res.put("message", "Missing policy_id.");
             return res;
         }
-        JSONObject policyContent = new Consent().getPolicy(policyId, "", UUID.fromString(ctx.fiduciaryId));
+        JSONObject policyContent = activePolicy(policyId, UUID.fromString(ctx.fiduciaryId));
         if (policyContent == null) {
             res.put("success", false);
             res.put("message", "Policy not found or not active for this fiduciary.");
@@ -172,6 +173,12 @@ public class Wallet implements Action {
         res.put("personas", extractPersonas(policyContent));
         res.put("purposes", extractPurposes(policyContent));
         return res;
+    }
+
+    /** The content of the policy's live version, or null if it has none for this fiduciary. */
+    private static JSONObject activePolicy(String policyId, UUID fiduciaryId) throws Exception {
+        String version = PolicyVersion.resolveActive(policyId, fiduciaryId);
+        return version == null ? null : new Consent().getPolicy(policyId, version, fiduciaryId);
     }
 
     /**
@@ -191,6 +198,13 @@ public class Wallet implements Action {
         if (policy == null) {
             res.put("success", false);
             res.put("message", "Referenced policy not found or does not belong to this fiduciary.");
+            return res;
+        }
+
+        java.util.List<String> noChoice = org.tsicoop.dpdpcms.util.LegalBasis.chosenAmong(org.tsicoop.dpdpcms.util.LegalBasis.informationOnly(policy), dataPointConsents);
+        if (!noChoice.isEmpty()) {
+            res.put("success", false);
+            res.put("message", "These purposes do not rest on consent and take no choice: " + String.join(", ", noChoice) + ".");
             return res;
         }
 
@@ -254,11 +268,25 @@ public class Wallet implements Action {
         return result;
     }
 
+    /** The purposes of the policy; one that does not rest on consent is marked information_only (no choice to make). */
     private JSONArray extractPurposes(JSONObject policyContent) {
+        JSONArray out = new JSONArray();
         JSONObject lc = resolveLangBlock(policyContent);
-        if (lc == null) return new JSONArray();
-        Object purposes = lc.get("data_processing_purposes");
-        return purposes instanceof JSONArray ? (JSONArray) purposes : new JSONArray();
+        if (lc == null || !(lc.get("data_processing_purposes") instanceof JSONArray)) return out;
+        for (Object o : (JSONArray) lc.get("data_processing_purposes")) {
+            if (!(o instanceof JSONObject)) continue;
+            JSONObject purpose = new JSONObject();
+            purpose.putAll((JSONObject) o); // a copy: the policy may be shared through the cache
+            purpose.put("information_only", !org.tsicoop.dpdpcms.util.LegalBasis.isConsent(purpose));
+            out.add(purpose);
+        }
+        return out;
+    }
+
+    private static JSONArray toArray(java.util.Collection<String> values) {
+        JSONArray a = new JSONArray();
+        a.addAll(values);
+        return a;
     }
 
     private String getFiduciaryName(String fiduciaryIdStr) throws SQLException {
@@ -305,6 +333,15 @@ public class Wallet implements Action {
             String pId = rs.getString("policy_id");
             String pVer = rs.getString("policy_version");
             JSONArray consents = (JSONArray) new JSONParser().parse(rs.getString("data_point_consents"));
+
+            JSONObject revokeFrom = Consent.policyContent(conn, pId, pVer, UUID.fromString(ctx.fiduciaryId));
+            if (revokeFrom != null && org.tsicoop.dpdpcms.util.LegalBasis.informationOnly(revokeFrom).contains(purposeId)) {
+                conn.rollback();
+                JSONObject refused = new JSONObject();
+                refused.put("success", false);
+                refused.put("message", "This purpose does not rest on consent, so there is no choice to revoke.");
+                return refused;
+            }
 
             for (Object obj : consents) {
                 JSONObject item = (JSONObject) obj;

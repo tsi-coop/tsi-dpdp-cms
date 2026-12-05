@@ -38,6 +38,7 @@
         "name": "Performance Review & Skill Development",
         "description": "To evaluate work performance, track training progress, and determine promotions or increments.",
         "legal_basis": "Legitimate Use / Employment (DPDP Act, Section 7(i))",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": ["performance_appraisals", "training_records", "attendance_logs"],
         "recipients_or_third_parties": ["Greytip"],
         "retention_policy": "Retained during the tenure of employment plus 5 years.",
@@ -124,6 +125,7 @@
         "name": "कार्य प्रदर्शन समीक्षा और कौशल विकास",
         "description": "कार्य प्रदर्शन का मूल्यांकन करने, प्रशिक्षण की प्रगति को ट्रैक करने और पदोन्नति या वेतन वृद्धि निर्धारित करने के लिए।",
         "legal_basis": "वैध उपयोग / रोजगार (डीपीडीपी अधिनियम, धारा 7(i))",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "प्रदर्शन मूल्यांकन",
           "प्रशिक्षण रिकॉर्ड",

@@ -55,7 +55,8 @@ public class RopaDeriver {
             String purposeText = (String) purpose.get("description");
             if (purposeText == null || purposeText.isEmpty()) purposeText = activityName;
 
-            String legalBasis = normalizeLegalBasis((String) purpose.get("legal_basis"));
+            Object basisType = purpose.get(LegalBasis.FIELD);
+            String legalBasis = normalizeLegalBasis(basisType != null ? basisType.toString() : (String) purpose.get("legal_basis"));
 
             JSONArray dataCats = purpose.get("data_categories_involved") instanceof JSONArray
                     ? (JSONArray) purpose.get("data_categories_involved") : new JSONArray();

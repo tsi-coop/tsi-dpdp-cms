@@ -88,10 +88,4 @@ public final class AppPurposes {
         return new ArrayList<>(out);
     }
 
-    /** True if the purpose rests on consent: legal_basis_type if given, else the legal_basis text; nothing stated means consent. */
-    public static boolean isConsentBased(JSONObject purpose) {
-        if (purpose == null) return false;
-        Object basis = purpose.get("legal_basis_type") != null ? purpose.get("legal_basis_type") : purpose.get("legal_basis");
-        return basis == null || basis.toString().isBlank() || basis.toString().trim().toLowerCase(Locale.ROOT).startsWith("consent");
-    }
 }

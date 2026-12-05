@@ -1,5 +1,7 @@
 package org.tsicoop.dpdpcms.service.v1; // Package changed as requested
 
+import org.tsicoop.dpdpcms.util.LegalBasis;
+import org.tsicoop.dpdpcms.util.ReconsentStore;
 import org.tsicoop.dpdpcms.ces.CESService;
 import org.tsicoop.dpdpcms.util.ReusedId;
 import org.tsicoop.dpdpcms.util.AppPurposes;
@@ -222,6 +224,14 @@ public class Consent implements Action {
                             OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Consent not recorded: " + String.join("; ", dataProblems), req.getRequestURI());
                             return;
                         }
+                        // For a linked App a purpose that does not rest on consent is information only: there is no choice to record.
+                        if (!appLinks.isEmpty()) {
+                            List<String> noChoice = LegalBasis.chosenAmong(LegalBasis.informationOnly(policy), dataPointConsents);
+                            if (!noChoice.isEmpty()) {
+                                OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "These purposes do not rest on consent and take no choice: " + String.join(", ", noChoice) + ".", req.getRequestURI());
+                                return;
+                            }
+                        }
                         // A minor's consent is accepted now; the guardian's verification may follow a few days later
                         // (record_parent_consent). Until it does the consent is noted in the audit log, and the Minor Consent Audit lists it.
                         String minorProblem = MinorGuard.problem(getStoredAgeCategory(fiduciaryId, userId), hasVerifiedGuardianLog(verificationLogId, userId, fiduciaryId));
@@ -280,6 +290,7 @@ public class Consent implements Action {
                     Optional<JSONObject> activeConsentOptional = getActiveConsentFromDb(userId, fiduciaryId, activeConsentPolicyId);
                     if (activeConsentOptional.isPresent()) {
                         output = activeConsentOptional.get();
+                        addReconsent(output, fiduciaryId, req);
                         OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     } else {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "No active consent found for User ID '" + userId + "' and Fiduciary ID '" + fiduciaryId + "'.", req.getRequestURI());
@@ -610,6 +621,23 @@ public class Consent implements Action {
      * @return JSONObject containing the validation result (success: boolean, consent_granted: boolean).
      * @throws SQLException
      */
+    /** The purpose's type in the policy's active version, or in the version of the record if that no longer declares it. */
+    private static boolean isInformationOnly(Connection conn, UUID fiduciaryId, String policyId, String recordVersion, String purposeId) throws Exception {
+        try (PreparedStatement p = conn.prepareStatement("SELECT policy_content::text FROM consent_policies WHERE id = ? AND fiduciary_id = ? " +
+                "AND (status = 'ACTIVE' OR version = ?) ORDER BY (status = 'ACTIVE') DESC, effective_date DESC")) {
+            p.setString(1, policyId);
+            p.setObject(2, fiduciaryId);
+            p.setString(3, recordVersion);
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    JSONObject purpose = PolicyBlock.purpose(PolicyBlock.of((JSONObject) new JSONParser().parse(r.getString(1)), null), purposeId);
+                    if (purpose != null) return !LegalBasis.isConsent(purpose);
+                }
+            }
+        }
+        return false;
+    }
+
     private JSONObject validateConsent(String userId, String fiduciaryId, UUID appId, String requiredPurposeId) throws Exception {
 
         JSONObject result = new JSONObject();
@@ -691,6 +719,13 @@ public class Consent implements Action {
                                     }
                                 }
                             }
+                        }
+
+                        // Processing that does not rest on consent must not be gated on it, whatever an earlier record says.
+                        if (isInformationOnly(conn, UUID.fromString(fiduciaryId), capturedPolicyId, capturedPolicyVersion, requiredPurposeId)) {
+                            granted = false;
+                            result.put("reason", "NOT_CONSENT_BASED");
+                            result.put("message", "This purpose does not rest on consent, so consent for it is never reported as granted.");
                         }
 
                         if (Boolean.TRUE.equals(granted)) {
@@ -1131,6 +1166,11 @@ public class Consent implements Action {
                 conn.rollback();
                 throw new ReusedId.Refused(elsewhere);
             }
+            // Where a choice came from is the CMS's record, never the caller's claim.
+            for (Object o : requested) {
+                ((JSONObject) o).remove(ConsentMerge.CARRIED_FROM);
+                ((JSONObject) o).remove(ConsentMerge.GIVEN_UNDER);
+            }
             PriorRecord prior = latestRecord(conn, userId, fiduciaryId, policyId);
             JSONArray previous = prior == null ? new JSONArray() : ConsentDates.completed(prior.consents, prior.createdAt);
             ConsentDates.apply(requested, previous, PolicyBlock.of(policy, languageSelected), Constants.ACTION_CONSENT_GIVEN, now);
@@ -1250,6 +1290,23 @@ public class Consent implements Action {
             try { if (rs != null) rs.close(); } catch (Exception ignored) {}
             try { if (pstmt != null) pstmt.close(); } catch (Exception ignored) {}
         }
+    }
+
+    /**
+     * Tells a calling App which of its purposes need an answer under the policy's active version: all consent purposes
+     * for an App that is not linked. Nothing is added for console users and the principal's own portal.
+     */
+    @SuppressWarnings("unchecked")
+    private void addReconsent(JSONObject record, UUID fiduciaryId, HttpServletRequest req) throws SQLException {
+        UUID caller = AppPurposes.callingApp(req);
+        if (caller == null || !fiduciaryId.equals(InputProcessor.getCallerFiduciaryId(req))) return;
+        String policyId = (String) record.get("policy_id");
+        List<AppPurposes.Link> links = AppPurposes.links(caller);
+        AppPurposes.Link link = AppPurposes.forPolicy(links, policyId);
+        if (!links.isEmpty() && link == null) return;
+        JSONObject reconsent = ReconsentStore.forRecord(fiduciaryId, policyId, (JSONArray) record.get("data_point_consents"),
+                (String) record.get("policy_version"), link == null ? null : link.purposes, getClosedPurposes(fiduciaryId));
+        if (reconsent != null) record.put("reconsent", reconsent);
     }
 
     private Optional<JSONObject> getActiveConsentFromDb(String userId, UUID fiduciaryId, String policyId) throws SQLException {

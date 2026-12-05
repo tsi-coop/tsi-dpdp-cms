@@ -372,6 +372,8 @@
                                 <li><strong>Personas:</strong> <code>data_subject_categories</code> must name at least one of: <span id="persona-values" class="font-mono">loading...</span>. The DPO adds others under Settings.</li>
                                 <li><strong>Language parity:</strong> Make sure all field names are filled-in all supported languages.</li>
                                 <li><strong>Unique Purpose ID:</strong> The "id" field in <code>data_processing_purposes</code> must be a unique string.</li>
+                                <li><strong>Legal basis type:</strong> <code>legal_basis_type</code> is <code>consent</code>, <code>legitimate_use</code> or <code>legal_obligation</code>, the same in every language; left out, it means consent. Purposes not based on consent are shown for information, take no choice and never validate as consented.</li>
+                                <li><strong>Widget labels (optional):</strong> each language may give <code>widget_labels</code>: <code>close, details, legal_basis, data_used, shared_with, retention, always_on, for_information, privacy_link, language, save_pending, guardian_message</code>. English is built in.</li>
                                 <li><strong>Referential Integrity:</strong> <code>data_categories_involved</code> must be a subset of <code>data_categories_details</code>.</li>
                                 <li><strong>Retention Value:</strong> <code>retention_duration_value</code> is integer.</li>
                                 <li><strong>Retention Units:</strong> <code>retention_duration_unit</code> must be <code>YEARS</code> / <code>MONTHS</code> / <code>DAYS</code> / <code>HOURS</code> / <code>MINUTES</code>.</li>
@@ -379,6 +381,18 @@
                                 <li><strong>Data Types:</strong> Sharing lists must be arrays. Mandatory/Sensitive flags must be <code>Boolean</code>.</li>
                             </ul>
                         </div>
+                    </div>
+                </div>
+
+                <div class="mt-6 p-4 border border-slate-200 rounded-md bg-slate-50">
+                    <label class="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" id="ask-everyone-again" class="mt-1">
+                        <span><strong>Ask everyone again</strong> once this version is live.
+                            <span class="block text-xs text-slate-500">Without this, only purposes added or changed since a person answered are asked again. Use it for a material change that the purposes do not show, such as a new processor.</span></span>
+                    </label>
+                    <div id="ask-again-reason-field" class="hidden mt-2">
+                        <label for="ask-again-reason" class="block text-xs font-bold text-slate-600 mb-1">Reason (10 to 500 characters)</label>
+                        <input type="text" id="ask-again-reason" maxlength="500" class="block w-full p-2 border border-gray-300 rounded-md text-sm">
                     </div>
                 </div>
 
@@ -687,6 +701,7 @@
     function showModal(title, isEdit = false) {
         document.getElementById('modal-title').textContent = title;
         policyForm.reset();
+        showAskAgainReason();
         policyForm.classList.remove('hidden');
         document.getElementById('validation-errors').classList.add('hidden');
         document.getElementById('error-list').innerHTML = '';
@@ -704,6 +719,10 @@
         document.getElementById('policy-file-name').classList.add('hidden');
         document.getElementById('policy-preview').classList.add('hidden');
         policyModalOverlay.style.display = 'flex';
+    }
+
+    function showAskAgainReason() {
+        document.getElementById('ask-again-reason-field').classList.toggle('hidden', !document.getElementById('ask-everyone-again').checked);
     }
 
     function closeModal() {
@@ -746,6 +765,7 @@
             reader.readAsText(file);
         });
 
+        document.getElementById('ask-everyone-again').addEventListener('change', showAskAgainReason);
         document.getElementById('add-policy-btn').onclick = () => showModal('Create New Policy Version');
         document.getElementById('close-modal-btn').onclick = closeModal;
         document.getElementById('menu-toggle').onclick = () => { document.getElementById('sidebar').classList.toggle('open'); document.getElementById('sidebar-backdrop').classList.toggle('hidden'); };
@@ -758,6 +778,9 @@
             e.preventDefault();
             const isEditing = !!policyIdHidden.value;
             if (!parsedPolicyJson) { alert("Please upload a policy JSON file."); return; }
+            const askAgain = document.getElementById('ask-everyone-again').checked;
+            const askReason = document.getElementById('ask-again-reason').value.trim();
+            if (askAgain && askReason.length < 10) { alert("Give a reason of at least 10 characters for asking everyone again."); return; }
             const json = parsedPolicyJson;
 
             const payload = {
@@ -786,7 +809,8 @@
                     const pubRes = await fetch(API_URL_POLICY, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
-                        body: JSON.stringify({ "_func": "publish_policy", "policy_id": savedPolicyId, "version": payload.version, "fiduciary_id": fidId })
+                        body: JSON.stringify(Object.assign({ "_func": "publish_policy", "policy_id": savedPolicyId, "version": payload.version, "fiduciary_id": fidId },
+                            askAgain ? { "ask_everyone_again": true, "ask_again_reason": askReason } : {}))
                     });
                     const pubData = await pubRes.json();
                     if (pubRes.ok) {

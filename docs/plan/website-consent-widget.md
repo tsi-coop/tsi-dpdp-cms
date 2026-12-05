@@ -209,7 +209,9 @@ Existing Apps get the type `other` and no link.
 | Any grant for an ID holding consent under another active policy | Refused, for every App (section 3) |
 | `transfer_visitor_consent` | New. For an App with both links: copies a visitor's choices to a user (section 6) |
 | `withdraw_consent`, `erasure_request` | Unchanged: a withdrawal is never blocked |
-| `get_active_consent`, `list_consent_history`, `validate_consent` and other reads | Unchanged in the first release |
+| `get_active_consent` | Adds `reconsent`: which of the App's purposes need an answer under the active version (section 3). An unlinked App is told about every consent purpose. No record at all (`404`) means all of them |
+| `validate_consent` | Not granted for a purpose that does not rest on consent (section 8) |
+| `list_consent_history` and other reads | Unchanged in the first release |
 
 - The CMS identifies the App from the API key; the caller sends nothing extra.
 - Only the purpose list is filtered. The rest of the notice is returned as published.
@@ -305,8 +307,8 @@ is therefore checked with the CMS before gated scripts run.
   for up to 24 hours.
 
 This works only when the website identifies the user. A signed-out browser follows its own visitor choices.
-Apps with their own interface must do the same with `get_active_consent` or `validate_consent`; the
-integration guide will say so.
+Apps with their own interface must do the same with `get_active_consent` or `validate_consent`, and use
+`reconsent` from `get_active_consent` to decide what to ask after a new version; the integration guide says so.
 
 ### Retention of anonymous visitors
 
@@ -403,7 +405,7 @@ language-neutral field to each purpose:
 - Non-consent purposes appear as information: no toggle, nothing recorded, and the server refuses a choice for
   them from the widget and from linked Apps. Scripts tagged with them run.
 - `validate_consent` returns not granted for them, so applications must not gate such processing on it. A
-  register of legitimate-use processing remains a separate roadmap item.
+  register of legitimate-use processing remains a separate roadmap item (parked: section 21).
 - Consent purposes marked mandatory stay "always on", as today.
 - The sample policies and the policy authoring help are updated.
 
@@ -524,8 +526,8 @@ upgrade steps must say to apply them.
 | | `app_purposes` (new) | App, audience, purpose ID; on signed-in rows, the paired visitor purpose ID |
 | | `consent_records` | Add `app_id` |
 | | `roles` | Add `apps:link` to built-in roles (also in `RolePermissions`) |
-| `db/32_widget.sql` | `consent_policies` | Add `ask_everyone_again` (default false) and `ask_again_reason` |
-| | `widget_settings` (new) | App (one row each), status, audiences served, branding, labels, cleanup list, anonymous retention days, not-for-children declaration |
+| `db/32_ask_again.sql` | `consent_policies` | Add `ask_everyone_again` (default false), `ask_again_reason` and `went_live_at` |
+| `db/33_widget.sql` | `widget_settings` (new) | App (one row each), status, audiences served, branding, labels, cleanup list, anonymous retention days, not-for-children declaration |
 | | `widget_requests` (new) | App, `request_id`, result; short-lived, for safe retries |
 | | `consent_records` | Add `origin` and `source_record_id` (the visitor record copied from) |
 | | `data_principal` | Add `principal_type` (`ACCOUNT` default, or `ANONYMOUS`), `visitor_closed_at` (set when choices are copied; its token is then refused) and `last_seen_at` |
@@ -637,6 +639,24 @@ behaves as before.
 
 ### Step 4: Policy additions
 
+**Built on 5 December 2026**, with `LegalBasisTest`, `WidgetLabelsTest`, `ReconsentRulesTest` and
+`PolicyAdditionsDbTest`. Differences from the list below:
+
+- Section 18 question 3 is answered: `get_active_consent` returns what needs an answer.
+- It has its own script, `db/32_ask_again.sql`, so the widget script is `db/33`. `went_live_at` is recorded at
+  activation, because an archived version may never have been live.
+- A version that asks everyone again and is overtaken before going live passes the flag to the version that
+  does go live.
+- There is no separate policy schema file to change: `legal_basis_type` and `widget_labels` are checked by
+  `Policy` when a version is validated and submitted.
+- The RoPA draft takes its legal basis from `legal_basis_type` where given.
+- "Contractual Necessity" purposes in the samples were given no type, so they remain consent: the three
+  values have none for a contract.
+- The reference banner shows non-consent purposes as information.
+- The wallet looked policies up with an empty version, so it could not offer first-time consent; fixed.
+- `validate_consent` still returns granted for a changed purpose that has not been answered again: asking is
+  the application's, or the widget's, part.
+
 Build:
 1. `Policy` validation and the policy schema: `legal_basis_type` (section 8) and `widget_labels` (section 9).
 2. `util/WidgetLabels.java`: built-in English labels and the completeness check.
@@ -653,7 +673,7 @@ Done when: existing policies publish and behave as before, and the new fields ar
 ### Step 5: Widget server
 
 Build:
-1. `db/32_widget.sql`; `widget:read` and `widget:write` permissions.
+1. `db/33_widget.sql`; `widget:read` and `widget:write` permissions.
 2. `service/v1/Widget.java`, registered as `/api/v1/widget` for the admin path: `get_widget`, `save_widget`,
    `activate_widget`, `deactivate_widget`, `get_snippet`, with the activation checks of section 11.
 3. `InterceptingFilter`: a branch for the public path `/api/v1/widget/{app_id}`, before the general `OPTIONS`
@@ -718,7 +738,7 @@ API by hand.
 
 ### Step 9: Release
 
-1. Upgrade steps for `db/31` and `db/32` in the production deployment guide (`db/29` and `db/30` ship with
+1. Upgrade steps for `db/33` in the production deployment guide (`db/29` and `db/30` ship with
    steps 1 and 2), and
    release notes including what existing integrations will notice.
 2. Integration guides: both routes, Content Security Policy, current-choice checks for own interfaces, limits.
@@ -798,13 +818,13 @@ to an App's purposes.
 
 ## 18. Open Questions
 
-Question 1 is decided. For the others the plan assumes the default until answered.
+Questions 1 and 3 are decided. For the others the plan assumes the default until answered.
 
 | # | Question | Default assumed | Needed by |
 |---|---|---|---|
 | 1 | **Shared purpose IDs are refused today.** `publish_policy` rejects a purpose ID already used by another active or submitted policy of the fiduciary (`Policy.publishPolicyInDb`), but copying at sign-in (section 6) and the RoPA lookup (section 19) assume the visitor and signed-in policies share IDs. Map matching purposes in the App link, or relax the rule between those two policies? | **Decided 5 December 2026:** the DPO pairs purposes in the App link; the rule stays | Done in step 3 |
 | 2 | Counsel: does a "yes" after withdrawal start a new period, and does the period run from when consent was recorded where collection continues? | Yes to both. An unchanged "yes" does not restart it, and there is no "renew consent" action | Step 2 |
-| 3 | How does an App with its own interface learn that a new version needs fresh consent? | It compares versions | Step 4 |
+| 3 | How does an App with its own interface learn that a new version needs fresh consent? | **Decided 5 December 2026:** the CMS tells it, in `get_active_consent`, by the widget's rules | Done in step 4 |
 | 4 | Counsel: minimum retention for anonymous visitor records | 365 days | Step 8 |
 | 5 | Counsel: is a "yes" copied from the visitor notice valid consent under the signed-in policy? | Yes | Step 7 |
 | 6 | Should anonymous compliance events be grouped, to limit volume? | Not grouped | Step 5 |
@@ -919,3 +939,73 @@ Items 9 to 12 concern existing code and are in section 19.
 Remaining limits: a non-browser client can forge an allowed origin and create false anonymous records, and the
 daily cap that limits this can also block real visitors; high anonymous volume adds load to the consent expiry
 job.
+
+## 21. Parked: Legitimate Use Support
+
+**Parked on 5 December 2026.** Legitimate use must be supported. The gaps below were found after step 4, by
+reading the code; **none has been reproduced in a running system**. The approach is proposed, not agreed.
+
+### Root cause
+
+The CMS knows that a person's data is used for a purpose only from an entry in `data_point_consents`. A purpose
+not based on consent takes no choice, so for linked Apps and the wallet no entry exists.
+`ConsentPurposes.problems` also refuses an empty record, so a person with only such processing cannot be
+registered at all.
+
+### Gaps (a purpose with no entry)
+
+| # | Severity | Feature | What happens | Where |
+|---|---|---|---|---|
+| L1 | Root | Recording | A linked App and the wallet are refused a choice; an empty record is refused | `Consent` `record_consent`, `Wallet`, `ConsentPurposes` |
+| L2 | High | Retention | No `collected_at`, so nothing falls due: no reminder, no purge | `CESService.dueDates`, `RetentionDue` |
+| L3 | High | Erasure request | Purges are raised only for entries, so none reaches any App, linked or not. By API key, a person with no record gets `404` | `CESService.handleErasure`, `Consent` `erasure_request` |
+| L4 | High | May I process? | `validate_consent` says only "not granted": not that processing is allowed, nor that the purpose is closed or objected to. It logs no validation, so the App gains no purge routing from it | `Consent.validateConsent` |
+| L5 | High | Breach notices | Affected people are found by a granted consent | `Breach.resolveAffectedPrincipalsByPurpose` |
+| L6 | High | Access summary | The purpose and its RoPA entry are missing unless an App once validated it | `Rights.buildDataMap` |
+| L7 | Medium | Legal holds | Cannot be placed on a person never registered | `Compliance` (requires `data_principal`) |
+| L8 | Medium | Closing a purpose | Counts and ends only granted consent, so shows nobody affected | `Purpose` |
+| L9 | Medium | RoPA report | Lists nobody against the activity | `JobManager` `ROPA_REPORT` |
+| L10 | Medium | End of processing | No way to say employment or a service ended, so retention counted from cessation cannot start | No function |
+| L11 | Medium | Which legitimate use | The clause of section 7 is not captured | Policy JSON, RoPA |
+
+### Inconsistencies
+
+| # | Behaviour | Where |
+|---|---|---|
+| L12 | **Missed in step 4:** the rights portal shows a switch for these purposes, saves it as consent and offers it for withdrawal | `web/rights/dashboard.html` |
+| L13 | An unlinked App can still record a "yes" or "no", so retention and purges depend on how the App is set up | `Consent` `record_consent` |
+| L14 | Withdrawal and erasure treat such an old entry as consent withdrawn; `withdraw_consent` accepts the purpose by name | `Consent.deny` |
+| L15 | A purpose changed back to consent: a "yes" recorded while it was legitimate use passes `validate_consent`, though `reconsent` lists it as changed | `Consent.validateConsent` |
+
+`web/tour/consent-manager.js`, `voice-based-consent.html` and `parent-consent.html` also call `record_consent`
+and have not been checked.
+
+### Legal points to confirm with counsel
+
+- Under section 7(a), data the person volunteered, they can object, and the access, correction and erasure
+  rights (sections 11 and 12) apply. Other clauses, such as employment or a medical emergency, differ. This
+  rests on secondary commentary; the Act's text was not read in this check.
+- The design has no way to record an objection.
+- Whether the samples' "Contractual Necessity" purposes, which have no type and so remain consent, should be
+  legitimate use.
+
+### Proposed approach
+
+Keep legitimate use separate from consent, not stored as a "yes".
+
+1. Policy: the section 7 clause on each legitimate-use purpose.
+2. A processing register: person, purpose, start, end, objection (7(a) only), policy version, App. It covers
+   `legal_obligation` too, where erasure differs because a law may require the data to be kept.
+3. Functions to record, end and object, and a check that answers "allowed, and on what basis".
+   `validate_consent` keeps meaning consent only.
+4. Connect the register to retention, erasure, purge routing, breach, access summary, holds, purpose closing and
+   reports. Add its principal column to `ErasureTargets`.
+5. Screens: information in the rights portal, with "Object" for 7(a).
+
+### Open when resumed
+
+| Question | Recommendation |
+|---|---|
+| How does the CMS learn that a person falls under a purpose? | The App tells it; the policy alone gives no reliable start date |
+| When? | Soon. It was recommended before step 5; the work was parked instead |
+| The rights portal (L12) | Fix first: it is small and does not depend on the register |

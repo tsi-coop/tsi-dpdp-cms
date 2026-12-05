@@ -10,6 +10,7 @@
         "name": "Account Registration & Management",
         "description": "To create and maintain your Thirai24 account, verify your identity via OTP, manage your language preferences (Tamil/Hindi/Telugu/English), and enable access to all platform features.",
         "legal_basis": "Consent (DPDP Act, Section 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "email_address",
@@ -35,6 +36,7 @@
         "name": "Content Personalisation & Recommendation",
         "description": "To curate your news feed and video playlist based on your viewing history, language preference, and geographic region. Includes serving regional editions (Tamil Nadu, Andhra Pradesh/Telangana, National).",
         "legal_basis": "Consent (DPDP Act, Section 6) — toggleable in Settings → Privacy → Personalised Feed",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -59,6 +61,7 @@
         "name": "Video Streaming & Platform Performance",
         "description": "To deliver video content reliably across Tamil, Hindi, Telugu, and English editions; monitor stream quality (buffering, latency, completion rates); and fix technical issues.",
         "legal_basis": "Legitimate Use (DPDP Act, Section 7) — essential for platform operation",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -82,6 +85,7 @@
         "name": "Push Notifications",
         "description": "To send you breaking news alerts, live stream start alerts, and personalised story recommendations in your chosen language via your device.",
         "legal_basis": "Consent (DPDP Act, Section 6) — granted via OS permission prompt; withdrawable at any time via Settings → Notifications",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "push_token",
           "preferred_language",
@@ -103,6 +107,7 @@
         "name": "Community Features — Comments & Polls",
         "description": "To enable you to post comments in Tamil, Hindi, Telugu, or English; vote in polls; react to stories; and interact with the Thirai24 reader community. Content is moderated for compliance with Community Guidelines.",
         "legal_basis": "Consent (DPDP Act, Section 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "profile_photo",
@@ -125,6 +130,7 @@
         "name": "Personalised Advertising",
         "description": "To display relevant advertisements based on your content interests and approximate location, keeping Thirai24 free. Only pseudonymous segment IDs are shared with ad partners — no raw PII. Sensitive inferred data (political signals) is never used for ad targeting.",
         "legal_basis": "Consent (DPDP Act, Section 6) — via Consent Management Platform on first launch; withdrawable in Settings → Privacy → Personalised Ads",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -149,6 +155,7 @@
         "name": "Email & SMS Newsletters and Alerts",
         "description": "To send subscribed users morning news digests, breaking news alerts, and weekly curated editions in their preferred language. Transactional messages (receipts, password resets) are sent regardless of marketing consent.",
         "legal_basis": "Consent (DPDP Act, Section 6) for marketing; Contractual Necessity (Section 7(a)) for transactional messages",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "email_address",
           "mobile_number",
@@ -198,6 +205,7 @@
         "name": "Fraud Detection & Platform Safety",
         "description": "To detect and prevent account takeover, fake registrations, subscription fraud, coordinated inauthentic behaviour in comments, and illegal content (including CSAM) in compliance with the IT Act 2000 and POCSO Act obligations.",
         "legal_basis": "Statutory Obligation & Legitimate Use (DPDP Act, Sections 7(e) and 7(g))",
+        "legal_basis_type": "legal_obligation",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -220,6 +228,7 @@
         "name": "App & Platform Analytics",
         "description": "To monitor crashes, page load times, and user journeys to improve platform stability; to A/B test new features across language editions. PII is stripped before data reaches analytics processors.",
         "legal_basis": "Legitimate Use (DPDP Act, Section 7) — essential analytics for platform operation",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "device_id",
           "ip_address",
@@ -549,6 +558,7 @@
         "name": "கணக்கு பதிவு மற்றும் நிர்வாகம்",
         "description": "உங்கள் திரை24 கணக்கை உருவாக்க, OTP மூலம் அடையாளத்தை சரிபார்க்க, மொழி விருப்பங்களை நிர்வகிக்க மற்றும் அனைத்து தள அம்சங்களுக்கும் அணுகலை அனுமதிக்க.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "email_address",
@@ -574,6 +584,7 @@
         "name": "உள்ளடக்க தனிப்பயனாக்கம் மற்றும் பரிந்துரை",
         "description": "உங்கள் பார்வை வரலாறு, மொழி விருப்பம் மற்றும் புவியியல் பகுதியின் அடிப்படையில் செய்தி ஊட்டம் மற்றும் வீடியோ பட்டியலை தனிப்பயனாக்க (தமிழ்நாடு, ஆந்திரா/தெலங்கானா, தேசிய பதிப்புகள் உட்பட).",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6) — அமைப்புகள் → தனியுரிமை → தனிப்பயன் ஊட்டம் இல் மாற்றலாம்",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -598,6 +609,7 @@
         "name": "வீடியோ ஸ்ட்ரீமிங் மற்றும் தள செயல்திறன்",
         "description": "தமிழ், ஹிந்தி, தெலுங்கு மற்றும் ஆங்கிலத்தில் வீடியோ உள்ளடக்கை நம்பகமாக வழங்க; ஸ்ட்ரீம் தரம் கண்காணிக்க; தொழில்நுட்ப சிக்கல்களை சரிசெய்ய.",
         "legal_basis": "சட்டப்பூர்வ பயன்பாடு (DPDP சட்டம், பிரிவு 7) — தள இயங்குதலுக்கு அவசியமானது",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -621,6 +633,7 @@
         "name": "புஷ் அறிவிப்புகள்",
         "description": "உங்கள் தேர்ந்தெடுத்த மொழியில் முக்கியமான செய்தி எச்சரிக்கைகள் மற்றும் நேரலை ஆரம்ப அறிவிப்புகளை உங்கள் சாதனத்திற்கு அனுப்ப.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6) — OS அனுமதி மூலம்; அமைப்புகள் → அறிவிப்புகள் இல் எப்போதும் திரும்பப் பெறலாம்",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "push_token",
           "preferred_language",
@@ -642,6 +655,7 @@
         "name": "சமுதாய அம்சங்கள் — கருத்துகள் மற்றும் கருத்துக்கணிப்புகள்",
         "description": "தமிழ், ஹிந்தி, தெலுங்கு அல்லது ஆங்கிலத்தில் கருத்துகளை இடுகையிட, கருத்துக்கணிப்புகளில் வாக்களிக்க மற்றும் திரை24 வாசகர் சமுதாயத்துடன் தொடர்புகொள்ள.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "profile_photo",
@@ -664,6 +678,7 @@
         "name": "தனிப்பயனாக்கப்பட்ட விளம்பரம்",
         "description": "திரை24 இலவசமாக இருக்க உங்கள் உள்ளடக்க ஆர்வங்கள் மற்றும் தோராயமான இடத்தின் அடிப்படையில் பொருத்தமான விளம்பரங்களை காட்ட. விளம்பர நிறுவனங்களுடன் மட்டுமே போலி பெயர் பகுதி ஐடிகள் பகிரப்படும் — நேரடி தனிப்பட்ட தகவல் இல்லை.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6) — முதல் தொடக்கத்தில் ஒப்புதல் நிர்வாக தளம் மூலம்",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -688,6 +703,7 @@
         "name": "மின்னஞ்சல் மற்றும் SMS செய்தி அனுப்புதல்",
         "description": "பதிவு செய்த பயனர்களுக்கு காலை செய்தி சுருக்கங்கள், முக்கிய செய்தி எச்சரிக்கைகள் மற்றும் வாராந்திர தொகுக்கப்பட்ட பதிப்புகளை அவர்களின் விருப்பமான மொழியில் அனுப்ப. பரிவர்த்தனை செய்திகள் (ரசீதுகள், கடவுச்சொல் மீட்டமைவு) சந்தைப்படுத்தல் ஒப்புதலைப் பொருட்படுத்தாமல் அனுப்பப்படும்.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6) சந்தைப்படுத்தலுக்கு; ஒப்பந்தத் தேவை (பிரிவு 7(a)) பரிவர்த்தனை செய்திகளுக்கு",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "email_address",
           "mobile_number",
@@ -737,6 +753,7 @@
         "name": "மோசடி கண்டறிதல் மற்றும் தள பாதுகாப்பு",
         "description": "IT சட்டம் 2000 மற்றும் POCSO சட்ட கடமைகளுக்கு இணங்க கணக்கு மோசடி, போலி பதிவுகள் மற்றும் சட்டவிரோத உள்ளடக்கத்தை கண்டறிந்து தடுக்க.",
         "legal_basis": "சட்டப்பூர்வ கடமை மற்றும் சட்டப்பூர்வ பயன்பாடு (DPDP சட்டம், பிரிவுகள் 7(e) மற்றும் 7(g))",
+        "legal_basis_type": "legal_obligation",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -759,6 +776,7 @@
         "name": "செயலி மற்றும் தள பகுப்பாய்வு",
         "description": "தள ஸ்திரத்தன்மையை மேம்படுத்த செயலி செயலிழப்புகள், ஏற்றம் நேரம் மற்றும் பயனர் பயணங்களை கண்காணிக்க. பகுப்பாய்வு செயலாக்கிகளுக்கு சென்றடைவதற்கு முன்பு தனிப்பட்ட தகவல் நீக்கப்படும்.",
         "legal_basis": "சட்டப்பூர்வ பயன்பாடு (DPDP சட்டம், பிரிவு 7) — தள இயங்குதலுக்கு அவசியமான பகுப்பாய்வு",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "device_id",
           "ip_address",
@@ -908,6 +926,7 @@
         "name": "खाता पंजीकरण और प्रबंधन",
         "description": "आपका थिरै24 खाता बनाने, OTP के माध्यम से पहचान सत्यापित करने, भाषा प्राथमिकताएँ प्रबंधित करने और सभी प्लेटफ़ॉर्म सुविधाओं तक पहुँच सक्षम करने के लिए।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "email_address",
@@ -933,6 +952,7 @@
         "name": "सामग्री वैयक्तिकरण और अनुशंसा",
         "description": "आपके देखने के इतिहास, भाषा प्राथमिकता और भौगोलिक क्षेत्र के आधार पर समाचार फ़ीड और वीडियो प्लेलिस्ट को वैयक्तिकृत करना।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6) — सेटिंग्स → गोपनीयता → वैयक्तिकृत फ़ीड में बदला जा सकता है",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -957,6 +977,7 @@
         "name": "वीडियो स्ट्रीमिंग और प्लेटफ़ॉर्म प्रदर्शन",
         "description": "सभी भाषा संस्करणों में वीडियो सामग्री विश्वसनीय रूप से वितरित करना; स्ट्रीम गुणवत्ता की निगरानी करना और तकनीकी समस्याओं को ठीक करना।",
         "legal_basis": "वैध उपयोग (DPDP अधिनियम, धारा 7) — प्लेटफ़ॉर्म संचालन के लिए आवश्यक",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -980,6 +1001,7 @@
         "name": "पुश नोटिफिकेशन",
         "description": "आपके चुने हुए भाषा में ब्रेकिंग न्यूज अलर्ट, लाइव स्ट्रीम शुरू होने के अलर्ट और व्यक्तिगत कहानी अनुशंसाएँ आपके डिवाइस पर भेजने के लिए।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6) — OS अनुमति प्रॉम्प्ट के माध्यम से; सेटिंग्स → नोटिफिकेशन में किसी भी समय वापस ली जा सकती है",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "push_token",
           "preferred_language",
@@ -1001,6 +1023,7 @@
         "name": "सामुदायिक सुविधाएँ — टिप्पणियाँ और सर्वेक्षण",
         "description": "आपको तमिल, हिंदी, तेलुगु या अंग्रेजी में टिप्पणियाँ पोस्ट करने, सर्वेक्षणों में मतदान करने और थिरै24 पाठक समुदाय के साथ बातचीत करने में सक्षम बनाने के लिए। सामुदायिक दिशानिर्देशों के अनुपालन के लिए सामग्री का संयमन किया जाता है।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "profile_photo",
@@ -1023,6 +1046,7 @@
         "name": "वैयक्तिकृत विज्ञापन",
         "description": "थिरै24 को मुफ़्त रखने के लिए आपकी सामग्री रुचियों के आधार पर प्रासंगिक विज्ञापन दिखाना। विज्ञापन भागीदारों के साथ केवल छद्म नाम वाले सेगमेंट ID साझा किए जाते हैं — कोई कच्चा PII नहीं।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6) — पहली लॉन्च पर CMP के माध्यम से",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -1047,6 +1071,7 @@
         "name": "ईमेल और SMS न्यूजलेटर और अलर्ट",
         "description": "सब्सक्राइब किए गए उपयोगकर्ताओं को उनकी पसंदीदा भाषा में सुबह की समाचार डाइजेस्ट, ब्रेकिंग न्यूज अलर्ट और साप्ताहिक क्यूरेटेड संस्करण भेजने के लिए। लेन-देन संबंधी संदेश (रसीदें, पासवर्ड रीसेट) विपणन सहमति की परवाह किए बिना भेजे जाते हैं।",
         "legal_basis": "विपणन के लिए सहमति (DPDP अधिनियम, धारा 6); लेन-देन संदेशों के लिए अनुबंध आवश्यकता (धारा 7(a))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "email_address",
           "mobile_number",
@@ -1096,6 +1121,7 @@
         "name": "धोखाधड़ी पहचान और प्लेटफ़ॉर्म सुरक्षा",
         "description": "IT अधिनियम 2000 और POCSO अधिनियम दायित्वों के अनुपालन में खाता धोखाधड़ी, नकली पंजीकरण और अवैध सामग्री का पता लगाना और रोकना।",
         "legal_basis": "वैधानिक दायित्व और वैध उपयोग (DPDP अधिनियम, धाराएँ 7(e) और 7(g))",
+        "legal_basis_type": "legal_obligation",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -1118,6 +1144,7 @@
         "name": "ऐप और प्लेटफ़ॉर्म विश्लेषण",
         "description": "प्लेटफ़ॉर्म स्थिरता में सुधार के लिए क्रैश और उपयोगकर्ता यात्राओं की निगरानी करना। विश्लेषण प्रोसेसर तक पहुँचने से पहले PII हटा दी जाती है।",
         "legal_basis": "वैध उपयोग (DPDP अधिनियम, धारा 7)",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "device_id",
           "ip_address",
@@ -1261,6 +1288,7 @@
         "name": "ఖాతా నమోదు మరియు నిర్వహణ",
         "description": "మీ థిరై24 ఖాతాను సృష్టించడానికి, OTP ద్వారా గుర్తింపు ధృవీకరించడానికి, భాషా ప్రాధాన్యతలను నిర్వహించడానికి మరియు అన్ని ప్లాట్‌ఫారమ్ ఫీచర్లకు యాక్సెస్ అనుమతించడానికి.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "email_address",
@@ -1286,6 +1314,7 @@
         "name": "కంటెంట్ వ్యక్తిగతీకరణ మరియు సిఫారసు",
         "description": "మీ వీక్షణ చరిత్ర, భాషా ప్రాధాన్యత మరియు భౌగోళిక ప్రాంతం ఆధారంగా వార్తల ఫీడ్ మరియు వీడియో ప్లేలిస్ట్‌ను వ్యక్తిగతీకరించడానికి.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6) — సెట్టింగ్‌లు → గోపనీయత → వ్యక్తిగతీకరించిన ఫీడ్‌లో మార్చవచ్చు",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -1310,6 +1339,7 @@
         "name": "వీడియో స్ట్రీమింగ్ మరియు ప్లాట్‌ఫారమ్ పనితీరు",
         "description": "అన్ని భాషా సంస్కరణలలో వీడియో కంటెంట్‌ను నమ్మకంగా అందించడానికి; స్ట్రీమ్ నాణ్యతను పర్యవేక్షించడానికి; సాంకేతిక సమస్యలను పరిష్కరించడానికి.",
         "legal_basis": "చట్టసమ్మత వినియోగం (DPDP చట్టం, సెక్షన్ 7) — ప్లాట్‌ఫారమ్ నిర్వహణకు అవసరం",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -1333,6 +1363,7 @@
         "name": "పుష్ నోటిఫికేషన్లు",
         "description": "మీ ఎంచుకున్న భాషలో బ్రేకింగ్ న్యూస్ అలర్ట్‌లు, లైవ్ స్ట్రీమ్ ప్రారంభ అలర్ట్‌లు మరియు వ్యక్తిగతీకరించిన కథనాల సిఫారసులను మీ పరికరానికి పంపడానికి.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6) — OS అనుమతి ప్రాంప్ట్ ద్వారా; సెట్టింగ్‌లు → నోటిఫికేషన్లు ద్వారా ఎప్పుడైనా ఉపసంహరించుకోవచ్చు",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "push_token",
           "preferred_language",
@@ -1354,6 +1385,7 @@
         "name": "కమ్యూనిటీ ఫీచర్లు — వ్యాఖ్యలు మరియు పోల్‌లు",
         "description": "తమిళ, హిందీ, తెలుగు లేదా ఆంగ్లంలో వ్యాఖ్యలు పోస్ట్ చేయడానికి, పోల్‌లలో ఓటు వేయడానికి మరియు థిరై24 పాఠక కమ్యూనిటీతో పరస్పర చర్య చేయడానికి మీకు అనుమతించడానికి. కమ్యూనిటీ మార్గదర్శకాలకు అనుగుణంగా కంటెంట్ మాడరేట్ చేయబడుతుంది.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "profile_photo",
@@ -1376,6 +1408,7 @@
         "name": "వ్యక్తిగతీకరించిన ప్రకటనలు",
         "description": "థిరై24ని ఉచితంగా ఉంచడానికి మీ కంటెంట్ ఆసక్తులు మరియు అంచనా స్థానం ఆధారంగా సంబంధిత ప్రకటనలు చూపించడానికి. ప్రకటనదారులతో కేవలం సూడోనిమస్ సెగ్మెంట్ IDలు మాత్రమే పంచుకోబడతాయి.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6) — మొదటి లాంచ్‌లో CMP ద్వారా",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -1400,6 +1433,7 @@
         "name": "ఇమెయిల్ మరియు SMS వార్తాలేఖలు మరియు అలర్ట్‌లు",
         "description": "సబ్‌స్క్రైబ్ చేసిన వినియోగదారులకు వారి ఇష్టపడే భాషలో ఉదయపు వార్తల సారాంశాలు, బ్రేకింగ్ న్యూస్ అలర్ట్‌లు మరియు వారపు క్యూరేటెడ్ సంచికలు పంపడానికి. లావాదేవీ సందేశాలు (రసీదులు, పాస్‌వర్డ్ రీసెట్) మార్కెటింగ్ సమ్మతితో సంబంధం లేకుండా పంపబడతాయి.",
         "legal_basis": "మార్కెటింగ్ కోసం సమ్మతి (DPDP చట్టం, సెక్షన్ 6); లావాదేవీ సందేశాల కోసం ఒప్పంద అవసరం (సెక్షన్ 7(a))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "email_address",
           "mobile_number",
@@ -1449,6 +1483,7 @@
         "name": "మోసం గుర్తింపు మరియు ప్లాట్‌ఫారమ్ భద్రత",
         "description": "IT చట్టం 2000 మరియు POCSO చట్ట బాధ్యతలకు అనుగుణంగా ఖాతా మోసం, నకిలీ నమోదులు మరియు చట్టవిరుద్ధ కంటెంట్‌ను గుర్తించి నిరోధించడానికి.",
         "legal_basis": "చట్టబద్ధ బాధ్యత మరియు చట్టసమ్మత వినియోగం (DPDP చట్టం, సెక్షన్‌లు 7(e) మరియు 7(g))",
+        "legal_basis_type": "legal_obligation",
         "data_categories_involved": [
           "ip_address",
           "device_id",
@@ -1471,6 +1506,7 @@
         "name": "యాప్ మరియు ప్లాట్‌ఫారమ్ విశ్లేషణ",
         "description": "ప్లాట్‌ఫారమ్ స్థిరత్వాన్ని మెరుగుపరచడానికి క్రాష్‌లు మరియు వినియోగదారు ప్రయాణాలను పర్యవేక్షించడానికి. విశ్లేషణ ప్రాసెసర్‌లకు చేరే ముందు PII తొలగించబడుతుంది.",
         "legal_basis": "చట్టసమ్మత వినియోగం (DPDP చట్టం, సెక్షన్ 7)",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "device_id",
           "ip_address",

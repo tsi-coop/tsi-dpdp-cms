@@ -33,11 +33,4 @@ class AppPurposesTest {
         assertEquals(List.of(), AppPurposes.notAllowed(Set.of("a", "y", "z"), consents));
     }
 
-    @Test
-    void onlyConsentPurposesCanBePaired() {
-        JSONObject en = (JSONObject) ((JSONObject) json(POLICY)).get("en");
-        assertTrue(AppPurposes.isConsentBased(PolicyBlock.purpose(en, "a")));
-        assertFalse(AppPurposes.isConsentBased(PolicyBlock.purpose(en, "b")));
-        assertTrue(AppPurposes.isConsentBased(PolicyBlock.purpose(en, "c")), "no legal basis stated counts as consent, as in the RoPA");
-    }
 }

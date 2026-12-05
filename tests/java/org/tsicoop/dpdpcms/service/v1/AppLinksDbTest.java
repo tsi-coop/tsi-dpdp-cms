@@ -101,7 +101,7 @@ class AppLinksDbTest {
     }
     private static void addPolicy(UUID fid, String id, String version, String status, String persona, String... purposes) throws Exception {
         StringBuilder p = new StringBuilder();
-        for (String s : purposes) p.append(p.length() == 0 ? "" : ",").append("{\"id\":\"" + id + "-" + s + "\",\"name\":\"" + s + "\",\"legal_basis\":\"" + (s.equals("svc") ? "Legitimate Use" : "Consent") + "\",\"retention_duration_value\":365,\"retention_duration_unit\":\"DAYS\",\"retention_start_event\":\"COLLECTION\"}");
+        for (String s : purposes) p.append(p.length() == 0 ? "" : ",").append("{\"id\":\"" + id + "-" + s + "\",\"name\":\"" + s + "\",\"legal_basis_type\":\"" + (s.equals("svc") ? "legitimate_use" : "consent") + "\",\"retention_duration_value\":365,\"retention_duration_unit\":\"DAYS\",\"retention_start_event\":\"COLLECTION\"}");
         String block = "{\"title\":\"" + id + "\",\"data_subject_categories\":[\"" + persona + "\"],\"data_processing_purposes\":[" + p + "]}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, ?, ?, NOW() - interval '1 day', ?, 'IN', ?::jsonb, NOW(), NOW())",
                 id, version, fid, status, "{\"en\":" + block + ",\"hi\":" + block + "}");

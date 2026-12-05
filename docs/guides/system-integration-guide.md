@@ -97,6 +97,30 @@ For retention counted from collection, `consent_expiry` is `collected_at` plus t
 
 A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `visitor`, `customer` and `employee`). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy.
 
+### Legal basis of a purpose
+
+Each purpose in a policy may say what it rests on: `"legal_basis_type": "consent"`, `"legitimate_use"` or `"legal_obligation"`. Missing means consent. The free-text `legal_basis` is only for people to read. For a purpose not based on consent:
+
+* show it for information, with no switch;
+* do not send a choice for it (a linked App and the wallet are refused with it);
+* do not gate the processing on `validate_consent`, which returns `consent_granted: false` with `reason: NOT_CONSENT_BASED`.
+
+### Knowing when to ask again
+
+With an App key, `get_active_consent` adds `reconsent` to the record:
+
+```json
+"reconsent": {
+  "active_policy_version": "2.0",
+  "needs_answer": [ { "purpose_id": "purpose_analytics", "why": "CHANGED" } ]
+}
+```
+
+Ask only about the purposes listed, and only when the list is not empty. `why` is `NOT_ANSWERED` (no choice yet), `CHANGED` (the purpose differs, in some language, from the version answered) or `ASK_EVERYONE_AGAIN` (the DPO asked for it; `ask_again_reason` says why). Recording a choice for a purpose answers it. Until then, do not start processing for a purpose that is new or changed; one listed as `ASK_EVERYONE_AGAIN` is unchanged and may continue. `validate_consent` does not apply this for you.
+
+* A `404` means there is no record: every consent purpose needs an answer.
+* Pass `policy_id` if your users can hold consent under more than one policy. `reconsent` is left out when the record returned is not for one of a linked App's policies.
+
 ### Apps linked to purposes
 
 The DPO can link your App to a policy and a list of its purposes (**DPO console -> App Purposes**). Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
@@ -107,7 +131,8 @@ The DPO can link your App to a policy and a list of its purposes (**DPO console 
 | `list_active_policies` | Only the linked policies |
 | `record_consent` | A purpose you are not linked to, or another policy, is `403` and nothing is recorded. Purposes you do not name keep their earlier choice |
 | `link_user` | `409` if the visitor's consent is under a policy your App is not linked to |
-| `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | Unchanged |
+| `get_active_consent` | Says which of the App's purposes need an answer (below) |
+| `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | The same as for any App |
 
 A website App may be linked twice, for visitors and for signed-in users. `get_active_policy` then needs `audience`:
 

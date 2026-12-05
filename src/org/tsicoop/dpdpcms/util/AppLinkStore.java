@@ -104,7 +104,7 @@ public final class AppLinkStore {
                 for (Map.Entry<String, String> pair : w.pairs.entrySet()) {
                     if (!w.purposes.contains(pair.getKey())) return "Paired purpose '" + pair.getKey() + "' is not linked for signed-in users.";
                     if (!visitor.purposes.contains(pair.getValue())) return "Paired purpose '" + pair.getValue() + "' is not linked for visitors.";
-                    if (!AppPurposes.isConsentBased(PolicyBlock.purpose(w.block, pair.getKey())) || !AppPurposes.isConsentBased(PolicyBlock.purpose(visitor.block, pair.getValue())))
+                    if (!LegalBasis.isConsent(PolicyBlock.purpose(w.block, pair.getKey())) || !LegalBasis.isConsent(PolicyBlock.purpose(visitor.block, pair.getValue())))
                         return "Only consent purposes can be paired.";
                     if (!used.add(pair.getValue())) return "Visitor purpose '" + pair.getValue() + "' is paired twice.";
                 }
@@ -189,7 +189,7 @@ public final class AppLinkStore {
                 for (String id : PolicyBlock.purposeIds(p.block)) {
                     JSONObject source = PolicyBlock.purpose(p.block, id), one = new JSONObject();
                     one.put("id", id); one.put("name", source.get("name")); one.put("description", source.get("description"));
-                    one.put("consent_based", AppPurposes.isConsentBased(source));
+                    one.put("consent_based", LegalBasis.isConsent(source));
                     purposes.add(one);
                 }
                 c.put("purposes", purposes);

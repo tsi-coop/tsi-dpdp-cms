@@ -1,5 +1,7 @@
 package org.tsicoop.dpdpcms.service.v1; // Package changed as requested
 
+import org.tsicoop.dpdpcms.util.LegalBasis;
+import org.tsicoop.dpdpcms.util.WidgetLabels;
 import org.tsicoop.dpdpcms.util.AppPurposes;
 import org.tsicoop.dpdpcms.framework.*; // Assuming these framework classes are available
 import jakarta.servlet.http.HttpServletRequest;
@@ -277,7 +279,20 @@ public class Policy implements Action {
                         return;
                     }
 
-                    publishPolicyInDb(policyIdStr, versionStr, policyFidId, policyJurisdiction);
+                    // Drafts saved before these fields were checked are checked here.
+                    List<String> additionProblems = policyAdditionProblems((JSONObject) new JSONParser().parse((String) existingPolicy.get().get("policy_content")));
+                    if (!additionProblems.isEmpty()) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Policy Logic Violations: [" + String.join(" | ", additionProblems) + "]", req.getRequestURI());
+                        return;
+                    }
+                    boolean askAgain = Boolean.TRUE.equals(input.get("ask_everyone_again"));
+                    String askReason = input.get("ask_again_reason") == null ? "" : input.get("ask_again_reason").toString().trim();
+                    if (askAgain && (askReason.length() < 10 || askReason.length() > 500)) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'ask_again_reason' must say why everyone is asked again (10 to 500 characters).", req.getRequestURI());
+                        return;
+                    }
+
+                    publishPolicyInDb(policyIdStr, versionStr, policyFidId, policyJurisdiction, askAgain ? askReason : null);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); put("message", "Policy published successfully."); }});
                     break;
 
@@ -459,7 +474,18 @@ public class Policy implements Action {
             }
         }
 
+        for (String problem : policyAdditionProblems(policyContent)) {
+            errors.add(problem);
+            result.put("isValid", false);
+        }
+
         return result;
+    }
+
+    private static List<String> policyAdditionProblems(JSONObject policyContent) {
+        List<String> problems = new java.util.ArrayList<>(LegalBasis.problems(policyContent));
+        problems.addAll(WidgetLabels.problems(policyContent));
+        return problems;
     }
 
     // --- Personas ---
@@ -920,7 +946,8 @@ public class Policy implements Action {
         return new JSONObject() {{ put("success", true); put("message", "Policy updated successfully."); }};
     }
 
-    private void publishPolicyInDb(String policyId, String version, UUID fiduciaryId, String jurisdiction) throws SQLException {
+    /** @param askAgainReason non-null to ask everyone again once this version is live */
+    private void publishPolicyInDb(String policyId, String version, UUID fiduciaryId, String jurisdiction, String askAgainReason) throws SQLException {
         Connection conn = null;
         PreparedStatement pstmtCheck = null;
         PreparedStatement pstmtActivate = null;
@@ -966,10 +993,12 @@ public class Policy implements Action {
             }
 
             // 4. Update target to UNDER_REVIEW - DPO activates via ROPA approval
-            String activateSql = "UPDATE consent_policies SET status = 'UNDER_REVIEW', last_updated_at = NOW() WHERE id = ? AND version = ?";
+            String activateSql = "UPDATE consent_policies SET status = 'UNDER_REVIEW', ask_everyone_again = ?, ask_again_reason = ?, last_updated_at = NOW() WHERE id = ? AND version = ?";
             pstmtActivate = conn.prepareStatement(activateSql);
-            pstmtActivate.setString(1, policyId);
-            pstmtActivate.setString(2, version);
+            pstmtActivate.setBoolean(1, askAgainReason != null);
+            pstmtActivate.setString(2, askAgainReason);
+            pstmtActivate.setString(3, policyId);
+            pstmtActivate.setString(4, version);
 
             if (pstmtActivate.executeUpdate() == 0) {
                 throw new SQLException("Publishing failed: policy not found.");
@@ -988,6 +1017,10 @@ public class Policy implements Action {
 
         if (success) {
             new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, fiduciaryId, "POLICY_PUBLISHED", "ID: " + policyId);
+            if (askAgainReason != null) {
+                new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, fiduciaryId, "POLICY_ASK_EVERYONE_AGAIN",
+                        "ID: " + policyId + " version=" + version + " reason=" + askAgainReason);
+            }
             try {
                 RopaDeriver.deriveFromPolicy(policyId, version, fiduciaryId);
             } catch (Exception e) {

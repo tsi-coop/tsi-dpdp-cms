@@ -10,6 +10,7 @@
         "name": "Crisis Intervention & Emergency Care",
         "description": "To manage emergency street rescues, clinical admissions into Emergency Care and Recovery Centres (ECRCs), and acute psychiatric stabilization for women in severe distress.",
         "legal_basis": "Legitimate Use / Medical Emergency (DPDP Act, 2023)",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "full_name",
           "mobile_number",
@@ -34,6 +35,7 @@
         "name": "Demographics & Household Profiling",
         "description": "To document extensive demographic metrics, living conditions, and family parameters required to execute tailored, long-term rehabilitation and family reintegration strategies.",
         "legal_basis": "Consent (DPDP Act, Section 6(1))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "age",
@@ -55,6 +57,7 @@
         "name": "Transactional Service Delivery & Welfare Allowances",
         "description": "To track day-to-day services rendered (food, housing, counseling) and process direct financial aid or government-backed disability allowance disbursements.",
         "legal_basis": "Consent / Performance of Statutory Duty",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "service_delivery_log",
@@ -75,6 +78,7 @@
         "name": "Longitudinal Analysis & Non-PII Research Reporting",
         "description": "To evaluate healthcare outcomes over decades and publish structural advocacy reports completely stripped of personally identifiable information (PII).",
         "legal_basis": "Consent (with strict Anonymization)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "longitudinal_tracker_id",
           "age",
@@ -131,6 +135,7 @@
         "name": "அவசரகால தலையீடு மற்றும் அவசர சிகிச்சை",
         "description": "கடுமையான துயரத்தில் உள்ள பெண்களுக்கான அவசர தெரு மீட்புகள், அவசர சிகிச்சை மற்றும் மீட்பு மையங்களில் (ECRCs) மருத்துவ சேர்க்கைகள் மற்றும் தீவிர மனநல நிலைப்படுத்துதல் ஆகியவற்றை நிர்வகிக்க.",
         "legal_basis": "நியாயமான பயன்பாடு / மருத்துவ அவசரநிலை (DPDP சட்டம், 2023)",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "full_name",
           "mobile_number",
@@ -155,6 +160,7 @@
         "name": "புள்ளிவிவரங்கள் மற்றும் வீட்டு விவரக்குறிப்பு",
         "description": "வடிவமைக்கப்பட்ட, நீண்ட கால மறுவாழ்வு மற்றும் குடும்ப மறுஇணைப்பு உத்திகளை செயல்படுத்துவதற்குத் தேவையான விரிவான புள்ளிவிவர அளவீடுகள், வாழ்க்கை நிலைமைகள் மற்றும் குடும்ப அளவுருக்களை ஆவணப்படுத்த.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6(1))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "age",
@@ -176,6 +182,7 @@
         "name": "பரிவர்த்தனை சேவை வழங்கல் மற்றும் நலன்புரி கொடுப்பனவுகள்",
         "description": "வழங்கப்பட்ட அன்றாட சேவைகளை (உணவு, வீட்டுவசதி, ஆலோசனை) கண்காணிக்கவும் மற்றும் நேரடி நிதி உதவி அல்லது அரசாங்க ஆதரவுடைய மாற்றுத்திறனாளி உதவித்தொகை விநியோகங்களை செயலாக்கவும்.",
         "legal_basis": "ஒப்புதல் / சட்டப்பூர்வ கடமையின் செயல்திறன்",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "service_delivery_log",
@@ -196,6 +203,7 @@
         "name": "நீளமான பகுப்பாய்வு மற்றும் பிஐஐ அல்லாத ஆராய்ச்சி அறிக்கை",
         "description": "பல தசாப்தங்களாக சுகாதார விளைவுகளை மதிப்பிடுவதற்கும், தனிப்பட்ட முறையில் அடையாளம் காணக்கூடிய தகவல்கள் (PII) முற்றிலும் நீக்கப்பட்ட கட்டமைப்பு வாதாடல் அறிக்கைகளை வெளியிடுவதற்கும்.",
         "legal_basis": "ஒப்புதல் (கடுமையான அநாமதேயமாக்கலுடன்)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "longitudinal_tracker_id",
           "age",
@@ -252,6 +260,7 @@
         "name": "संकटकालीन हस्तक्षेप और आपातकालीन देखभाल",
         "description": "गंभीर संकट में महिलाओं के लिए आपातकालीन सड़क बचाव, आपातकालीन देखभाल और रिकवरी केंद्रों (ECRCs) में नैदानिक प्रवेश और तीव्र मनोरोग स्थिरीकरण का प्रबंधन करना।",
         "legal_basis": "वैध उपयोग / चिकित्सा आपातकाल (DPDP अधिनियम, 2023)",
+        "legal_basis_type": "legitimate_use",
         "data_categories_involved": [
           "full_name",
           "mobile_number",
@@ -276,6 +285,7 @@
         "name": "जनसांख्यिकी और घरेलू रूपरेखा",
         "description": "दर्जी, दीर्घकालिक पुनर्वास और पारिवारिक पुनर्समेकन रणनीतियों को निष्पादित करने के लिए आवश्यक व्यापक जनसांख्यिकीय मैट्रिक्स, रहने की स्थिति और पारिवारिक मापदंडों का दस्तावेजीकरण करना।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6(1))",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "age",
@@ -297,6 +307,7 @@
         "name": "लेन-देन सेवा वितरण और कल्याण भत्ते",
         "description": "प्रदान की जाने वाली दिन-प्रतिदिन की सेवाओं (भोजन, आवास, परामर्श) को ट्रैक करना और प्रत्यक्ष वित्तीय सहायता या सरकार समर्थित विकलांगता भत्ता संवितरण को संसाधित करना।",
         "legal_basis": "सहमति / वैधानिक कर्तव्य का प्रदर्शन",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "full_name",
           "service_delivery_log",
@@ -317,6 +328,7 @@
         "name": "अनुदैर्ध्य विश्लेषण और गैर-पीआईआई अनुसंधान रिपोर्टिंग",
         "description": "दशकों से स्वास्थ्य परिणामों का मूल्यांकन करना और व्यक्तिगत रूप से पहचान योग्य जानकारी (PII) से पूरी तरह मुक्त संरचनात्मक वकालत रिपोर्ट प्रकाशित करना।",
         "legal_basis": "सहमति (सख्त अनामकरण के साथ)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "longitudinal_tracker_id",
           "age",

@@ -342,6 +342,8 @@ mvn test
   `db/30`. It moves the `retention_baseline` date, so use a throwaway database.
 - `AppLinksDbTest` (App types and links, what a linked App may read and record, reused IDs, purge routing, bulk
   close) needs the same database variables and `db/31`. It moves the `retention_baseline` date.
+- `PolicyAdditionsDbTest` (legal basis types, "ask everyone again" through activation, what `get_active_consent` says
+  needs an answer, non-consent purposes in `validate_consent` and the wallet) needs the same database variables and `db/32`.
 - `PersonaDbTest` (persona list, one active policy per persona, `link_user` across policies) needs the same database
   variables and `db/29`.
 - `NominationsDbTest` (s.14 nominations) and `PurposeLifecycleDbTest` (closing a purpose, the closed-grant refusal, purge action,

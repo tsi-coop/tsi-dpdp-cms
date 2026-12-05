@@ -128,7 +128,8 @@ Start from the sample policy in Part 1 and replace the illustrative parts: organ
 Two rules matter:
 
 - The purpose ids on your pages (in Step 4) must match the published policy **exactly**.
-- Use `purpose_site_essential` (the mandatory one) only for processing that is genuinely necessary. The banner cannot switch mandatory purposes off, so never put analytics or ads under it.
+- Use `purpose_site_essential` only for processing that is genuinely necessary. The banner offers no switch for it, so never put analytics or ads under it.
+- Say what each purpose rests on with `legal_basis_type`: `consent` (the default), `legitimate_use` or `legal_obligation`. A purpose not based on consent, like `purpose_site_essential` in the sample, is shown for information: the banner records no choice for it, runs its tagged scripts, and `validate_consent` never reports it as consented, so do not gate it on that call.
 
 > These are illustrative templates, not legal advice. The legal bases (notably Legitimate Use for essential cookies), retention periods, processors and Hindi text need review by your DPO or counsel before use.
 
@@ -166,6 +167,7 @@ Your endpoint must:
 - Hard-code `_func` and `policy_id`. Never take them from the browser.
 - **Decide the user id yourself** (Step 7). Use the logged-in account from your session if there is one. Otherwise accept the browser's id only if it matches `^anon_[A-Za-z0-9_-]{8,64}$`, and reject anything else. This stops anyone writing consent records against someone else's account id.
 - Copy only known fields, validate their types, and cap the body size (the example uses 32 KB).
+- Send choices only for purposes based on consent. For an App linked to purposes the CMS refuses a record that includes any other.
 - The widget may send all purposes or only some: a call that names only some purposes changes those and the visitor's other choices stand (see *One purpose, or some purposes* in the [System Integration Guide](system-integration-guide.md#record-consent)). Do not rely on leaving a purpose out to withdraw it: send `consent_granted: false`.
 - Rate-limit per IP, because this endpoint is public.
 
