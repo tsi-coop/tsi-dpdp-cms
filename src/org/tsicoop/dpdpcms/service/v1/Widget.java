@@ -6,6 +6,7 @@ import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.tsicoop.dpdpcms.framework.Action;
+import org.tsicoop.dpdpcms.framework.BrandConfig;
 import org.tsicoop.dpdpcms.framework.InputProcessor;
 import org.tsicoop.dpdpcms.framework.OutputProcessor;
 import org.tsicoop.dpdpcms.util.AppPurposes;
@@ -158,6 +159,7 @@ public class Widget implements Action {
         JSONObject out = new JSONObject();
         out.put("audiences", w.audiences);
         out.put("branding", w.branding);
+        out.put("powered_by", BrandConfig.name());
         out.put("cleanup", new JSONObject()); // a preview has nothing to clear
         out.put("policy", policy);
         return out;

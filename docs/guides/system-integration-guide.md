@@ -73,7 +73,7 @@ How it behaves:
 
 #### Setting it up, and the API behind it
 
-Set-up: the administrator makes the App a website with its web addresses; the DPO links its visitor purposes under **App Purposes**, opens **Widget setup**, fills in any missing labels, previews, activates (declaring that the site is not directed at children) and copies the script tag. Every language of the policy needs the widget's interface labels, from the policy or the setup page.
+Set-up: the administrator makes the App a website with its web addresses; the DPO links its visitor purposes under **Apps**, opens **Widget setup**, fills in any missing labels, previews, activates (declaring that the site is not directed at children) and copies the script tag. Every language of the policy needs the widget's interface labels, from the policy or the setup page.
 
 The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
 
@@ -225,7 +225,7 @@ Ask only about the purposes listed, and only when the list is not empty. `why` i
 
 ### Apps linked to purposes
 
-The DPO can link your App to a policy and a list of its purposes (**DPO console -> App Purposes**). Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
+The DPO can link your App to a policy and a list of its purposes (**DPO console -> Apps**). Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
 
 | Call | Linked App |
 |---|---|

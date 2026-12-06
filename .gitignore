@@ -16,6 +16,7 @@ __pycache__/
 *.pyc
 
 # Backup config (host-specific, may point at secrets)
+/scripts/backup.env
 /backup/backup.env
 /certs/
 /keystore/

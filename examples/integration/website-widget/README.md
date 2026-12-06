@@ -5,10 +5,10 @@ key; the optional mock sign-in shows what a website with accounts adds.
 
 | File | Purpose |
 |---|---|
-| `index.html` | The widget's script tag, three test scripts held back by purpose, and a "Cookie settings" link |
+| `index.html` | The widget's embed code (paste yours here), three test scripts held back by purpose, and a "Cookie settings" link |
 | `privacy.html` | The privacy notice, written into the page by the widget from the live policy |
 | `signin.html`, `account.html`, `account.js` | Mock sign-in: a page for a signed-in user, which hands the widget its user token |
-| `server.py` | Serves the pages with a strict Content Security Policy. Only the mock sign-in uses the App's key, on the server |
+| `server.py` | Optional: serves the pages with a strict Content Security Policy and fills in the embed code. Only the mock sign-in uses the App's key, on the server |
 | `page.js`, `gated/`, `site.css` | Demo only |
 
 For a website that already has a backend and its own interface, see [`../website-consent`](../website-consent/).
@@ -26,12 +26,29 @@ On a local instance (`http://localhost:8080`):
    `demo_analytics` for Website Analytics and `demo_marketing` for Advertising & Marketing Measurement, **Save**, look
    at the **Preview**, tick the declaration and **Activate**.
 
-4. **Run the site:**
+4. **Copy the embed code:** on **Widget setup**, under **Embed code**, click **Copy**.
+5. **Paste it** over the `<script src="https://cms.example.com/...">` line in the `<head>` of `index.html` and
+   `privacy.html`, then serve the folder as static files:
 
 ```bash
-CMS_URL=http://localhost:8080 APP_ID=<the App's id> python3 server.py
+python3 -m http.server 3555
 # open http://localhost:3555
 ```
+
+No environment variables, no build and no backend. If the page shows "The widget is not set up yet", the embed code has
+not been pasted.
+
+### Stricter variant: `server.py`
+
+`server.py` serves the same pages with a strict Content Security Policy. Paste the embed code into `index.html` as
+above, then run it with no arguments; it reads the CMS address and App ID from that tag:
+
+```bash
+python3 server.py
+# open http://localhost:3555
+```
+
+Without pasting anything, set them instead (it fills them into every page): `CMS_URL=http://localhost:8080 APP_ID=<the App's id> python3 server.py`.
 
 ## Signing in (optional)
 

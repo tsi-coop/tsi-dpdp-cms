@@ -5,10 +5,14 @@
 **Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql` and `db/34_visitor_transfer.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
 
+**Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
+`scripts/db-migrate.sh` applies migrations after taking a backup. `scripts/restore.sh --live` now stops the application, backs up the current state, removes anything added since the backup, and leaves the application stopped.
+
 **Website consent widget**
+- The banner and preference centre show "Powered by &lt;brand&gt;", using `BRAND_NAME` (default `TSI DPDP CMS`).
 - A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. Example: `examples/integration/website-widget`.
 - A new public path, `/api/v1/widget/{app_id}`, lets a browser on a website's listed address read the notice and record an anonymous visitor's choices, with no API key. It answers only for a website App whose widget has been activated.
-- **DPO console -> App Purposes -> Widget setup** configures a website's widget: audiences, appearance, missing labels, cookies to clear, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
+- **DPO console -> Apps -> Widget setup** configures a website's widget: audiences, appearance, missing labels, cookies to clear, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
 - **Anonymous visitor retention:** the DPO may set a number of days without activity (at least 365; blank, the default, keeps everything). A daily job then deletes those visitors and their consent records for good. Visitors copied to a user, under a legal hold, or tied to a grievance, open rights request or unresolved breach are kept; audit entries stay.
 - **Dashboard:** the Data Principals count no longer includes anonymous visitors, which are shown separately.
 - **Signed-in users:** the website's backend calls the new client function `issue_widget_token` and its page passes the token to the widget. The visitor's choices are then copied to the user, without a prompt, for the purposes the DPO paired; only unanswered purposes are asked. Copying never switches on something the user had switched off. Apps with their own interface can use `transfer_visitor_consent`. Both need the `WRITE` scope.
@@ -28,7 +32,7 @@
 
 **Apps and purposes**
 - **App types and web addresses:** the administrator marks each App as website, mobile or other, and lists a website's addresses.
-- **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> App Purposes**); a website may have a visitor link and a signed-in link, with matching purposes paired. A linked App reads and records only those purposes. An App with no link behaves as before.
+- **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> Apps**); a website may have a visitor link and a signed-in link, with matching purposes paired. A linked App reads and records only those purposes. An App with no link behaves as before.
 - **One ID per persona (affects all integrations):** recording consent is now refused (`409`) when the ID holds a current "yes" under another active policy. Before, the earlier consent was silently switched off.
 - **Purge requests** also go to every App linked to the purpose. **Compliance Enforcement -> Close by App** closes an App's open requests for a purpose in one step, with a note; requests under a legal hold stay open.
 

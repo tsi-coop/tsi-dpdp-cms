@@ -6,8 +6,10 @@
 <title>Hosted Consent Widget Demo</title>
 <link rel="stylesheet" href="site.css">
 
-<!-- The whole integration: one script tag, served by the CMS. -->
-<script src="{{CMS_URL}}/widget/v1/consent.js" data-app-id="{{APP_ID}}" defer></script>
+<!-- The whole integration: one script tag, served by the CMS.
+     PASTE YOUR EMBED CODE HERE, replacing the line below. Get it from the console: DPO -> Apps -> your website App ->
+     Widget setup -> Embed code -> Copy. Paste the same tag into privacy.html. -->
+<script src="http://localhost:8080/widget/v1/consent.js" data-app-id="b0eb00ee-e72f-4472-aac8-0a0387c66fd0" defer></script>
 
 <!-- Test scripts, each held back until its purpose may run. Replace the ids with purposes your App is linked to. -->
 <script type="text/plain" data-consent-category="purpose_site_essential" src="gated/essential.js"></script>
@@ -18,7 +20,8 @@
 <body>
 <h1>Example website</h1>
 <p>This page needs no backend and no API key. Its only link to TSI DPDP CMS is the widget's script tag.</p>
-<p><a href="signin.html">Sign in</a> (mock; only when the example server has the App's key)</p>
+<p id="setup-note" class="hidden-note" hidden>The widget is not set up yet: paste your embed code over the script tag in the <code>&lt;head&gt;</code> of this page (see README).</p>
+<p id="signin-link" hidden><a href="signin.html">Sign in</a> (mock; offered only by the example server when it has the App's key)</p>
 <table>
   <thead><tr><th>Test script</th><th>Purpose</th><th>State</th></tr></thead>
   <tbody>

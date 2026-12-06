@@ -148,7 +148,7 @@ async function run() {
   check(await login(env.DPO_EMAIL), 'the DPO signs in');
   await open(CMS + '/console/dpo/apps.html');
   await page.until(`!!document.querySelector('[data-edit="${appId}"]')`);
-  check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Not active'`), 'App Purposes shows the widget as not active');
+  check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Not active'`), 'The Apps page shows the widget as not active');
   await click(`[data-edit="${appId}"]`);
   await page.until('!!document.querySelector("[data-policy=visitor]")');
   await set('[data-policy=visitor]', env.POLICY_ID);
@@ -160,7 +160,7 @@ async function run() {
   await click('#save-link');
   await page.until(`document.querySelector('#app-rows').textContent.includes(${JSON.stringify(env.POLICY_ID)})`);
   await click(`a[href="widget.html?app=${appId}"]`);
-  check(await page.until(`document.querySelector('#page-title')?.textContent.includes(${JSON.stringify(APP_NAME)})`), 'the setup page opens from App Purposes');
+  check(await page.until(`document.querySelector('#page-title')?.textContent.includes(${JSON.stringify(APP_NAME)})`), 'the setup page opens from the Apps page');
   check((await text('#status')) === 'Not active', 'and says the widget is not active');
   check((await text('#audiences')).includes(env.POLICY_ID), 'it shows the linked policy');
   const pairs = await text('#audiences');
@@ -249,7 +249,7 @@ async function run() {
   check(snippet === `<script src="${CMS}/widget/v1/consent.js" data-app-id="${appId}" defer></script>`, 'the script tag is for this CMS and App', snippet);
   await shot('console-widget-active');
   await open(CMS + '/console/dpo/apps.html');
-  check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Active'`), 'App Purposes shows it as active');
+  check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Active'`), 'The Apps page shows it as active');
 
   section('The website');
   const server = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/integration/website-widget/server.py');
@@ -271,7 +271,7 @@ async function run() {
       `the ${role} sees visitors (${visitors}) apart from data principals (${people})`, [await text('#metric-visitors'), await text('#metric-principals')]);
   }
   await shot('console-dashboard');
-  check(await page.js('!document.querySelector(\'a[href="apps.html"]\')'), 'the Operator has no App Purposes link');
+  check(await page.js('!document.querySelector(\'a[href="apps.html"]\')'), 'the Operator has no Apps link');
   await open(CMS + '/console/dpo/widget.html?app=' + appId);
   check(await page.until('location.pathname.endsWith("dashboard.html")'), 'and is sent back from the setup page');
 

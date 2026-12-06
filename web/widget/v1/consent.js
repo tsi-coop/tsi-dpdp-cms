@@ -62,7 +62,7 @@
     turn: 0,            // changes when who is asking changes: answers still on their way are then discarded
     epoch: 0,           // changes when a saved copy is thrown away
     dismissed: false,   // the message for a child has been closed on this page
-    cfg: null,          // {audiences, branding, cleanup, policy}
+    cfg: null,          // {audiences, branding, cleanup, policy, powered_by}
     ready: false,       // true once gated scripts may be judged
     lang: null,
     ran: {},            // purposes whose scripts this page has started
@@ -429,7 +429,7 @@
       }
       if (a.status !== 200) return false;
       var d = a.data;
-      state.cfg = { audiences: d.audiences, branding: d.branding || {}, cleanup: d.cleanup || {}, policy: d.policy || null };
+      state.cfg = { audiences: d.audiences, branding: d.branding || {}, cleanup: d.cleanup || {}, policy: d.policy || null, powered_by: d.powered_by || '' };
       write(mode === 'user' ? USER_CACHE_KEY : CACHE_KEY, state.cfg);
       if (mode === 'waiting') return true;
       // A save was recorded while this was on its way: what it says about the choices may be out of date.
@@ -658,7 +658,8 @@
       '.foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px;flex-wrap:wrap}',
       '.gear{position:fixed;z-index:2147482999;bottom:12px;left:12px;font-size:13px;box-shadow:0 2px 10px rgba(0,0,0,.2)}',
       '.toast{position:fixed;z-index:2147483002;top:12px;left:50%;transform:translateX(-50%);background:#222;color:#fff;border-radius:6px;padding:8px 14px;font-size:13px}',
-      '.notice{white-space:pre-line}'
+      '.notice{white-space:pre-line}',
+      '.by{margin-top:10px;font-size:11px;color:#666;text-align:end}'
     ].join('\n');
   }
 
@@ -791,6 +792,12 @@
     return url && url.indexOf('https://') === 0 ? el('img', { src: url, alt: '', 'class': 'logo' }) : null;
   }
 
+  /** The CMS's brand (BRAND_NAME), as its settings give it. */
+  function poweredBy() {
+    var name = state.cfg.powered_by;
+    return name ? el('p', { 'class': 'by', lang: 'en', dir: 'ltr', text: 'Powered by ' + name }) : null;
+  }
+
   function drawBar(s) {
     var b = block(), position = (state.cfg.branding || {}).position;
     if (['bottom', 'bottom-left', 'bottom-right'].indexOf(position) < 0) position = 'bottom';
@@ -810,7 +817,8 @@
         el('button', { type: 'button', id: 'accept', text: button('accept_all'), onclick: function () { bulk('accept_all'); } }),
         el('button', { type: 'button', id: 'essential', text: button('reject_all_non_essential'), onclick: function () { bulk('essential_only'); } }),
         manage
-      ])
+      ]),
+      poweredBy()
     ]);
   }
 
@@ -872,7 +880,8 @@
       el('div', { 'class': 'foot' }, [
         el('button', { type: 'button', 'class': 'plain', id: 'close', text: words('close'), onclick: function () { closeCentre(); render(); restoreFocus(); } }),
         choosable().length ? el('button', { type: 'button', id: 'save', text: button('save_preferences'), onclick: savePreferences }) : null
-      ])
+      ]),
+      poweredBy()
     ]));
     var shade = el('div', { 'class': 'shade', onclick: function (e) { if (e.target === shade) { closeCentre(); render(); restoreFocus(); } } }, [content]);
     ui.boxSlot.textContent = '';

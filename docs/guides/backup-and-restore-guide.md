@@ -14,7 +14,7 @@ After following it you will have:
 3. a nightly schedule, with a copy stored off the server,
 4. (optional) an encrypted copy of your keys, so you can rebuild from nothing.
 
-It takes about 20 minutes. The scripts are in the [`backup/`](../../backup/) folder and work with the standard Docker install. For hardening the rest of the server, see the [Production Deployment Guide](production-deployment-guide.md).
+It takes about 20 minutes. The scripts are in the [`scripts/`](../../scripts/) folder and work with the standard Docker install. For hardening the rest of the server, see the [Production Deployment Guide](production-deployment-guide.md).
 
 **Before you start**, check that:
 
@@ -26,7 +26,7 @@ It takes about 20 minutes. The scripts are in the [`backup/`](../../backup/) fol
 ## Step 1: Take your first backup
 
 ```bash
-./backup/backup.sh
+./scripts/backup.sh
 ```
 
 You should see something like this:
@@ -60,7 +60,7 @@ Your backup files are in `~/tsi-dpdp-cms-backups/`:
 A backup you have never restored is only a guess. This check is safe: it restores into a temporary database and throws it away. **Your live system is not touched.**
 
 ```bash
-./backup/restore.sh ~/tsi-dpdp-cms-backups/tsi_dpdp_cms_<date>.sql.gz
+./scripts/restore.sh ~/tsi-dpdp-cms-backups/tsi_dpdp_cms_<date>.sql.gz
 ```
 
 Replace `<date>` with the real file name (type `~/tsi-dpdp-cms-backups/` and press Tab to complete it). It takes under a minute. A good result ends like this:
@@ -88,10 +88,10 @@ Right now the backups sit on the same server as the system. If that server is lo
 1. Create your settings file:
 
    ```bash
-   cp backup/backup.env.example backup/backup.env
+   cp scripts/backup.env.example scripts/backup.env
    ```
 
-2. Open `backup/backup.env` in an editor and change this line (remove the `#` at the start):
+2. Open `scripts/backup.env` in an editor and change this line (remove the `#` at the start):
 
    ```bash
    BACKUP_DEST_DIR=/mnt/nas/tsi-dpdp-cms
@@ -99,7 +99,7 @@ Right now the backups sit on the same server as the system. If that server is lo
 
    The folder must already exist. If it is a network drive, make sure it is mounted.
 
-3. Run `./backup/backup.sh` again. The warning disappears, and the files now appear in both places.
+3. Run `./scripts/backup.sh` again. The warning disappears, and the files now appear in both places.
 
 Old backups are deleted automatically after 14 days. Change `RETENTION_DAYS` in the same file if you want longer.
 
@@ -114,7 +114,7 @@ crontab -e
 Add this line at the bottom (change the path to your project folder), then save:
 
 ```
-0 2 * * * /path/to/tsi-dpdp-cms/backup/backup.sh >> /path/to/backup.log 2>&1
+0 2 * * * /path/to/tsi-dpdp-cms/scripts/backup.sh >> /path/to/backup.log 2>&1
 ```
 
 This runs the backup at 2 AM every day and writes what happened to `backup.log`.
@@ -141,7 +141,7 @@ This step puts both into one encrypted file, which is only useful to someone who
 
 2. **Copy that passphrase into your password manager now.** Keep it somewhere other than the backups. If you lose it, the encrypted file cannot be opened by anyone.
 
-3. In `backup/backup.env`, set:
+3. In `scripts/backup.env`, set:
 
    ```bash
    INCLUDE_SECRETS=true
@@ -151,7 +151,7 @@ This step puts both into one encrypted file, which is only useful to someone who
 
    `KEYSTORE_FILE` is the keystore file on the server (the one your configuration points `TSI_KEYSTORE_PATH` at). If you are only evaluating and have no keystore yet, leave that line out: the backup will warn you and carry on.
 
-4. Run `./backup/backup.sh`. A third file, `tsi_dpdp_cms_secrets_<date>.tar.gz.enc`, now appears next to the others.
+4. Run `./scripts/backup.sh`. A third file, `tsi_dpdp_cms_secrets_<date>.tar.gz.enc`, now appears next to the others.
 
 If you turn on `INCLUDE_SECRETS` without a passphrase, the script refuses to run rather than saving your keys unprotected.
 
@@ -164,12 +164,11 @@ If you turn on `INCLUDE_SECRETS` without a passphrase, the script refuses to run
 This **replaces everything** currently in the system. Use it only for real recovery.
 
 ```bash
-docker compose stop jetty_app
-./backup/restore.sh ~/tsi-dpdp-cms-backups/tsi_dpdp_cms_<date>.sql.gz --live
-docker compose restart jetty_app
+./scripts/restore.sh ~/tsi-dpdp-cms-backups/tsi_dpdp_cms_<date>.sql.gz --live
+docker compose start jetty_app
 ```
 
-The script asks you to type `RESTORE` before it does anything. If a reports archive with the same date is next to the database file, it is restored too, and the old reports are moved into a `.pre-restore-<time>` folder, not deleted.
+The script asks you to type `RESTORE` before it does anything. It then stops the application, saves a copy of the current database, and restores. If the restore fails, the database is left as it was. The application stays stopped until you start it. If a reports archive with the same date is next to the database file, it is restored too, and the old reports are moved into a `.pre-restore-<time>` folder, not deleted.
 
 After it finishes, sign in and check that recent consents and policies are there.
 
@@ -183,7 +182,7 @@ After it finishes, sign in and check that recent consents and policies are there
 
 ```bash
 BACKUP_PASSPHRASE_FILE=~/.tsi-backup-passphrase \
-  ./backup/restore.sh --extract-secrets tsi_dpdp_cms_secrets_<date>.tar.gz.enc /tmp/recovered
+  ./scripts/restore.sh --extract-secrets tsi_dpdp_cms_secrets_<date>.tar.gz.enc /tmp/recovered
 ```
 
 If your passphrase file is gone, leave out the first line and it will ask you to type the passphrase instead.
@@ -196,12 +195,12 @@ You then have `/tmp/recovered/.env` and `/tmp/recovered/keystore.p12`. Nothing i
 
 | I want to... | Run |
 |---|---|
-| Take a backup now | `./backup/backup.sh` |
-| Check a backup works (safe) | `./backup/restore.sh <backup>.sql.gz` |
-| Recover into the live system | `./backup/restore.sh <backup>.sql.gz --live` |
-| Get my keys back | `./backup/restore.sh --extract-secrets <file>.enc <folder>` |
+| Take a backup now | `./scripts/backup.sh` |
+| Check a backup works (safe) | `./scripts/restore.sh <backup>.sql.gz` |
+| Recover into the live system | `./scripts/restore.sh <backup>.sql.gz --live` |
+| Get my keys back | `./scripts/restore.sh --extract-secrets <file>.enc <folder>` |
 
-Every setting and what it does: [`backup/README.md`](../../backup/README.md).
+Every setting and what it does: [`scripts/README.md`](../../scripts/README.md).
 
 ## Common problems
 
@@ -210,5 +209,5 @@ Every setting and what it does: [`backup/README.md`](../../backup/README.md).
 | `BACKUP_DEST_DIR ... does not exist` | The drive is not mounted, or the path is wrong. Mount it and retry. |
 | `Decryption failed` | Wrong passphrase, or the file is damaged. Try a different day's file. |
 | `DB_ENCRYPTION_KEY not found` | Put it in `.env`, or run `export DB_ENCRYPTION_KEY=<the key>` first. It must be the key the data was encrypted with. |
-| `role "..." does not exist` | You are using a different database user than the backup was taken with. Set `POSTGRES_USER` in `backup/backup.env` to the original user. |
+| `role "..." does not exist` | You are using a different database user than the backup was taken with. Set `POSTGRES_USER` in `scripts/backup.env` to the original user. |
 | Backup works by hand but not from cron | Cron has a minimal environment. Use full paths everywhere, and check `backup.log`. |

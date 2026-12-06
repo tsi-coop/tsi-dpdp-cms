@@ -461,6 +461,8 @@ instructions say so.
 
 **Branding:** logo (`https` URL), accent colour (hex only), banner position, privacy page link. Stored on the
 server and validated there; rendered as text, never as HTML.
+The banner and the preference centre also show "Powered by" with the deployment's brand (`BRAND_NAME`), which the
+DPO cannot change. The words are in English in every language.
 
 ## 11. Console Screens
 

@@ -7,12 +7,16 @@
 # copied to a destination directory (NAS mount, external drive, ...). Run it
 # manually or from your own cron/systemd - this script installs no scheduler.
 #
-# Usage:  ./backup/backup.sh
-# Config: environment variables, or backup/backup.env (auto-loaded if present).
+# Usage:  ./scripts/backup.sh
+# Config: environment variables, or scripts/backup.env (auto-loaded if present).
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ ! -f "$SCRIPT_DIR/backup.env" ] && [ -f "$SCRIPT_DIR/../backup/backup.env" ]; then
+  echo "ERROR: settings are still in backup/backup.env. Move that file to scripts/backup.env." >&2
+  exit 1
+fi
 if [ -f "$SCRIPT_DIR/backup.env" ]; then
   set -a
   # shellcheck disable=SC1091

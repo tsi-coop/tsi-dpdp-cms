@@ -48,7 +48,7 @@ These are not enforced by the CMS. Each needs a named owner and evidence.
 | TLS to the CMS | The application is reached over HTTPS only | | | |
 | TLS to the database | Enforced by the application in production (`sslmode=require`); a database without SSL is refused | | | |
 | Restricted database access | Only the application and named administrators can connect; the database port is not public | | | |
-| Restore rehearsal | A backup is restored to a scratch database and verified (`backup/restore.sh`) | | | |
+| Restore rehearsal | A backup is restored to a scratch database and verified (`scripts/restore.sh`) | | | |
 
 The [production deployment guide](../guides/production-deployment-guide.md) shows how to set each of these up.
 

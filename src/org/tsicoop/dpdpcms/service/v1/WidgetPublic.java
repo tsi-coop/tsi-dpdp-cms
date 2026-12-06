@@ -279,6 +279,7 @@ public final class WidgetPublic {
         JSONObject out = new JSONObject();
         out.put("audiences", c.widget.audiences);
         out.put("branding", c.widget.branding);
+        out.put("powered_by", BrandConfig.name());
         out.put("cleanup", c.widget.cleanup);
         if (c.notice != null) {
             JSONObject policy = new JSONObject();

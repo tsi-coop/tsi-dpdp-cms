@@ -898,6 +898,7 @@ class WidgetDbTest {
                 "labels", body("en", body("buttons", body("accept_all", "Haan"))), "anonymous_retention_days", 400);
         JSONObject shown = ok(200, widget(ask, staff(s.org.dpo)));
         assertEquals("#123456", ((JSONObject) shown.get("branding")).get("accent_color"));
+        assertEquals(org.tsicoop.dpdpcms.framework.BrandConfig.name(), shown.get("powered_by"));
         JSONObject content = (JSONObject) ((JSONObject) shown.get("policy")).get("content");
         assertEquals(3, ((JSONArray) ((JSONObject) content.get("en")).get("data_processing_purposes")).size());
         assertTrue(content.get("en").toString().contains("Haan"));

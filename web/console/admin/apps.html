@@ -387,9 +387,9 @@
         `;
 
         row.innerHTML = `
-            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">${esc(app.name) || 'N/A'}<div class="text-xs font-normal text-gray-400">${esc(app.app_type)}</div></td>
-            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${esc(getFiduciaryName(app.fiduciary_id))}</td>
-            <td class="px-4 py-3 text-sm text-gray-600">${esc(app.processing_purpose) || 'N/A'}</td>
+            <td class="px-4 py-3 text-sm font-medium text-gray-900 break-words">${esc(app.name) || 'N/A'}<div class="text-xs font-normal text-gray-400">${esc(app.app_type)}</div></td>
+            <td class="px-4 py-3 text-sm text-gray-600 break-words">${esc(getFiduciaryName(app.fiduciary_id))}</td>
+            <td class="px-4 py-3 text-sm text-gray-600">${esc(app.processing_purposes) || 'N/A'}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${app.dpa_reference || 'N/A'}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">${createStatusBadge(app.status)}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">

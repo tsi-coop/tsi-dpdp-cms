@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """
 Server for the hosted consent widget example. The public pages need no API key: they talk to the CMS only through the
-widget script. The server fills the CMS address and App ID into the pages and sends a strict Content Security Policy,
-the way a careful website would.
+widget script. The pages also work as plain static files (paste the embed code, no server needed; see the README). This
+server is the stricter variant: it fills the CMS address and App ID into the pages' embed code and sends a strict
+Content Security Policy, the way a careful website would.
 
 Given the App's API key, and only when listening on this machine alone, it also has a mock sign-in: anyone may sign in
 under any name, and the server then asks the CMS for that user's widget token. A real website asks only for the user it
 has authenticated.
 
 Env:
-    CMS_URL   public address of the CMS, e.g. http://localhost:8080   (required)
-    APP_ID    the website App's ID                                    (required)
+    CMS_URL   public address of the CMS, e.g. http://localhost:8080   (optional)
+    APP_ID    the website App's ID                                    (optional)
+    Both default to the embed code pasted into index.html.
     PORT      default 3555
     HOST      default 127.0.0.1 (localhost only)
     API_KEY, API_SECRET   optional; the App's key, for the mock sign-in. It stays on the server.
@@ -96,7 +98,7 @@ class Handler(BaseHTTPRequestHandler):
         if not name or (not SIGN_IN and name in ("signin.html", "account.html", "account.js")):
             self.send_error(404)
             return
-        values = {"CMS_URL": CMS, "APP_ID": APP_ID}
+        values = {}
         if name == "account.html":
             user = self.signed_in()
             if not user:
@@ -112,6 +114,8 @@ class Handler(BaseHTTPRequestHandler):
         f = ROOT / name
         body = f.read_bytes()
         if f.suffix == ".html":
+            # The pages carry the embed code with placeholders; this server fills in the real address and App ID.
+            body = body.replace(b"https://cms.example.com", CMS.encode()).replace(b"YOUR-APP-ID", APP_ID.encode())
             for key, value in values.items():
                 body = body.replace(("{{" + key + "}}").encode(), value.encode())
         self.send_response(200)
@@ -119,13 +123,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Content-Security-Policy", policy())
         self.send_header("X-Content-Type-Options", "nosniff")
+        if SIGN_IN:
+            self.send_header("X-Demo-Signin", "1")     # lets index.html show the mock sign-in link
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
 
 
+def embed_from_index():
+    """The CMS address and App ID in the embed code pasted into index.html, or ("", "") while it is still the placeholder."""
+    for tag in re.findall(r"<script\b[^>]*>", (ROOT / "index.html").read_text()):
+        src = re.search(r"""\ssrc\s*=\s*["']?(https?://[^"'\s>]+?)/widget/v1/consent\.js""", tag)
+        app = re.search(r"""\sdata-app-id\s*=\s*["']?([0-9a-fA-F-]{36})""", tag)
+        if src and app:
+            return src.group(1), app.group(1)
+    return "", ""
+
+
 if __name__ == "__main__":
+    if not CMS and not APP_ID:
+        CMS, APP_ID = embed_from_index()       # no env needed: use the embed code pasted into index.html
     if not re.fullmatch(r"https?://[^\s\"'<>;]+", CMS) or not re.fullmatch(r"[0-9a-fA-F-]{36}", APP_ID):
-        sys.exit("Set CMS_URL (http or https address) and APP_ID (the App's ID).")
+        sys.exit("No embed code found. Paste the embed code from the console (DPO -> Apps -> Widget setup -> Embed code)\n"
+                 "over the <script> line in index.html and privacy.html, then run this again. Or set CMS_URL and APP_ID.")
     print(f"Example website on http://localhost:{PORT}  (CMS: {CMS}, App: {APP_ID})")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

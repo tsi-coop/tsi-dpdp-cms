@@ -315,13 +315,13 @@ You can now remove or change `TSI_BOOTSTRAP_TOKEN`. It is only checked until the
 Do this on day one, not later. It takes about 20 minutes, and the [Backup and Restore Guide](backup-and-restore-guide.md) walks you through it step by step. In short:
 
 ```bash
-./backup/backup.sh                              # take a backup now
-./backup/restore.sh <the-backup-file>.sql.gz    # prove it can be restored (safe, touches nothing live)
+./scripts/backup.sh                              # take a backup now
+./scripts/restore.sh <the-backup-file>.sql.gz    # prove it can be restored (safe, touches nothing live)
 ```
 
 Then schedule it nightly, store a copy off the server, and keep an encrypted copy of your `.env` and keystore. All three are explained in that guide.
 
-*Database on a different server:* `backup/backup.sh` backs up the database in Docker only. Use the `pg_dump` approach in [Binary Step 6](#step-6-set-up-backups) with `-h <db-host>`, or your provider's managed snapshots plus a `pg_dump` copy.
+*Database on a different server:* `scripts/backup.sh` backs up the database in Docker only. Use the `pg_dump` approach in [Binary Step 6](#step-6-set-up-backups) with `-h <db-host>`, or your provider's managed snapshots plus a `pg_dump` copy.
 
 > **Checkpoint:** the restore check ends with `Verification complete - backup is restorable.`
 
@@ -425,7 +425,7 @@ Start the application as in Step 3. Check the log for `Service started in produc
 
 ### Step 6: Set up backups
 
-The scripts in `backup/` are written for Docker. On a Binary install, use the same ideas with the commands below. Save this as `/opt/tsi-backup/backup.sh`:
+The backup scripts in `scripts/` are written for Docker. On a Binary install, use the same ideas with the commands below. Save this as `/opt/tsi-backup/backup.sh`:
 
 ```bash
 #!/bin/bash
@@ -464,7 +464,7 @@ The scripts in `db/` run automatically only when the database is first created. 
 
 **Docker**
 
-1. Back up first: `./backup/backup.sh`
+1. Back up first: `./scripts/backup.sh`
 2. Pull the new image and restart:
 
    ```bash
@@ -484,7 +484,7 @@ The scripts in `db/` run automatically only when the database is first created. 
 
 ### Upgrading to the personas release (after v0.6.2)
 
-Back up, stop the application (leave the database running), apply `db/29` to `db/34` in order (each safe to run again), then deploy the new version:
+Back up, stop the application (leave the database running), apply `db/29` to `db/34` in order (each safe to run again), then deploy the new version. On a Docker install, `./scripts/db-migrate.sh 29` does the first three steps ([scripts](../../scripts/README.md)). By hand:
 
 ```bash
 set -a; source .env; set +a
@@ -499,7 +499,7 @@ If the old version recorded consent after `db/30` ran, run `db/30` again once th
 
 Afterwards each DPO should:
 
-- if purposes are to be limited per App, have the platform administrator set each App's type (and web addresses for websites), then link it under **DPO console -> App Purposes**. Existing Apps are type `other`, unlinked, and behave as before. `db/31` gives the built-in DPO role the permission `apps:link`; add it yourself to any custom role that should link Apps. Likewise `db/33` gives `widget:read` and `widget:write` to the built-in DPO role and `widget:read` to Operator. A website's widget is set up under **App Purposes -> Widget setup**; anonymous visitors are deleted only where a DPO sets a retention period there;
+- if purposes are to be limited per App, have the platform administrator set each App's type (and web addresses for websites), then link it under **DPO console -> Apps**. Existing Apps are type `other`, unlinked, and behave as before. `db/31` gives the built-in DPO role the permission `apps:link`; add it yourself to any custom role that should link Apps. Likewise `db/33` gives `widget:read` and `widget:write` to the built-in DPO role and `widget:read` to Operator. A website's widget is set up under **Apps -> Widget setup**; anonymous visitors are deleted only where a DPO sets a retention period there;
 - open **Settings -> Personas** and check the list: it holds the defaults and every persona already used in that organisation's policies, including any misspelt ones;
 - run a compliance check, then open **Compliance Enforcement -> Overdue Retention**. It lists purposes that were already past their corrected retention date. No purge is raised for them until the DPO confirms.
 

@@ -5,26 +5,28 @@
 # the database encryption key, runs sanity checks, then discards it. The live
 # deployment is never touched. Use it as a periodic restore drill.
 #
-# --live: restores into the real running database (DROPs and recreates objects;
-# the reports volume, if an archive is found/given, is moved aside into
-# '.pre-restore-<ts>' and replaced). Requires typed confirmation.
+# --live: restores into the real running database, after typed confirmation. It
+# stops the application, backs up the current state, then replaces the 'public'
+# schema with the backup in one transaction, so tables added since (for example by
+# a migration) are removed, and a failure leaves the database as it was. Database
+# settings are kept. The reports volume, if an archive is found/given, is moved
+# aside into '.pre-restore-<ts>' and replaced. The application is left stopped.
 #
 # --extract-secrets <bundle.tar.gz.enc> <dir>: decrypts the secrets bundle into <dir>
 # (.env, keystore.p12). Never overwrites anything in the live deployment.
 #
 # Usage:
-#   ./backup/restore.sh <backup.sql.gz> [exports.tar.gz] [--live]
-#   ./backup/restore.sh --extract-secrets <bundle.tar.gz.enc> <dir>
+#   ./scripts/restore.sh                      lists the backups
+#   ./scripts/restore.sh <backup.sql[.gz]> [exports.tar.gz] [--live]
+#   ./scripts/restore.sh --extract-secrets <bundle.tar.gz.enc> <dir>
 #
-# DB_ENCRYPTION_KEY (env var, backup/backup.env, the repo .env, or the running app container) must be
+# DB_ENCRYPTION_KEY (env var, scripts/backup.env, the repo .env, or the running app container) must be
 # found: it is re-applied as the database's app.enc_key, which pg_dump does not carry over.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [ -f "$SCRIPT_DIR/backup.env" ]; then
-  set -a; source "$SCRIPT_DIR/backup.env"; set +a
-fi
+source "$SCRIPT_DIR/db-common.sh" # also loads backup.env
 
 DB_CONTAINER="${DB_CONTAINER:-tsi_dpdp_cms_db}"
 POSTGRES_DB="${POSTGRES_DB:-tsi_cms}"
@@ -33,7 +35,6 @@ POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:15-alpine}"
 EXPORTS_VOLUME="${EXPORTS_VOLUME:-tsi-dpdp-cms_tsi_reports_data}"
 
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
-die() { echo "ERROR: $*" >&2; exit 1; }
 
 # ---- secrets extraction mode ----
 if [ "${1:-}" = "--extract-secrets" ]; then
@@ -58,9 +59,16 @@ for arg in "$@"; do
     *) BACKUP_FILE="$arg" ;;
   esac
 done
-[ -n "$BACKUP_FILE" ] && [ -f "$BACKUP_FILE" ] || die "Usage: $0 <backup.sql.gz> [exports.tar.gz] [--live]"
+if [ $# -eq 0 ]; then
+  echo "Usage: $0 <backup.sql[.gz]> [exports.tar.gz] [--live]"
+  echo "Backups in $BACKUP_DIR (newest first):"
+  ls -1t "$BACKUP_DIR"/*.sql "$BACKUP_DIR"/*.sql.gz 2>/dev/null || echo "  none"
+  exit 0
+fi
+[ -n "$BACKUP_FILE" ] && [ -f "$BACKUP_FILE" ] || die "Usage: $0 <backup.sql[.gz]> [exports.tar.gz] [--live]"
 [ -z "$UPLOADS_FILE" ] || [ -f "$UPLOADS_FILE" ] || die "exports file '$UPLOADS_FILE' not found."
-gzip -t "$BACKUP_FILE" || die "'$BACKUP_FILE' is not a valid gzip file."
+read_backup() { case "$BACKUP_FILE" in *.gz) gunzip -c "$BACKUP_FILE" ;; *) cat "$BACKUP_FILE" ;; esac; }
+read_backup | tail -n 10 | grep 'PostgreSQL database dump complete' >/dev/null || die "'$BACKUP_FILE' is not a complete database dump."
 
 # Pick up the matching exports archive next to the dump.
 if [ -z "$UPLOADS_FILE" ]; then
@@ -104,21 +112,33 @@ run_checks() {
 }
 
 if [ "$MODE" = "--live" ]; then
-  echo "!! This will DROP and RECREATE all objects in the LIVE '$POSTGRES_DB' database in '$DB_CONTAINER'"
+  require_db
+  # The running container knows the real names; backup.env or the defaults may not match them.
+  POSTGRES_DB="$DB_NAME"
+  POSTGRES_USER="$(docker exec "$DB_CONTAINER" printenv POSTGRES_USER)"
+  echo "!! This REPLACES the LIVE '$POSTGRES_DB' database in '$DB_CONTAINER'"
   echo "!! using: $BACKUP_FILE"
+  echo "!! EVERYTHING written to the database since that backup is removed. The current state is backed up first."
   if [ -n "$UPLOADS_FILE" ]; then
     echo "!! It will also REPLACE the contents of volume '$EXPORTS_VOLUME' with: $UPLOADS_FILE"
     echo "!! (current contents are moved to '.pre-restore-<timestamp>' inside the volume, not deleted)"
   else
     echo "!! No exports archive found/given - volume '$EXPORTS_VOLUME' is left untouched."
   fi
-  echo "!! Consider 'docker compose stop jetty_app' first so nothing writes mid-restore."
-  read -r -p "Type RESTORE to continue: " CONFIRM
-  [ "$CONFIRM" = "RESTORE" ] || { echo "Aborted."; exit 1; }
-  docker inspect -f '{{.State.Running}}' "$DB_CONTAINER" >/dev/null 2>&1 || die "container '$DB_CONTAINER' is not running."
+  echo "!! The application is stopped and stays stopped."
+  confirm "" RESTORE
+
+  stop_app
+  take_backup before_restore
 
   log "Restoring into live database '$POSTGRES_DB'..."
-  gunzip -c "$BACKUP_FILE" | docker exec -i "$DB_CONTAINER" psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -q >/dev/null
+  { echo 'SET client_min_messages = warning;'
+    echo 'DROP SCHEMA public CASCADE;'
+    echo 'CREATE SCHEMA public AUTHORIZATION pg_database_owner;'
+    echo "COMMENT ON SCHEMA public IS 'standard public schema';"
+    echo 'GRANT USAGE ON SCHEMA public TO PUBLIC;'
+    read_backup
+  } | db_psql -q --single-transaction >/dev/null || die "restore failed and was rolled back; the database is unchanged."
   apply_enc_key "$DB_CONTAINER" "$POSTGRES_DB" "$POSTGRES_USER"
   run_checks "$DB_CONTAINER" "$POSTGRES_DB" "$POSTGRES_USER"
 
@@ -136,7 +156,8 @@ if [ "$MODE" = "--live" ]; then
     docker run --rm -v "${EXPORTS_VOLUME}:/data" -v "${UDIR}:/backup:ro" alpine tar xzf "/backup/${UBASE}" -C /data
     docker run --rm -v "${EXPORTS_VOLUME}:/data:ro" alpine sh -c 'echo "  files in volume: $(find /data -type f -not -path "/data/.pre-restore-*" | wc -l)"'
   fi
-  log "Live restore complete. Restart the app: docker compose restart jetty_app"
+  log "Live restore complete. The application is STOPPED. State before this restore: $SAVED_BACKUP"
+  log "If the backup matches the deployed version: docker compose start jetty_app. If it is older, deploy the older image first."
 else
   CHK="tsi_dpdp_cms_restore_check"
   docker rm -f "$CHK" >/dev/null 2>&1 || true
@@ -154,7 +175,7 @@ else
   sleep 2
 
   log "Restoring '$BACKUP_FILE' into it..."
-  gunzip -c "$BACKUP_FILE" | docker exec -i "$CHK" psql -U "$POSTGRES_USER" -d verify -v ON_ERROR_STOP=1 -q >/dev/null
+  read_backup | docker exec -i "$CHK" psql -U "$POSTGRES_USER" -d verify -v ON_ERROR_STOP=1 -q >/dev/null
   apply_enc_key "$CHK" verify "$POSTGRES_USER"
   run_checks "$CHK" verify "$POSTGRES_USER"
 

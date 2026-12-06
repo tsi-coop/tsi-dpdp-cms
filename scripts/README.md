@@ -1,10 +1,28 @@
-# Backup and restore
+# Scripts: migration, backup and restore (Docker installs)
+
+| Script | What it does |
+|---|---|
+| `db-migrate.sh <number>` | Lists the migrations from that number on and asks (type `MIGRATE`), stops the application, backs up the database, applies them in order and stops at the first error. Leaves the application stopped. `--yes` skips the question. Starts at 18 or later. |
+| `backup.sh` | Backs up the database, report files and, optionally, secrets |
+| `restore.sh` | Lists backups, proves one restores, restores it into the live system, or recovers secrets |
+| `db-common.sh` | Shared by the others; not run directly |
+
+The safety backups taken by `db-migrate.sh` and `restore.sh --live` go to `LOCAL_BACKUP_DIR` as `<database>_before_*.sql.gz`. They hold the database only, unencrypted: keep them private and delete them when no longer needed.
+
+Upgrading a source checkout to the personas release:
+
+```bash
+./scripts/db-migrate.sh 29
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build jetty_app
+```
+
+## Backup and restore
 
 Step-by-step walkthrough: [Backup and Restore Guide](../docs/guides/backup-and-restore-guide.md).
 
 Operational scripts for a Docker deployment. Nothing here runs automatically: run them yourself or from your own cron/systemd.
 
-## What gets backed up
+### What gets backed up
 
 | Item | File | Notes |
 |---|---|---|
@@ -14,10 +32,10 @@ Operational scripts for a Docker deployment. Nothing here runs automatically: ru
 
 Without `DB_ENCRYPTION_KEY` (in `.env`) the encrypted personal data in the database cannot be read, and without the keystore previously signed certificates cannot be re-verified. Back them up, but never store the passphrase with the backups.
 
-## Setup
+### Setup
 
 ```bash
-cp backup/backup.env.example backup/backup.env    # gitignored
+cp scripts/backup.env.example scripts/backup.env    # gitignored
 ```
 
 | Variable | Default | Description |
@@ -33,46 +51,45 @@ cp backup/backup.env.example backup/backup.env    # gitignored
 | `ENV_FILE` | `../.env` | `.env` to include |
 | `KEYSTORE_FILE` | unset | Host path of the file mounted at `TSI_KEYSTORE_PATH`. If unset, the keystore is not backed up and the script warns. |
 
-## Run
+### Run
 
 ```bash
-./backup/backup.sh
+./scripts/backup.sh
 ```
 
 Exits non-zero if the destination is missing (share not mounted), the DB container is down, or the passphrase is missing. Daily at 2 AM:
 
 ```
-0 2 * * * /path/to/tsi-dpdp-cms/backup/backup.sh >> /path/to/backup.log 2>&1
+0 2 * * * /path/to/tsi-dpdp-cms/scripts/backup.sh >> /path/to/backup.log 2>&1
 ```
 
-## Restore
+### Restore
 
 `DB_ENCRYPTION_KEY` is found automatically: from the environment, then `.env` in the repo root, then the running app container. `pg_dump` does not carry the database-level `app.enc_key` setting, so `restore.sh` re-applies it from this key.
 
-### Verify (default, safe)
+#### Verify (default, safe)
 
 Restores into a throwaway Postgres container, applies the key, prints table and row counts (`fiduciaries`, `data_principal`, `consent_policies`, `consent_records`, `audit_logs`, `breach_incidents`, `ropa_entries`, `webhook_deliveries`) and confirms `app.enc_key` is set, then discards the container. The live system is never touched.
 
 ```bash
-./backup/restore.sh /path/to/tsi_dpdp_cms_20261028_020000.sql.gz
+./scripts/restore.sh /path/to/tsi_dpdp_cms_20261028_020000.sql.gz
 ```
 
 The matching `..._exports_<ts>.tar.gz` next to the dump is picked up automatically.
 
-### Live restore (destructive)
+#### Live restore (destructive)
 
-Replaces all data in the live database after you type `RESTORE`. The reports volume's current contents are moved to `.pre-restore-<ts>` inside the volume, not deleted. Stop the app first, restart it after.
+After you type `RESTORE`, stops the application, backs up the current state, and replaces the database contents with the backup in one transaction: tables added since are removed, and a failure changes nothing. The reports volume's current contents are moved to `.pre-restore-<ts>` inside the volume, not deleted. The application is left stopped; start the version that matches the backup.
 
 ```bash
-docker compose stop jetty_app
-./backup/restore.sh /path/to/tsi_dpdp_cms_<ts>.sql.gz --live
-docker compose restart jetty_app
+./scripts/restore.sh /path/to/tsi_dpdp_cms_<ts>.sql.gz --live
+docker compose start jetty_app      # if the backup matches the deployed version
 ```
 
-### Recover the secrets
+#### Recover the secrets
 
 Decrypts into a directory you choose; it never overwrites anything live.
 
 ```bash
-BACKUP_PASSPHRASE_FILE=/path/to/passphrase ./backup/restore.sh --extract-secrets tsi_dpdp_cms_secrets_<ts>.tar.gz.enc /safe/dir
+BACKUP_PASSPHRASE_FILE=/path/to/passphrase ./scripts/restore.sh --extract-secrets tsi_dpdp_cms_secrets_<ts>.tar.gz.enc /safe/dir
 ```
