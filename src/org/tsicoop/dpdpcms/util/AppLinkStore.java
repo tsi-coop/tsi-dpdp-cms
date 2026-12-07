@@ -55,6 +55,7 @@ public final class AppLinkStore {
     public static String save(UUID appId, UUID fid, String appType, Object links, String actor, UUID loginUserId) throws SQLException {
         if (!(links instanceof JSONArray) || ((JSONArray) links).isEmpty()) return "'links' must name a policy and its purposes.";
         if ("website".equals(appType)) return "A website App takes its notice from the 'online_visitor' policy and has no purpose link.";
+        if ("walkin_desk".equals(appType)) return "A walk-in desk App uses the 'offline_visitor' policy and has no purpose link.";
         JSONArray given = (JSONArray) links;
         if (given.size() > 1) return "An App has one link.";
         PoolDB pool = new PoolDB(); Connection conn = null;
@@ -139,6 +140,25 @@ public final class AppLinkStore {
         if (removed > 0) new Audit().logEventAsync("APP", fid, Constants.SERVICE_TYPE_DPO_CONSOLE, loginUserId, "APP_LINK_REMOVED", "app=" + appId);
     }
 
+    /** A policy and its purposes as the console shows them, from a language block or the whole policy content. */
+    @SuppressWarnings("unchecked")
+    public static JSONObject summary(String policyId, String version, JSONObject content) {
+        JSONObject block = content != null && content.get("data_processing_purposes") == null && content.get("en") instanceof JSONObject ? (JSONObject) content.get("en") : content;
+        JSONObject c = new JSONObject();
+        c.put("policy_id", policyId); c.put("version", version); c.put("title", block == null ? null : block.get("title"));
+        JSONArray purposes = new JSONArray();
+        for (String id : PolicyBlock.purposeIds(block)) {
+            JSONObject source = PolicyBlock.purpose(block, id), one = new JSONObject();
+            one.put("id", id); one.put("name", source.get("name")); one.put("description", source.get("description"));
+            one.put("consent_based", LegalBasis.isConsent(source));
+            Object value = source.get("retention_duration_value"), unit = source.get("retention_duration_unit");
+            one.put("retention", value == null || unit == null ? source.get("retention_policy") : value + " " + String.valueOf(unit).toLowerCase());
+            purposes.add(one);
+        }
+        c.put("purposes", purposes);
+        return c;
+    }
+
     /**
      * links: each with its chosen purposes and the purposes the policy has gained since it was saved.
      * integrated: the App already has an API key in use, so a link takes effect on a running integration at once.
@@ -155,17 +175,8 @@ public final class AppLinkStore {
             for (Policy p : activePolicies(conn, fid)) policies.put(p.id, p);
             for (Policy p : policies.values()) {
                 if (PersonaRules.isVisitorPolicy(PersonaRules.personasOf(wrap(p.block)))) continue;
-                JSONObject c = new JSONObject();
-                c.put("policy_id", p.id); c.put("version", p.version); c.put("title", p.block == null ? null : p.block.get("title"));
+                JSONObject c = summary(p.id, p.version, p.block);
                 c.put("personas", array(PersonaRules.personasOf(wrap(p.block))));
-                JSONArray purposes = new JSONArray();
-                for (String id : PolicyBlock.purposeIds(p.block)) {
-                    JSONObject source = PolicyBlock.purpose(p.block, id), one = new JSONObject();
-                    one.put("id", id); one.put("name", source.get("name")); one.put("description", source.get("description"));
-                    one.put("consent_based", LegalBasis.isConsent(source));
-                    purposes.add(one);
-                }
-                c.put("purposes", purposes);
                 choices.add(c);
             }
             try (PreparedStatement p = conn.prepareStatement("SELECT audience, policy_id, seen_purpose_ids::text, linked_by, linked_at FROM app_policy_links WHERE app_id = ? ORDER BY audience")) {

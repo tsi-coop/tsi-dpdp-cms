@@ -78,7 +78,7 @@ class ByIdOwnershipDbTest {
     }
     private static UUID apiKey(UUID fid) throws Exception {
         UUID app = UUID.randomUUID(), key = UUID.randomUUID();
-        sql("INSERT INTO apps (id, fiduciary_id, name) VALUES (?, ?, ?)", app, fid, "app" + app.toString().substring(0, 8));
+        sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", app, fid, "app" + app.toString().substring(0, 8));
         sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", key, new PasswordHasher().hashPassword(SECRET), fid, app);
         return key;
     }

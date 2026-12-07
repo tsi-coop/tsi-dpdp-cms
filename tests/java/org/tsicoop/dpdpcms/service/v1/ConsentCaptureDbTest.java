@@ -38,7 +38,7 @@ class ConsentCaptureDbTest {
         fid = UUID.randomUUID();
         sql("INSERT INTO fiduciaries (id, name, primary_domain) VALUES (?, ?, ?)", fid, "f" + fid.toString().substring(0, 8), fid.toString().substring(0, 8) + ".test");
         UUID app = UUID.randomUUID(); key = UUID.randomUUID();
-        sql("INSERT INTO apps (id, fiduciary_id, name) VALUES (?, ?, ?)", app, fid, "app" + app.toString().substring(0, 8));
+        sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", app, fid, "app" + app.toString().substring(0, 8));
         sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", key, new PasswordHasher().hashPassword(SECRET), fid, app);
         policyId = "pol-" + UUID.randomUUID().toString().substring(0, 8);
         String purpose = "{\"id\":\"%s\",\"retention_start_event\":\"COLLECTION\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\"}";

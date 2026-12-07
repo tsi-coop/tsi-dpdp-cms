@@ -60,7 +60,7 @@ class GrievanceDbTest {
     private static UUID fiduciary() throws Exception { UUID id = UUID.randomUUID(); sql("INSERT INTO fiduciaries (id, name, primary_domain) VALUES (?, ?, ?)", id, "f" + id.toString().substring(0, 8), id.toString().substring(0, 8) + ".test"); return id; }
     private static UUID apiKey(UUID f) throws Exception {
         UUID app = UUID.randomUUID(), k = UUID.randomUUID();
-        sql("INSERT INTO apps (id, fiduciary_id, name) VALUES (?, ?, ?)", app, f, "app" + app.toString().substring(0, 8));
+        sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", app, f, "app" + app.toString().substring(0, 8));
         sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", k, new PasswordHasher().hashPassword(SECRET), f, app);
         return k;
     }

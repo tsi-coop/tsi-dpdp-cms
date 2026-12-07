@@ -14,7 +14,7 @@
 #   INFO_PURPOSE                      a purpose of it that does not rest on consent
 #   UNLINKED_PURPOSE                  a purpose that is not in it
 #   OTHER_APP_ID, OTHER_ORIGIN        a second website App with an active widget
-#   API_KEY, API_SECRET               a READ+WRITE key of an App of the same fiduciary that has no purpose link
+#   API_KEY, API_SECRET               a READ+WRITE key of an App of the same fiduciary that has no purpose link and is activated
 #   OTHER_POLICY_ID, OTHER_PURPOSE    another active policy and a consent purpose of it (link_user across policies)
 #   ADMIN_TOKEN, CONSOLE_ORIGIN       a DPO console token, and the address the console is served from (deactivation)
 #   PSQL                              command that runs SQL given on stdin, e.g. "docker exec -i db psql -qtA -U u -d d"

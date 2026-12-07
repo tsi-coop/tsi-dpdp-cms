@@ -373,6 +373,15 @@ public class InterceptingFilter implements Filter {
                 if (!AccessControl.checkClient(req, res, func)) {
                     return; // 403 already sent
                 }
+                // An App's key works only once the DPO has activated the App. Principals' own tokens are not Apps.
+                if (!Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                    String refused = org.tsicoop.dpdpcms.util.AppActivation.refusal(
+                            org.tsicoop.dpdpcms.util.AppActivation.stateForKey(req.getHeader("X-API-Key")), func);
+                    if (refused != null) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", refused, uri);
+                        return;
+                    }
+                }
             }
 
             // Operator API: role permissions and tenant binding

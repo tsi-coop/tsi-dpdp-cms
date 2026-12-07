@@ -8,6 +8,7 @@ import org.json.simple.parser.JSONParser;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.tsicoop.dpdpcms.util.AppActivation;
 import org.tsicoop.dpdpcms.ces.CESService;
 import org.tsicoop.dpdpcms.framework.*;
 import org.tsicoop.dpdpcms.framework.JWTUtil;
@@ -50,7 +51,7 @@ class AppLinksDbTest {
     private static void sql(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); ps.executeUpdate(); } finally { pool.cleanup(null, ps, c); } }
     private static String scalar(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; ResultSet rs = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); rs = ps.executeQuery(); return rs.next() ? rs.getString(1) : null; } finally { pool.cleanup(rs, ps, c); } }
     private static UUID fiduciary() throws Exception { UUID id = UUID.randomUUID(); sql("INSERT INTO fiduciaries (id, name, primary_domain) VALUES (?, ?, ?)", id, "f" + id.toString().substring(0, 8), id.toString().substring(0, 8) + ".test"); return id; }
-    private static UUID apiKey(UUID f) throws Exception { UUID a = UUID.randomUUID(), k = UUID.randomUUID(); sql("INSERT INTO apps (id, fiduciary_id, name) VALUES (?, ?, ?)", a, f, "App " + a.toString().substring(0, 6)); sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", k, new PasswordHasher().hashPassword(SECRET), f, a); return k; }
+    private static UUID apiKey(UUID f) throws Exception { UUID a = UUID.randomUUID(), k = UUID.randomUUID(); sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", a, f, "App " + a.toString().substring(0, 6)); sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", k, new PasswordHasher().hashPassword(SECRET), f, a); return k; }
     private static String operator(String role, UUID f) throws Exception {
         String email = "al-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
         PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null;
@@ -181,6 +182,46 @@ class AppLinksDbTest {
         assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'APP_LINK_REMOVED'", o.id));
     }
 
+    // ---- the DPO: activation ----
+
+    @Test
+    void anAppWaitsForTheDposGoAhead() throws Exception {
+        Org o = new Org(), other = new Org();
+        Key k = key(o);
+        sql("UPDATE apps SET dpo_activation = 'NOT_ACTIVATED' WHERE id = ?", k.app);
+        JSONObject activate = body("_func", "activate_app", "app_id", k.app.toString()), deactivate = body("_func", "deactivate_app", "app_id", k.app.toString());
+        assertTrue(AppActivation.refusal(AppActivation.stateForKey(k.key.toString()), "get_policy").contains("not activated"));
+
+        ok(409, app(activate, staff(o.dpo)));                                   // nothing chosen yet
+        ok(200, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1"))));
+        ok(403, app(activate, staff(other.dpo)));
+        ok(403, app(activate, staff(operator("OPERATOR", o.id))));
+        ok(200, app(activate, staff(o.dpo)));
+        assertEquals(null, AppActivation.refusal(AppActivation.stateForKey(k.key.toString()), "record_consent"));
+
+        ok(200, app(deactivate, staff(o.dpo)));
+        String state = AppActivation.stateForKey(k.key.toString());
+        for (String f : new String[]{"record_consent", "record_parent_consent", "link_user"}) assertTrue(AppActivation.refusal(state, f) != null, f);
+        for (String f : new String[]{"withdraw_consent", "erasure_request", "list_purge_requests", "update_purge_status", "get_active_consent", "validate_consent"})
+            assertEquals(null, AppActivation.refusal(state, f), f);             // a person's rights are not trapped
+
+        ok(200, app(activate, staff(o.dpo)));
+        ok(200, app(body("_func", "remove_app_link", "app_id", k.app.toString()), staff(o.dpo)));
+        assertEquals("DEACTIVATED", AppActivation.stateForKey(k.key.toString()), "without a link nothing is approved");
+
+        ok(200, app(body("_func", "update_app", "fiduciary_id", o.id.toString(), "app_id", k.app.toString(), "app_type", "walkin_desk"), staff(admin)));
+        assertEquals("NOT_ACTIVATED", AppActivation.stateForKey(k.key.toString()), "a new type needs a new go-ahead");
+        ok(409, app(activate, staff(o.dpo)));                                   // no offline visitor policy
+        addPolicy(o.id, "off-" + o.web, "1.0", "ACTIVE", "offline_visitor", "o1");
+        Call described = app(body("_func", "get_app_link", "app_id", k.app.toString()), staff(o.dpo));
+        assertTrue(described.out.toString().contains("off-" + o.web + "-o1"), described.out.toString());
+        ok(200, app(activate, staff(o.dpo)));
+
+        new Audit().logEvents();
+        assertEquals("3", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'APP_ACTIVATED'", o.id));
+        assertEquals("2", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'APP_DEACTIVATED'", o.id));
+    }
+
     // ---- the client API ----
 
     @Test
@@ -212,10 +253,8 @@ class AppLinksDbTest {
 
         assertEquals(set(o.c("c1"), o.c("c2")), purposeIds(policyApi(body("_func", "get_policy", "policy_id", o.cust), apiKeyCred(k.key)).json().get("policy_content"), "en"), "the cached policy was not altered");
 
-        // A linked App keeps its type; once unlinked it may become a website, which takes no link.
+        // A website takes no link: changing the type drops it.
         JSONObject toWebsite = body("_func", "update_app", "fiduciary_id", o.id.toString(), "app_id", k.app.toString(), "app_type", "website");
-        ok(409, app(toWebsite, staff(admin)));
-        ok(200, app(body("_func", "remove_app_link", "app_id", k.app.toString()), staff(o.dpo)));
         ok(200, app(toWebsite, staff(admin)));
         assertEquals("0", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", k.app));
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1"))));

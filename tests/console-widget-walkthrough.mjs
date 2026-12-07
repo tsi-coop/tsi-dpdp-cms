@@ -149,7 +149,7 @@ async function run() {
   await open(CMS + '/console/dpo/apps.html');
   await page.until(`!!document.querySelector('[data-setup="${appId}"]')`);
   check((await text(`[data-setup="${appId}"]`)) === 'Set up widget' && !(await page.js(`!!document.querySelector('[data-edit="${appId}"]')`)), 'a website App has one action: Set up widget');
-  check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Not active'`), 'The Apps page shows the widget as not active');
+  check(await page.until(`document.querySelector('[data-state="${appId}"]')?.textContent === 'Not activated'`), 'The Apps page shows it as not activated');
 
   // Guided: one step at a time, starting with the notice, which is the online_visitor policy in full.
   const title = () => text('#wizard-title');
@@ -300,25 +300,66 @@ async function run() {
   check(snippet === `<script src="${CMS}/widget/v1/consent.js" data-app-id="${appId}" defer></script>`, 'the script tag is for this CMS and App', snippet);
   await shot('console-widget-active');
   await open(CMS + '/console/dpo/apps.html');
-  check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Active'`), 'The Apps page shows it as active');
+  check(await page.until(`document.querySelector('[data-state="${appId}"]')?.textContent === 'Active'`), 'The Apps page shows it as active');
   check(await page.until(`document.querySelector('[data-setup="${appId}"]')?.textContent === 'Edit setup'`), 'and offers to edit the setup');
 
-  section('DPO: links purposes for an App that is not a website');
-  const other = sql(`INSERT INTO apps (id, fiduciary_id, name, app_type) VALUES (gen_random_uuid(), '${env.FIDUCIARY_ID}', '${APP_NAME} mobile', 'mobile') RETURNING id;`).split('\n')[0];
+  section('DPO: gives a walk-in desk the go-ahead');
+  const addApp = (name, type) => sql(`INSERT INTO apps (id, fiduciary_id, name, app_type) VALUES (gen_random_uuid(), '${env.FIDUCIARY_ID}', '${name}', '${type}') RETURNING id;`).split('\n')[0];
+  const state = id => `document.querySelector('[data-state="${id}"]')?.textContent`;
+  const activation = id => sql(`SELECT dpo_activation FROM apps WHERE id='${id}';`);
+  const hidden = id => page.js(`document.getElementById('${id}').classList.contains('hidden')`);
+  const desk = addApp(APP_NAME + ' desk', 'walkin_desk');
+  const review = async id => { await open(CMS + '/console/dpo/apps.html'); await page.until(`!!document.querySelector('[data-review="${id}"]')`); await click(`[data-review="${id}"]`); await page.until(`location.pathname.endsWith('app.html') && document.getElementById('page')?.classList.contains('hidden') === false`); };
   await open(CMS + '/console/dpo/apps.html');
-  await page.until(`!!document.querySelector('[data-edit="${other}"]')`);
-  await click(`[data-edit="${other}"]`);
-  await page.until('!!document.querySelector("[data-policy]")');
-  const offered = await page.js('[...document.querySelectorAll("[data-policy] option")].map(o => o.value).filter(Boolean)');
+  check(await page.until(`${state(desk)} === 'Not activated'`), 'it starts as not activated');
+  check(await page.until(`document.querySelector('[data-uses="${desk}"]')?.textContent === 'No offline visitor policy yet'`), 'and says there is no offline visitor policy yet');
+  await review(desk);
+  check((await text('#wizard-title')).includes('Step 1 of 2'), 'Review opens its own two-step page', await text('#wizard-title'));
+  await click('#next');
+  check((await text('#problems')).includes('offline_visitor') && await page.js(`document.getElementById('activate').disabled`), 'activation is blocked until one is published', await text('#problems'));
+  sql(`INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES ('walkin-${desk.slice(0, 8)}', '1.0', '${env.FIDUCIARY_ID}', NOW() - interval '1 day', 'ACTIVE', 'IN', '{"en":{"title":"Walk-in notice","data_subject_categories":["offline_visitor"],"data_processing_purposes":[{"id":"w1","name":"Visitor register","description":"Sign in at reception","legal_basis_type":"consent","retention_duration_value":30,"retention_duration_unit":"DAYS"}]}}'::jsonb, NOW(), NOW());`);
+  await open(CMS + '/console/dpo/apps.html');
+  check(await page.until(`document.querySelector('[data-uses="${desk}"]')?.textContent === 'Offline visitor policy v1.0'`), 'once published, the list names its version');
+  await review(desk);
+  check((await text('#choose')).includes('30 days') && await page.js(`!document.querySelector('[data-purpose]')`), 'the first step shows what is collected and how long it is kept, with nothing to choose', await text('#choose'));
+  await click('#next');
+  await shot('console-app-walkin');
+  await click('#activate');
+  check(await page.until(`location.pathname.endsWith('apps.html') && document.querySelector('#activated')?.textContent.includes('is active')`), 'activating returns to the Apps list, which says so', dialogs.slice(-1));
+  check(await page.until(`${state(desk)} === 'Active'`) && activation(desk) === 'ACTIVE', 'and shows it active');
+  await review(desk);
+  check(await page.js(`!document.getElementById('deactivate').classList.contains('hidden') && !document.body.textContent.includes('Remove link')`), 'Deactivate is offered from the first step, and there is no link to remove');
+  await click('#deactivate');
+  check(await page.until(`document.querySelector('#status').textContent === 'Deactivated'`), 'and can deactivate it');
+  check(dialogs[dialogs.length - 1].includes('Withdrawals'), 'told what keeps working', dialogs.slice(-1));
+  await click('#done');
+  check(await page.until('location.pathname.endsWith("apps.html")'), 'Back to Apps returns to the list');
+
+  section('DPO: reviews an App that is not a website');
+  const other = addApp(APP_NAME + ' mobile', 'mobile');
+  await review(other);
+  await click('#next');
+  check((await text('#wizard-title')).includes('Step 1') && dialogs[dialogs.length - 1].includes('Choose a policy'), 'the next step waits for a choice');
+  const offered = await page.js('[...document.querySelectorAll("#policy option")].map(o => o.value).filter(Boolean)');
   check(offered.includes(env.CUSTOMER_POLICY_ID) && !offered.includes(env.POLICY_ID), 'visitor policies are not offered', offered);
-  await set('[data-policy]', env.CUSTOMER_POLICY_ID);
+  await set('#policy', env.CUSTOMER_POLICY_ID);
   const boxes = await page.js('[...document.querySelectorAll("[data-purpose]")].map(b => b.checked)');
   check(boxes.length > 1 && boxes.every(Boolean), 'every purpose of the chosen policy starts selected', boxes);
   await click('[data-purpose]');
-  await click('#save-link');
-  let linked = '';
-  for (let i = 0; i < 20 && linked !== String(boxes.length - 1); i++) { await sleep(300); linked = sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`); }
-  check(linked === String(boxes.length - 1), 'the remaining purposes are saved as the link', [linked, dialogs.slice(-1)]);
+  await click('#next');
+  check(sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`) === '0', 'nothing is saved before the final button');
+  await shot('console-app-review');
+  await click('#activate');
+  check(await page.until(`location.pathname.endsWith('apps.html') && ${state(other)} === 'Active'`), 'activating saves the choice, activates and returns', dialogs.slice(-1));
+  const linked = sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`);
+  check(linked === String(boxes.length - 1) && activation(other) === 'ACTIVE', 'the remaining purposes are the link', [linked, activation(other)]);
+  check(await page.until(`document.querySelector('[data-uses="${other}"]')?.textContent.includes('${boxes.length - 1} purpose')`), 'and the list says how many');
+  await review(other);
+  await click('[data-purpose]');
+  await click('#next');
+  await click('#save');
+  check(await page.until(`location.pathname.endsWith('apps.html') && document.querySelector('#activated')?.textContent.startsWith('Saved')`), 'a later change is saved from the same page', dialogs.slice(-1));
+  check(sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`) === String(boxes.length), 'with the purpose added back');
 
   section('The website');
   // The example site is run from a copy whose embed code is reset to the placeholders the server fills in, so that an embed

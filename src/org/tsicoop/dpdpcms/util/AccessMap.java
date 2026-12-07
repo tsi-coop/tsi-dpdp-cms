@@ -44,6 +44,8 @@ public final class AccessMap {
         m.put("app.get_app_link", "apps:read");
         m.put("app.set_app_link", "apps:link");
         m.put("app.remove_app_link", "apps:link");
+        m.put("app.activate_app", "apps:link");
+        m.put("app.deactivate_app", "apps:link");
         m.put("audit.get_audit_chain_status", "audit:read");
         m.put("audit.get_audit_log", "audit:read");
         m.put("audit.list_audit_logs", "audit:read");

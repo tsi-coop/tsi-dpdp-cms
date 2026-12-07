@@ -104,6 +104,18 @@ curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://
 
 The widget serves visitors only. Collect the consent of signed-in users in your registration and account pages, under the policy for their persona (customer, patient and so on), with the [client API](#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
 
+### The DPO activates your App first
+
+Until the DPO activates the App (**DPO console -> Apps**), every call made with its key is refused with `403` "The DPO has not activated this App yet." Activate first, then connect:
+
+| App type | What the DPO does |
+| --- | --- |
+| Website | Sets up the consent widget and activates it |
+| Walk-in desk | Reviews the `offline_visitor` policy and activates |
+| Mobile, other | Chooses the policy and purposes, then activates |
+
+If the DPO deactivates the App, `record_consent`, `record_parent_consent` and `link_user` are refused. Withdrawals, erasure requests, purge requests and confirmations, and reads keep working. Changing an App's type takes the activation away (and, for a website or walk-in desk, drops its purpose link). Apps already connected at the upgrade stay active and are shown to the DPO as not reviewed.
+
 ## 4. Routing
 
 Each resource is one endpoint; which operation runs is chosen by the `_func` field in the JSON body, not the URL path:
@@ -191,7 +203,7 @@ The DPO can link your App to a policy and a list of its purposes (**DPO console 
 | `get_active_consent` | Says which of the App's purposes need an answer (below) |
 | `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | The same as for any App |
 
-A single screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "purpose_b"]`; every one must be linked. A new policy version does not add purposes to your App until the DPO chooses them. Purge requests are sent to every App linked to the purpose, as well as to those that have called `validate_consent` for it.
+A single screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "purpose_b"]`; every one must be linked. A new policy version does not add purposes to your App until the DPO chooses them. Purge requests are sent to every App linked to the purpose, as well as to those that have called `validate_consent` for it. Visitor policies (`online_visitor`, `offline_visitor`) are never linked: the App that collects a visitor's consent is implicitly linked to it, and gets the purge requests for it. The administrator makes a reception or kiosk system an App of type **walk-in desk** (`walkin_desk`); like a website it takes no purpose link. Record walk-in consent with that App's own key so that it can be told what to purge.
 
 **One ID per persona is enforced.** For every App, linked or not, a call that records consent is refused (`409`) when the ID holds a current "yes" under another active policy. Use a different ID for each persona. If the other policy has been archived, the save is accepted.
 

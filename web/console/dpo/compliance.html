@@ -1030,7 +1030,7 @@
         if (!r.ok || !Array.isArray(r.data)) { body.innerHTML = row('Could not load the list.'); return; }
         if (!r.data.length) { body.innerHTML = row('No App has open purge requests.'); return; }
         body.innerHTML = r.data.map((g, i) => `<tr>
-            <td class="px-2 py-2">${esc(g.app_name)} <span class="text-gray-400">${esc(g.app_type)}</span></td>
+            <td class="px-2 py-2">${esc(g.app_name)} <span class="text-gray-400">${esc(g.app_type === 'walkin_desk' ? 'walk-in desk' : g.app_type)}</span></td>
             <td class="px-2 py-2">${esc(g.purpose_id)}</td>
             <td class="px-2 py-2">${esc(g.open)}</td>
             <td class="px-2 py-2">${esc(g.held)}</td>

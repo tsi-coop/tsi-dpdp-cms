@@ -9,6 +9,7 @@ import org.tsicoop.dpdpcms.framework.Action;
 import org.tsicoop.dpdpcms.framework.BrandConfig;
 import org.tsicoop.dpdpcms.framework.InputProcessor;
 import org.tsicoop.dpdpcms.framework.OutputProcessor;
+import org.tsicoop.dpdpcms.util.AppActivation;
 import org.tsicoop.dpdpcms.util.LegalBasis;
 import org.tsicoop.dpdpcms.util.PolicyBlock;
 import org.tsicoop.dpdpcms.util.Constants;
@@ -90,6 +91,7 @@ public class Widget implements Action {
                     w.declaredBy = actor;
                     w.declaredAt = Instant.now().toString();
                     WidgetStore.save(w, actor);
+                    AppActivation.set(appId, AppActivation.ACTIVE, actor); // publishing the widget is the DPO's go-ahead for the website
                     audit(w, loginUserId, "WIDGET_ACTIVATED", "declared_not_directed_at_children=true");
                     OutputProcessor.send(res, 200, describe(w));
                     break;
@@ -98,6 +100,7 @@ public class Widget implements Action {
                     if (w.active) {
                         w.active = false;
                         WidgetStore.save(w, actor);
+                        AppActivation.set(appId, AppActivation.DEACTIVATED, actor);
                         audit(w, loginUserId, "WIDGET_DEACTIVATED", "");
                     }
                     OutputProcessor.send(res, 200, describe(w));

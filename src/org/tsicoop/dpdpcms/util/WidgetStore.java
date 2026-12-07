@@ -102,6 +102,11 @@ public final class WidgetStore {
 
     /** The website notice: the live policy of the persona online_visitor, or null. */
     public static Notice visitorNotice(UUID fiduciaryId) throws SQLException {
+        return livePolicy(fiduciaryId, PersonaRules.ONLINE_VISITOR);
+    }
+
+    /** The newest live policy naming a persona, or null. */
+    public static Notice livePolicy(UUID fiduciaryId, String persona) throws SQLException {
         PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement p = null; ResultSet r = null;
         try {
             conn = pool.getConnection();
@@ -111,7 +116,7 @@ public final class WidgetStore {
             r = p.executeQuery();
             while (r.next()) {
                 JSONObject content = (JSONObject) parse(r.getString(4));
-                if (!PersonaRules.personasOf(content).contains(PersonaRules.ONLINE_VISITOR)) continue;
+                if (!PersonaRules.personasOf(content).contains(persona)) continue;
                 Notice n = new Notice();
                 n.policyId = r.getString(1); n.version = r.getString(2); n.jurisdiction = r.getString(3);
                 n.content = content;

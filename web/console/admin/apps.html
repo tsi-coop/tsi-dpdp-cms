@@ -277,6 +277,7 @@
         <label for="app-type" class="block text-sm font-medium text-gray-700">App Type</label>
         <select id="app-type" name="app_type" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm">
           <option value="website">Website</option>
+          <option value="walkin_desk">Walk-in desk (reception, kiosk)</option>
           <option value="mobile">Mobile app</option>
           <option value="other" selected>Other (backend, integration)</option>
         </select>
@@ -387,7 +388,7 @@
         `;
 
         row.innerHTML = `
-            <td class="px-4 py-3 text-sm font-medium text-gray-900 break-words">${esc(app.name) || 'N/A'}<div class="text-xs font-normal text-gray-400">${esc(app.app_type)}</div></td>
+            <td class="px-4 py-3 text-sm font-medium text-gray-900 break-words">${esc(app.name) || 'N/A'}<div class="text-xs font-normal text-gray-400">${esc(app.app_type === 'walkin_desk' ? 'walk-in desk' : app.app_type)}</div></td>
             <td class="px-4 py-3 text-sm text-gray-600 break-words">${esc(getFiduciaryName(app.fiduciary_id))}</td>
             <td class="px-4 py-3 text-sm text-gray-600">${esc(app.processing_purposes) || 'N/A'}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${app.dpa_reference || 'N/A'}</td>

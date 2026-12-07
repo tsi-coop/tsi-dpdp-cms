@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql` and `db/35_online_visitor.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql` and `db/36_app_activation.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
 
 **Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
@@ -31,10 +31,11 @@
 - **Wallet fix:** "Provide Consent" could not load a policy's purposes; it now does.
 
 **Apps and purposes**
-- **App types and web addresses:** the administrator marks each App as website, mobile or other, and lists a website's addresses.
+- **The DPO activates every App (affects all new integrations):** until then, calls with its API key are refused (`403`). A deactivated App takes no new consent; withdrawals, erasure and purge handling keep working. Apps with an active key or widget at the upgrade stay active, marked **not reviewed**. A new App that is not a website or walk-in desk needs a policy and purposes to be activated.
+- **App types and web addresses:** the administrator marks each App as website, walk-in desk (`walkin_desk`, for reception and kiosk systems using the `offline_visitor` policy), mobile or other, and lists a website's addresses.
 - **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> Apps**). Website Apps and visitor policies are not linked. A linked App reads and records only those purposes. An App with no link behaves as before.
 - **One ID per persona (affects all integrations):** recording consent is now refused (`409`) when the ID holds a current "yes" under another active policy. Before, the earlier consent was silently switched off.
-- **Purge requests** also go to every App linked to the purpose. **Compliance Enforcement -> Close by App** closes an App's open requests for a purpose in one step, with a note; requests under a legal hold stay open.
+- **Purge requests** also go to every App linked to the purpose, and for consent under a visitor policy (online or offline) to the App that collected it. **Compliance Enforcement -> Close by App** closes an App's open requests for a purpose in one step, with a note; requests under a legal hold stay open.
 
 **Retention and consent fixes**
 - A retention period counted from collection no longer restarts when consent is saved again, another purpose changes, or one purpose is withdrawn. Each purpose now keeps `collected_at` and `changed_at`.

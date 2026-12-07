@@ -243,9 +243,14 @@ public class CESService {
     private List<JSONObject> getAppIdsByPurpose(String userId, String fiduciaryId, String purposeId) throws SQLException {
         //System.out.println("userId:"+userId+" fiduciaryId:"+fiduciaryId+" purposeId:"+purposeId);
         List<JSONObject> appIds = new ArrayList<JSONObject>();
-        // Apps that checked this principal's consent for the purpose, and every App linked to it; UNION lists each once.
+        // Apps that checked this principal's consent for the purpose, every App linked to it, and the App that collected it under
+        // a visitor policy (online or offline): those are never linked, the collecting App is implicitly. UNION lists each once.
         String sql = "SELECT app_id FROM consent_validations WHERE user_id = ? AND fiduciary_id = ? AND purpose_id = ? AND app_id IS NOT NULL " +
-                "UNION SELECT ap.app_id FROM app_purposes ap JOIN apps a ON a.id = ap.app_id WHERE a.fiduciary_id = ? AND ap.purpose_id = ?";
+                "UNION SELECT ap.app_id FROM app_purposes ap JOIN apps a ON a.id = ap.app_id WHERE a.fiduciary_id = ? AND ap.purpose_id = ? " +
+                "UNION SELECT cr.app_id FROM consent_records cr JOIN apps a ON a.id = cr.app_id AND a.fiduciary_id = cr.fiduciary_id " +
+                "WHERE cr.user_id = ? AND cr.fiduciary_id = ? AND cr.data_point_consents @> jsonb_build_array(jsonb_build_object('data_point_id', ?::text)) " +
+                "AND EXISTS (SELECT 1 FROM consent_policies p, jsonb_each(p.policy_content) l WHERE p.fiduciary_id = cr.fiduciary_id AND p.id = cr.policy_id " +
+                "AND p.version = cr.policy_version AND jsonb_exists_any(l.value -> 'data_subject_categories', array['online_visitor', 'offline_visitor']))";
 
         PreparedStatement stmt = null;
         ResultSet rs = null;
@@ -262,6 +267,9 @@ public class CESService {
             stmt.setString(3, purposeId);
             stmt.setObject(4, UUID.fromString(fiduciaryId));
             stmt.setString(5, purposeId);
+            stmt.setString(6, userId);
+            stmt.setObject(7, UUID.fromString(fiduciaryId));
+            stmt.setString(8, purposeId);
 
             rs = stmt.executeQuery();
             while (rs.next()) {

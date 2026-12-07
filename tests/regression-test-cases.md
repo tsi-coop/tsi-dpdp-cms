@@ -1245,7 +1245,7 @@ Copying visitor choices at sign-in, user tokens and the signed-in banner were re
 **Steps:** As Admin create a website App and edit its web address. As DPO open Set up widget with no `online_visitor` policy, then with one; go through the steps, fill missing labels, preview each language and width, activate with the declaration, use the script tag on the example site, deactivate. Link purposes to an App that is not a website. Open the setup page as Operator.
 **Expected Result:** Without the policy the DPO is told to publish it and cannot continue; the policy is shown in full with nothing to choose; the preview records and saves nothing and makes no call from its frame; refused settings are reported; the site shows the banner and records a choice; visitor policies are not offered for linking; the Operator is sent to the dashboard.
 **Automated:** `tests/console-widget-walkthrough.mjs`, `WidgetDbTest`
-**Last Verified:** 2026-12-07 · pass (headless Chrome, 65 checks; JUnit)
+**Last Verified:** 2026-12-07 · pass (headless Chrome, 99 checks in the walk-through; JUnit)
 
 ### TC-V06-54: Retention of anonymous visitors
 **Type:** Compliance · **Priority:** Critical
@@ -1260,3 +1260,10 @@ Copying visitor choices at sign-in, user tokens and the signed-in banner were re
 **Expected Result:** Data Principals excludes anonymous visitors, which are counted on their own line.
 **Automated:** `WidgetDbTest`, `tests/console-widget-walkthrough.mjs`
 **Last Verified:** 2026-12-05 · pass
+
+### TC-V06-56: The DPO activates every App
+**Type:** Security · **Priority:** Critical
+**Steps:** Create website, walk-in desk and mobile Apps with API keys. Call the client API before activation. Try to activate without a policy, and as Operator. Activate, deactivate, change a linked App's type to website. Upgrade a database that has a connected App and an unused one with `db/36`.
+**Expected Result:** Before activation every call is `403`; activation needs a live `offline_visitor` policy (desk) or a chosen policy and purposes (mobile, other); a deactivated App takes no new consent while withdrawal, erasure and purge handling work; a new type takes activation away and drops a link it cannot have; the decisions are audited; the connected App stays active and not reviewed.
+**Automated:** `AppLinksDbTest`, `tests/console-widget-walkthrough.mjs`
+**Last Verified:** 2026-12-07 · pass (JUnit; headless Chrome; the `403`s also over HTTP)

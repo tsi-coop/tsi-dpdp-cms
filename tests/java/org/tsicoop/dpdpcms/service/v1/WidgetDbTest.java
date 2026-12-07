@@ -51,7 +51,7 @@ class WidgetDbTest {
     private static void sql(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); ps.executeUpdate(); } finally { pool.cleanup(null, ps, c); } }
     private static String scalar(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; ResultSet rs = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); rs = ps.executeQuery(); return rs.next() ? rs.getString(1) : null; } finally { pool.cleanup(rs, ps, c); } }
     private static UUID fiduciary() throws Exception { UUID id = UUID.randomUUID(); sql("INSERT INTO fiduciaries (id, name, primary_domain) VALUES (?, ?, ?)", id, "f" + id.toString().substring(0, 8), id.toString().substring(0, 8) + ".test"); return id; }
-    private static UUID apiKey(UUID f) throws Exception { UUID a = UUID.randomUUID(), k = UUID.randomUUID(); sql("INSERT INTO apps (id, fiduciary_id, name) VALUES (?, ?, ?)", a, f, "App " + a.toString().substring(0, 6)); sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", k, new PasswordHasher().hashPassword(SECRET), f, a); return k; }
+    private static UUID apiKey(UUID f) throws Exception { UUID a = UUID.randomUUID(), k = UUID.randomUUID(); sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", a, f, "App " + a.toString().substring(0, 6)); sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", k, new PasswordHasher().hashPassword(SECRET), f, a); return k; }
     private static String operator(String role, UUID f) throws Exception {
         String email = "al-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
         PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null;
@@ -690,6 +690,34 @@ class WidgetDbTest {
         ok(403, widget(ask, staff(new Org().dpo)));
         ok(400, widget(body("_func", "preview_widget", "app_id", s.app.toString(), "branding", body("logo_url", "javascript:x")), staff(s.org.dpo)));
         assertEquals(list("en", "hi"), ok(200, widget(body("_func", "get_widget", "app_id", s.app.toString()), staff(s.org.dpo))).get("languages"));
+    }
+
+    @Test
+    void purgesOfAVisitorsConsentGoToTheAppThatCollectedIt() throws Exception {
+        Site s = new Site().live();
+        UUID otherSite = key(s.org).app;                                   // a second website of the same organisation
+        sql("UPDATE apps SET app_type = 'website' WHERE id = ?", otherSite);
+        Browser b = new Browser(s);
+        ok(200, b.save("accept_all", s.p("c1"), true));
+        String visitor = visitorId(s, b), account = user();
+        ok(201, record(s, s.org.cust, account, s.org.c("c1"), true));      // the website's key, but not the visitor policy
+        Key desk = key(s.org);                                             // a front desk system
+        ok(200, app(body("_func", "update_app", "fiduciary_id", s.org.id.toString(), "app_id", desk.app.toString(), "app_type", "walkin_desk"), staff(admin)));
+        String refused = ok(400, setLink(s.org, desk.app, s.org.dpo, link("signed_in", s.org.cust, s.org.c("c1")))).get("message").toString();
+        assertTrue(refused.contains("offline_visitor"), refused);          // never linked
+        String walkInPolicy = s.org.web + "-walkin", walkIn = user();
+        addPolicy(s.org.id, walkInPolicy, "1.0", "ACTIVE", "offline_visitor", "w1");
+        ok(201, consent(body("_func", "record_consent", "user_id", walkIn, "policy_id", walkInPolicy, "data_point_consents",
+                list(body("data_point_id", walkInPolicy + "-w1", "consent_granted", true))), apiKeyCred(desk.key)));
+        sql("UPDATE retention_baseline SET applied_at = NOW() - interval '20000 days'");
+        for (String who : List.of(visitor, account, walkIn)) {
+            sql("UPDATE consent_records SET data_point_consents = replace(data_point_consents::text, to_char(NOW(), 'YYYY'), '2001')::jsonb WHERE fiduciary_id = ? AND user_id = ?", s.org.id, who);
+            new CESService().processPrincipal(s.org.id.toString(), who, new java.sql.Timestamp(0), null);
+        }
+        String apps = "SELECT string_agg(DISTINCT COALESCE(app_id::text, 'none'), ',') FROM purge_requests WHERE fiduciary_id = ? AND user_id = ? AND purpose_id = ?";
+        assertEquals(s.app.toString(), scalar(apps, s.org.id, visitor, s.p("c1")));
+        assertEquals(desk.app.toString(), scalar(apps, s.org.id, walkIn, walkInPolicy + "-w1"));
+        assertEquals("none", scalar(apps, s.org.id, account, s.org.c("c1")), "only visitor policies are implied");
     }
 
     @Test

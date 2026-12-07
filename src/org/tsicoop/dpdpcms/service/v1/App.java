@@ -9,6 +9,7 @@ import org.json.simple.parser.ParseException;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.OriginRules;
 import org.tsicoop.dpdpcms.util.Env;
+import org.tsicoop.dpdpcms.util.AppActivation;
 import org.tsicoop.dpdpcms.util.AppPurposes;
 import org.tsicoop.dpdpcms.util.AppLinkStore;
 
@@ -215,14 +216,11 @@ public class App implements Action {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", updated.problem, req.getRequestURI());
                         return;
                     }
-                    // The persona rules of a link depend on whether the App is a website.
-                    if (currentType.equals("website") != updated.type.equals("website") && !AppPurposes.links(appId).isEmpty()) {
-                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "This App is linked to purposes. Ask the DPO to remove the link before changing its type.", req.getRequestURI());
-                        return;
-                    }
-
                     output = updateAppInDb(appId, fiduciaryId, name, email, phone, dpaReference, processingPurposes, loginUserId);
                     if (input.get("app_type") != null || input.get("web_addresses") != null) saveSetup(appId, updated, loginUserId);
+                    // Websites and walk-in desks take no purpose link; the new type already needs a new go-ahead from the DPO.
+                    if (!currentType.equals(updated.type) && (updated.type.equals("website") || updated.type.equals("walkin_desk")))
+                        AppLinkStore.remove(appId, fiduciaryId, loginUserId);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     break;
 
@@ -245,12 +243,14 @@ public class App implements Action {
 
                 case "get_app_link":
                 case "set_app_link":
-                case "remove_app_link": {
+                case "remove_app_link":
+                case "activate_app":
+                case "deactivate_app": {
                     if (appId == null) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'app_id' is required for '" + func + "'.", req.getRequestURI());
                         return;
                     }
-                    // Linking is the DPO's decision (the Admin holds every permission); operators may only look.
+                    // Linking and activating are the DPO's decisions (the Admin holds every permission); operators may only look.
                     if (!func.equalsIgnoreCase("get_app_link") && InputProcessor.rejectIfOperator(req, res)) return;
                     AppRow app = findApp(appId);
                     if (app == null) {
@@ -268,12 +268,31 @@ public class App implements Action {
                             return;
                         }
                     } else if (func.equalsIgnoreCase("remove_app_link")) {
+                        boolean linked = !AppPurposes.links(appId).isEmpty();
                         AppLinkStore.remove(appId, app.fiduciaryId, loginUserId);
+                        // Without its link the App could use everything, which nobody approved.
+                        JSONObject state = new JSONObject();
+                        AppActivation.describe(state, appId, app.fiduciaryId, app.type);
+                        if (linked && AppActivation.ACTIVE.equals(state.get("activation"))) setActivation(appId, app, AppActivation.DEACTIVATED, req, loginUserId);
+                    } else if (func.equalsIgnoreCase("activate_app")) {
+                        if ("website".equals(app.type)) {
+                            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "A website is activated from its widget setup.", req.getRequestURI());
+                            return;
+                        }
+                        List<String> problems = AppActivation.problems(appId, app.fiduciaryId, app.type);
+                        if (!problems.isEmpty()) {
+                            OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "The App cannot be activated: " + String.join(" ", problems), req.getRequestURI());
+                            return;
+                        }
+                        setActivation(appId, app, AppActivation.ACTIVE, req, loginUserId);
+                    } else if (func.equalsIgnoreCase("deactivate_app")) {
+                        setActivation(appId, app, AppActivation.DEACTIVATED, req, loginUserId);
                     }
                     output = AppLinkStore.describe(appId, app.fiduciaryId);
                     output.put("app_id", appId.toString());
                     output.put("name", app.name);
                     output.put("app_type", app.type);
+                    AppActivation.describe(output, appId, app.fiduciaryId, app.type);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     break;
                 }
@@ -298,13 +317,21 @@ public class App implements Action {
         }
     }
 
-    private static final String SETUP_COLUMNS = "app_type, " +
+    private void setActivation(UUID appId, AppRow app, String state, HttpServletRequest req, UUID loginUserId) throws SQLException {
+        AppActivation.set(appId, state, InputProcessor.getEmail(req));
+        new Audit().logEventAsync("APP", app.fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, loginUserId,
+                AppActivation.ACTIVE.equals(state) ? "APP_ACTIVATED" : "APP_DEACTIVATED", "app=" + appId);
+    }
+
+    private static final String SETUP_COLUMNS = "app_type, dpo_activation, (dpo_reviewed_at IS NOT NULL) AS dpo_reviewed, " +
             "(SELECT string_agg(origin, ' ' ORDER BY origin) FROM app_origins o WHERE o.app_id = apps.id) AS origins, " +
             "(SELECT COUNT(*) FROM app_policy_links l WHERE l.app_id = apps.id) AS link_count, " +
             "(SELECT string_agg(l.policy_id, ' ' ORDER BY l.audience DESC) FROM app_policy_links l WHERE l.app_id = apps.id) AS linked_policies";
 
     private static void putSetup(JSONObject app, ResultSet rs) throws SQLException {
         app.put("app_type", rs.getString("app_type"));
+        app.put("activation", rs.getString("dpo_activation"));
+        app.put("reviewed", rs.getBoolean("dpo_reviewed"));
         app.put("web_addresses", words(rs.getString("origins")));
         app.put("linked", rs.getInt("link_count") > 0);
         app.put("linked_policies", words(rs.getString("linked_policies")));
@@ -325,7 +352,7 @@ public class App implements Action {
             AppSetup s = new AppSetup();
             Object type = input.get("app_type");
             s.type = type == null ? currentType : type.toString().trim().toLowerCase(java.util.Locale.ROOT);
-            if (!java.util.Set.of("website", "mobile", "other").contains(s.type)) { s.problem = "'app_type' must be website, mobile or other."; return s; }
+            if (!java.util.Set.of("website", "walkin_desk", "mobile", "other").contains(s.type)) { s.problem = "'app_type' must be website, walkin_desk, mobile or other."; return s; }
             Object given = input.get("web_addresses");
             if (given == null) {
                 if (s.type.equals("website") && currentAddresses != null) for (Object a : currentAddresses) s.addresses.add(a.toString());
@@ -349,6 +376,12 @@ public class App implements Action {
         try {
             conn = pool.getConnection();
             conn.setAutoCommit(false);
+            boolean typeChanged;
+            try (PreparedStatement q = conn.prepareStatement("SELECT app_type FROM apps WHERE id = ?")) {
+                q.setObject(1, appId);
+                try (ResultSet r = q.executeQuery()) { typeChanged = r.next() && !setup.type.equals(r.getString(1)); }
+            }
+            if (typeChanged) AppActivation.reset(conn, appId);
             try (PreparedStatement u = conn.prepareStatement("UPDATE apps SET app_type = ?, last_updated_at = NOW() WHERE id = ? RETURNING fiduciary_id")) {
                 u.setString(1, setup.type); u.setObject(2, appId);
                 try (ResultSet r = u.executeQuery()) { if (r.next()) fid = (UUID) r.getObject(1); }
