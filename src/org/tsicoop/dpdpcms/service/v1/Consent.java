@@ -349,12 +349,6 @@ public class Consent implements Action {
                             minorGuardianAudit(fiduciaryId, Boolean.TRUE.equals(input.get("active_only")), auditLimit));
                     break;
 
-                case "issue_widget_token":
-                    SignInTransfer.issueToken(input, req, res);
-                    break;
-                case "transfer_visitor_consent":
-                    SignInTransfer.transferForApp(input, req, res);
-                    break;
                 case "link_user": // Used to link anonymous ID to authenticated ID
                     String anonymousUserId = (String) input.get("anonymous_user_id");
                     String authenticatedUserId = (String) input.get("authenticated_user_id");

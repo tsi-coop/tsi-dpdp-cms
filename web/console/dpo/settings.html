@@ -359,7 +359,10 @@
                 if (p.similar_to.length) notes.push('Looks like: ' + p.similar_to.join(', '));
                 cell(notes.join('. '), 'text-amber-700');
                 const actions = cell('');
-                if (!p.used_by.length) {
+                if (p.built_in) {
+                    actions.textContent = 'Built in';
+                    actions.className += ' text-xs text-slate-400';
+                } else if (!p.used_by.length) {
                     const button = document.createElement('button');
                     button.className = 'text-red-600 text-xs font-bold';
                     button.textContent = 'Remove';

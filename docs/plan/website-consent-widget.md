@@ -3,6 +3,17 @@
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
 0.7. **Steps 1 to 8 are built** (each step in section 14 says how it differs); step 9, the release, is not done.
 
+**Changed on 7 December 2026.** This supersedes the text below wherever they differ:
+
+- `online_visitor` and `offline_visitor` are built-in personas, each with at most one live policy of its own (`db/35`
+  renames `visitor`).
+- The widget shows the `online_visitor` policy in full. Website Apps and visitor policies have no purpose links;
+  links are for other Apps (for example a lending and an insurance app sharing the customer policy).
+- The widget serves visitors only. The signed-in banner, purpose pairing, `issue_widget_token` and
+  `transfer_visitor_consent` are removed; websites collect signed-in consent in their own pages. This replaces
+  decisions 4, 7, 17 to 19 and 30 and the sign-in parts of later sections.
+- Later, if wanted: pre-fill a registration form from the visitor's choices.
+
 Reading order: decisions (section 2), design (3 to 13), implementation plan (14), testing and completion (15,
 16), open questions (18) and existing behaviour to fix (19).
 

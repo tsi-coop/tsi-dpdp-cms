@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /*
  * Takes a new website from App creation to a working snippet using only the console's screens, in headless Chrome against
- * a running TEST instance: the Admin creates the App, the DPO links purposes, sets up, previews and activates the widget,
- * and the snippet from the page is then used by the example website. Also what the other roles get. Node 22+ and Chrome.
+ * a running TEST instance: the Admin creates the App, the DPO sets up, previews and activates the widget,
+ * and the snippet from the page is then used by the example website. Also linking purposes for
+ * an App that is not a website, and what the other roles get. Node 22+ and Chrome.
  *
  * Required: CMS_URL, SITE_URL (e.g. http://localhost:3556; the example server is started here on its port),
  *   FIDUCIARY_ID, POLICY_ID and CUSTOMER_POLICY_ID (active copies of examples/policy/website/website_visitor_v1.json and
- *   website_customer_v1.json of that fiduciary, with the personas visitor and customer on its list),
+ *   website_customer_v1.json of that fiduciary),
  *   ADMIN_EMAIL, DPO_EMAIL, OPERATOR_EMAIL, PASSWORD (accounts without MFA),
  *   PSQL (command running SQL from stdin)
  * Optional: CHROME (default google-chrome); SHOTS: folder for screenshots
@@ -21,7 +22,6 @@ const env = process.env;
 for (const name of ['CMS_URL', 'SITE_URL', 'FIDUCIARY_ID', 'POLICY_ID', 'CUSTOMER_POLICY_ID', 'ADMIN_EMAIL', 'DPO_EMAIL', 'OPERATOR_EMAIL', 'PASSWORD', 'PSQL'])
   if (!env[name]) { console.error('set ' + name + ' (see the top of this file)'); process.exit(2); }
 const CMS = env.CMS_URL.replace(/\/$/, ''), SITE = env.SITE_URL.replace(/\/$/, '');
-const customerTitle = JSON.parse(fs.readFileSync(new URL('../examples/policy/website/website_customer_v1.json', import.meta.url))).en.title;
 const APP_NAME = 'Console walk ' + Date.now().toString(36);
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'console-chrome-'));
 const port = 9300 + Math.floor(Math.random() * 600);
@@ -128,7 +128,7 @@ async function run() {
   await click('#save-app-btn');
   await page.until(`document.querySelector('#app-table-body')?.textContent.includes(${JSON.stringify(APP_NAME)})`);
   const appId = sql(`SELECT id FROM apps WHERE name='${APP_NAME}';`);
-  check(!!appId, 'the App is created from the Apps screen');
+  check(!!appId, 'the App is created from the Apps screen', dialogs);
 
   // Editing an App, for example to correct its address.
   const before = errors.length;
@@ -144,54 +144,89 @@ async function run() {
   // A second language that has no interface labels yet.
   sql(`UPDATE consent_policies SET policy_content = jsonb_set(policy_content, '{ta}', ((policy_content->'en') - 'buttons' - 'widget_labels') || '{"title":"Tamil test notice"}') WHERE id='${env.POLICY_ID}';`);
 
-  section('DPO: links purposes and opens the widget setup');
+  section('DPO: opens the widget setup');
   check(await login(env.DPO_EMAIL), 'the DPO signs in');
   await open(CMS + '/console/dpo/apps.html');
-  await page.until(`!!document.querySelector('[data-edit="${appId}"]')`);
+  await page.until(`!!document.querySelector('[data-setup="${appId}"]')`);
+  check((await text(`[data-setup="${appId}"]`)) === 'Set up widget' && !(await page.js(`!!document.querySelector('[data-edit="${appId}"]')`)), 'a website App has one action: Set up widget');
   check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Not active'`), 'The Apps page shows the widget as not active');
-  await click(`[data-edit="${appId}"]`);
-  await page.until('!!document.querySelector("[data-policy=visitor]")');
-  await set('[data-policy=visitor]', env.POLICY_ID);
-  for (const p of ['purpose_site_essential', 'purpose_analytics', 'purpose_marketing']) await click(`[data-audience=visitor][data-purpose="${p}"]`);
-  await set('[data-policy=signed_in]', env.CUSTOMER_POLICY_ID);
-  for (const p of ['customer_account', 'customer_analytics', 'customer_marketing']) await click(`[data-audience=signed_in][data-purpose="${p}"]`);
-  await set('[data-pair=customer_analytics]', 'purpose_analytics');
-  await set('[data-pair=customer_marketing]', 'purpose_marketing');
-  await click('#save-link');
-  await page.until(`document.querySelector('#app-rows').textContent.includes(${JSON.stringify(env.POLICY_ID)})`);
-  await click(`a[href="widget.html?app=${appId}"]`);
-  check(await page.until(`document.querySelector('#page-title')?.textContent.includes(${JSON.stringify(APP_NAME)})`), 'the setup page opens from the Apps page');
-  check((await text('#status')) === 'Not active', 'and says the widget is not active');
-  check((await text('#audiences')).includes(env.POLICY_ID), 'it shows the linked policy');
-  const pairs = await text('#audiences');
-  check(pairs.includes(env.CUSTOMER_POLICY_ID) && pairs.includes('Visitor is told') && pairs.includes('Signed-in user is told'), 'and the matching purposes with both descriptions');
+
+  // Guided: one step at a time, starting with the notice, which is the online_visitor policy in full.
+  const title = () => text('#wizard-title');
+  const visibleSteps = () => page.js('[...new Set([...document.querySelectorAll("[data-step]:not(.wizard-off)")].map(e => e.dataset.step))].join()');
+  const help = async (name, word) => {
+    await click('#help-open');
+    check(await page.js(`document.querySelector('#help').open && document.querySelector('#help-title').textContent === '${name}' && document.querySelector('#help-body').textContent.includes('${word}')`), `${name} has its own help`, await text('#help-title'));
+    await shot('console-help-' + name.toLowerCase());
+    await click('#help button');
+  };
+  const next = async (expected) => { await click('#next'); return page.until(`document.querySelector("#wizard-title").textContent.startsWith(${JSON.stringify(expected)})`); };
+
+  // Without a visitor policy the DPO is told to publish one and cannot go on.
+  sql(`UPDATE consent_policies SET status='ARCHIVED' WHERE id='${env.POLICY_ID}';`);
+  await click(`[data-setup="${appId}"]`);
+  await page.until('!!document.querySelector("#wizard-title")?.textContent');
+  check((await text('#notice')).includes('Define the visitor policy first') && await page.js('!!document.querySelector("#notice a[href=\\"policies.html\\"]")'), 'without a visitor policy the DPO is asked to publish one', await text('#notice'));
+  check(await page.js('document.querySelector("#next").classList.contains("hidden") && [...document.querySelectorAll("#wizard-steps button")].slice(1).every(b => b.disabled)'), 'and cannot go further');
+  sql(`UPDATE consent_policies SET status='ACTIVE' WHERE id='${env.POLICY_ID}';`);
+
+  await open(CMS + '/console/dpo/widget.html?app=' + appId);
+  await page.until('!!document.querySelector("#wizard-title")?.textContent');
+  check((await title()) === 'Step 1 of 6 - Notice', 'with the policy published, step 1 is the notice', await title());
+  check(await visibleSteps() === 'notice', 'and only that is shown', await visibleSteps());
+  check(await page.js('document.querySelector("#back").classList.contains("hidden")'), 'with no Back on the first step');
+  const purposes = Number(sql(`SELECT jsonb_array_length(policy_content->'en'->'data_processing_purposes') FROM consent_policies WHERE id='${env.POLICY_ID}' AND status='ACTIVE';`));
+  check((await text('#notice')).includes(env.POLICY_ID) && await page.js('document.querySelectorAll("#notice li").length') === purposes, `it shows the policy and all ${purposes} purposes`, await text('#notice'));
+  check(await page.js('document.querySelectorAll("#notice input, #notice select").length === 0'), 'with nothing to choose');
+  await shot('console-widget-notice');
+  await help('Notice', 'online_visitor');
+  check(await next('Step 2 of 6 - Website details'), 'step 2: Website details, for what the web team knows');
+  check(await page.js('document.querySelector("#back").classList.contains("hidden") === false'), 'Back is now offered');
+  check((await text('#status')) === 'Not active', 'the widget is still not active');
 
   section('DPO: settings and languages');
-  check((await text('#problems')).includes("'ta'"), 'a language without labels is listed as stopping activation', await text('#problems'));
-  const wanted = await page.js('document.querySelectorAll("[data-language=ta]").length');
-  check(wanted === 16, 'with a field for each label it lacks', wanted);
-  await page.js('document.querySelectorAll("[data-language=ta]").forEach(i => { i.value = "ta " + i.dataset.label; i.dispatchEvent(new Event("input", { bubbles: true })); }); true');
-  await click('[data-serve=signed_in]');
+  await help('Website details', 'questionnaire');
+  const asks = await page.js('questionnaire()');
+  check(asks.includes(APP_NAME) && asks.includes('Accent colour') && asks.includes('Website Analytics') && asks.includes(appId), 'the questionnaire names the website, asks about look and cookies and carries the script tag');
+  check(!asks.includes('<script src='), 'with the tag written out as text, not as a script');
+  if (env.SHOTS) fs.writeFileSync(path.join(env.SHOTS, 'questionnaire.doc'), asks);
+  const errorsBefore = errors.length;
+  await click('#questionnaire');
+  await sleep(500);
+  check(errors.length === errorsBefore && (await title()).startsWith('Step 2'), 'and downloads without leaving the step', errors.slice(errorsBefore));
   await set('#accent_color', 'red');
-  await click('#save');
+  await click('#next');
   check(await page.until('document.querySelector("#save-state").textContent.startsWith("Not saved.")'), 'a setting the CMS refuses is reported', await text('#save-state'));
+  check((await title()).startsWith('Step 2 of 6'), 'and the step stays', await title());
   await set('#accent_color', '#7c3aed');
   await set('#position', 'bottom-right');
   await set('[data-clean=purpose_analytics][data-kind=cookies]', 'demo_analytics');
-  await set('[data-clean=purpose_marketing][data-kind=cookies]', 'demo_marketing\n');
+  await set('[data-clean=purpose_marketing][data-kind=cookies]', 'demo_marketing, demo_pasted\n'); // as pasted from the web team
+  check(await next('Step 3 of 6 - Languages'), 'once corrected, step 3: Languages');
+  check((await page.js('JSON.stringify(Widget.problems)')).includes("'ta'"), 'a language without labels is a problem for activation', await page.js('JSON.stringify(Widget.problems)'));
+  await help('Languages', 'translation');
+  const wanted = await page.js('document.querySelectorAll("[data-language=ta]").length');
+  check(wanted === 15, 'with a field for each label it lacks', wanted);
+  await page.js('document.querySelectorAll("[data-language=ta]").forEach(i => { i.value = "ta " + i.dataset.label; i.dispatchEvent(new Event("input", { bubbles: true })); }); true');
+  check(await next('Step 4 of 6 - Retention'), 'step 4: Retention');
+  await help('Retention', 'anonymous visitor');
   await set('#retention', '100');
-  await click('#save');
+  await click('#next');
   check(await page.until('document.querySelector("#save-state").textContent.includes("365")'), 'retention under 365 days is refused', await text('#save-state'));
+  check(!(await page.js('JSON.stringify(Widget.problems)')).includes("'ta'"), 'and the labels just typed were saved with the earlier steps');
+  await set('#retention', '');
 
   section('DPO: preview');
-  await set('#retention', '');
+  check(await next('Step 5 of 6 - Preview'), 'step 5: Preview');
+  check(await visibleSteps() === 'preview', 'which shows only the preview', await visibleSteps());
+  await help('Preview', 'Nothing is recorded');
   const untouched = counts(), saved = sql(`SELECT count(*) FROM widget_settings WHERE app_id='${appId}';`);
   await click('#preview');
   let frame = await previewFrame(inShadow('return !!r.getElementById("accept")'));
   check(!!frame, 'the preview shows the banner');
   if (frame) {
     check(await frame.js('window.origin') === 'null', 'in a frame without the console\'s origin');
-    check(await frame.js(inShadow('return !!r.querySelector(".bar.bottom-right")')), 'with the unsaved position');
+    check(await frame.js(inShadow('return !!r.querySelector(".bar.bottom-right")')), 'with the chosen position');
     check(await page.js('(() => { const f = document.querySelector("#preview-frame").getBoundingClientRect(), c = document.querySelector("#preview-section").getBoundingClientRect(); return f.right <= c.right && Math.round(f.width) > 600; })()'), 'at a desktop width fitted into the page');
     await page.js('document.querySelector("#preview-frame").scrollIntoView({ block: "center" })');
     await sleep(800);
@@ -224,35 +259,75 @@ async function run() {
   check(!!frame, 'in another language, with the labels just typed');
   if (frame) frame.ws.close();
   await set('#preview-language', 'en');
-  await set('#preview-audience', 'signed_in');
-  await sleep(1200);
-  frame = await previewFrame(inShadow(`return r.querySelector("#bar-title")?.textContent === ${JSON.stringify(customerTitle)}`));
-  check(!!frame, 'and for signed-in users');
-  if (frame) frame.ws.close();
   check(counts() === untouched, 'still nothing is recorded');
 
   section('DPO: save, activate, embed');
+  await click('[data-go="3"]');
+  await page.until('document.querySelector("#wizard-title").textContent.startsWith("Step 4")');
   await set('#retention', '400');
   const asked = dialogs.length;
-  await click('#save');
-  check(await page.until('document.querySelector("#save-state").textContent === "Saved."'), 'the settings save', await text('#save-state'));
+  check(await next('Step 5 of 6 - Preview'), 'the settings save as the DPO moves on', await text('#save-state'));
   check(dialogs.slice(asked).some(d => d.includes('400 days') && d.includes('cannot be undone')), 'after a warning about deletion', dialogs.slice(asked));
-  check(sql(`SELECT jsonb_array_length(audiences) || ' ' || anonymous_retention_days || ' ' || (cleanup->'purpose_analytics'->'cookies'->>0) || ' ' || (branding->>'position') FROM widget_settings WHERE app_id='${appId}';`) === '2 400 demo_analytics bottom-right', 'as entered');
-  check(await page.js('!document.querySelector("#signin-help").classList.contains("hidden")'), 'the signed-in instructions appear');
+  check(sql(`SELECT anonymous_retention_days || ' ' || (cleanup->'purpose_analytics'->'cookies'->>0) || ' ' || (branding->>'position') FROM widget_settings WHERE app_id='${appId}';`) === '400 demo_analytics bottom-right', 'as entered');
+  check(await next('Step 6 of 6 - Activate'), 'step 6: Activate');
+  check(await visibleSteps() === 'activate', 'with the declaration and the embed code', await visibleSteps());
+  check(await page.js('document.querySelector("#next").classList.contains("hidden")'), 'and nothing further to continue to');
+  check(sql(`SELECT cleanup->'purpose_marketing'->>'cookies' FROM widget_settings WHERE app_id='${appId}';`) === '["demo_marketing", "demo_pasted"]', 'names pasted with commas are saved one by one');
+  check((await text('#no-cleanup')).includes('Newsletter') && !(await text('#no-cleanup')).includes('Website Analytics'), 'purposes with no cookie names are pointed out', await text('#no-cleanup'));
+  await help('Activate', 'declaration');
+  check(!(await page.js('document.querySelector("#help").open')), 'and Close shuts it');
   await click('#activate');
   await sleep(500);
   check(dialogs[dialogs.length - 1].includes('declaration'), 'activation asks for the declaration');
   await click('#not-children');
   await click('#activate');
-  check(await page.until('document.querySelector("#status").textContent === "Active"'), 'the widget activates', await text('#problems'));
+  check(await page.until(`location.pathname.endsWith('apps.html') && document.querySelector('#activated')?.textContent.includes(${JSON.stringify(APP_NAME)})`), 'the widget activates and the DPO is back on the Apps list, told so', [await page.js('location.pathname'), await text('#activated')]);
+  await shot('console-apps-activated');
+  await click('#activated a');
+  check(await page.until('location.pathname.endsWith("widget.html") && document.querySelector("#wizard-title")?.textContent.startsWith("Step 6") && !!document.querySelector("#snippet").value'), 'a link there leads straight to the embed code');
+  check((await text('#status')) === 'Active', 'with the widget shown as active');
+  await click('[data-go="1"]');
+  await set('#accent_color', '#0f766e');
+  await click('#next');
+  check(await page.until('document.querySelector("#wizard-title").textContent.startsWith("Step 3")') && sql(`SELECT branding->>'accent_color' FROM widget_settings WHERE app_id='${appId}';`) === '#0f766e', 'website details can be changed while the widget is active', await text('#save-state'));
+  await click('[data-go="5"]');
+  check(await page.js('!document.querySelector("#done").classList.contains("hidden")'), 'the last step offers Done');
+  await click('#done');
+  check(await page.until('location.pathname.endsWith("apps.html")'), 'which returns to the Apps list');
+  await open(CMS + '/console/dpo/widget.html?app=' + appId + '&step=activate');
+  await page.until('!!document.querySelector("#snippet")?.value');
   const snippet = await page.js('document.querySelector("#snippet").value');
   check(snippet === `<script src="${CMS}/widget/v1/consent.js" data-app-id="${appId}" defer></script>`, 'the script tag is for this CMS and App', snippet);
   await shot('console-widget-active');
   await open(CMS + '/console/dpo/apps.html');
   check(await page.until(`document.querySelector('[data-widget="${appId}"]')?.textContent === 'Active'`), 'The Apps page shows it as active');
+  check(await page.until(`document.querySelector('[data-setup="${appId}"]')?.textContent === 'Edit setup'`), 'and offers to edit the setup');
+
+  section('DPO: links purposes for an App that is not a website');
+  const other = sql(`INSERT INTO apps (id, fiduciary_id, name, app_type) VALUES (gen_random_uuid(), '${env.FIDUCIARY_ID}', '${APP_NAME} mobile', 'mobile') RETURNING id;`).split('\n')[0];
+  await open(CMS + '/console/dpo/apps.html');
+  await page.until(`!!document.querySelector('[data-edit="${other}"]')`);
+  await click(`[data-edit="${other}"]`);
+  await page.until('!!document.querySelector("[data-policy]")');
+  const offered = await page.js('[...document.querySelectorAll("[data-policy] option")].map(o => o.value).filter(Boolean)');
+  check(offered.includes(env.CUSTOMER_POLICY_ID) && !offered.includes(env.POLICY_ID), 'visitor policies are not offered', offered);
+  await set('[data-policy]', env.CUSTOMER_POLICY_ID);
+  const boxes = await page.js('[...document.querySelectorAll("[data-purpose]")].map(b => b.checked)');
+  check(boxes.length > 1 && boxes.every(Boolean), 'every purpose of the chosen policy starts selected', boxes);
+  await click('[data-purpose]');
+  await click('#save-link');
+  let linked = '';
+  for (let i = 0; i < 20 && linked !== String(boxes.length - 1); i++) { await sleep(300); linked = sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`); }
+  check(linked === String(boxes.length - 1), 'the remaining purposes are saved as the link', [linked, dialogs.slice(-1)]);
 
   section('The website');
-  const server = path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/integration/website-widget/server.py');
+  // The example site is run from a copy whose embed code is reset to the placeholders the server fills in, so that an embed
+  // pasted into the original index.html (as the README asks) does not point the test at another CMS or App.
+  const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'console-site-'));
+  fs.cpSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/integration/website-widget'), siteDir, { recursive: true });
+  const index = path.join(siteDir, 'index.html');
+  fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(/<script src="[^"]*\/widget\/v1\/consent\.js" data-app-id="[^"]*"/, '<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="YOUR-APP-ID"'));
+  const server = path.join(siteDir, 'server.py');
   site = spawn('python3', ['-I', server], { env: { PATH: env.PATH, CMS_URL: CMS, APP_ID: appId, PORT: new URL(SITE).port }, stdio: 'ignore' });
   for (let i = 0; i < 40; i++) { await sleep(250); try { if ((await fetch(SITE + '/')).ok) break; } catch { /* not yet */ } }
   await open(SITE + '/');
@@ -279,7 +354,7 @@ async function run() {
   await login(env.DPO_EMAIL);
   await open(CMS + '/console/dpo/widget.html?app=' + appId);
   await page.until('document.querySelector("#status")?.textContent === "Active"');
-  check(await page.js('document.querySelector("#retention").value === "400" && document.querySelector("#accent_color").value === "#7c3aed"'), 'saved settings are shown again');
+  check(await page.js('document.querySelector("#retention").value === "400" && document.querySelector("#accent_color").value === "#0f766e"'), 'saved settings are shown again');
   await click('#deactivate');
   check(await page.until('document.querySelector("#status").textContent === "Not active"'), 'the widget deactivates');
 }
@@ -290,6 +365,7 @@ finally {
   if (errors.length) console.log('script errors seen: ' + JSON.stringify(errors));
   console.log(`${passes} passed, ${fails} failed`);
   chrome.kill(); if (site) site.kill();
+  for (const d of fs.readdirSync(os.tmpdir()).filter(n => n.startsWith('console-site-'))) fs.rmSync(path.join(os.tmpdir(), d), { recursive: true, force: true });
   await sleep(500);
   fs.rmSync(profile, { recursive: true, force: true });
   process.exit(fails ? 1 : 0);

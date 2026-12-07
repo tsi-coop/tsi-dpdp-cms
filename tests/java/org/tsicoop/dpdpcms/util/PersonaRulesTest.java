@@ -70,4 +70,15 @@ class PersonaRulesTest {
         assertEquals(List.of("clientcontact"), alike.get("Client_Contact"));
         assertFalse(alike.containsKey("visitor"));
     }
+
+    @Test
+    void aVisitorPersonaTakesAPolicyOfItsOwn() {
+        assertTrue(PersonaRules.isVisitorPolicy(Set.of("online_visitor")));
+        assertTrue(PersonaRules.isVisitorPolicy(Set.of("offline_visitor")));
+        assertFalse(PersonaRules.isVisitorPolicy(Set.of("customer")));
+        assertFalse(PersonaRules.mixesVisitors(Set.of("online_visitor")));
+        assertFalse(PersonaRules.mixesVisitors(Set.of("customer", "employee")));
+        assertTrue(PersonaRules.mixesVisitors(Set.of("online_visitor", "customer")));
+        assertTrue(PersonaRules.mixesVisitors(Set.of("online_visitor", "offline_visitor")));
+    }
 }

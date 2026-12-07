@@ -11,12 +11,6 @@
     "app_id": {
       "type": "string"
     },
-    "audiences": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      }
-    },
     "branding": {
       "type": "object"
     },
@@ -30,13 +24,6 @@
       "type": [
         "integer",
         "null"
-      ]
-    },
-    "audience": {
-      "type": "string",
-      "enum": [
-        "visitor",
-        "signed_in"
       ]
     }
   },

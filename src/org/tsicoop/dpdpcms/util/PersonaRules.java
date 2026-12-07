@@ -13,7 +13,11 @@ import java.util.regex.Pattern;
 public final class PersonaRules {
     private PersonaRules() {}
 
-    public static final List<String> DEFAULTS = List.of("visitor", "customer", "employee");
+    /** The people the website widget serves, and people who walk in. */
+    public static final String ONLINE_VISITOR = "online_visitor", OFFLINE_VISITOR = "offline_visitor";
+    /** Every organisation has these; they cannot be removed, and each takes a policy of its own. */
+    public static final List<String> BUILT_IN = List.of(ONLINE_VISITOR, OFFLINE_VISITOR);
+    public static final List<String> DEFAULTS = List.of(ONLINE_VISITOR, OFFLINE_VISITOR, "customer", "employee");
 
     private static final Pattern NEW_ID = Pattern.compile("^[a-z][a-z0-9_]{1,63}$");
 
@@ -37,6 +41,15 @@ public final class PersonaRules {
             if (v instanceof String && !((String) v).isBlank()) out.add((String) v);
         }
         return out;
+    }
+
+    /** True if a visitor persona shares the policy with any other persona, which is not allowed. */
+    public static boolean mixesVisitors(Set<String> personas) {
+        return personas.size() > 1 && personas.stream().anyMatch(BUILT_IN::contains);
+    }
+
+    public static boolean isVisitorPolicy(Set<String> personas) {
+        return personas.stream().anyMatch(BUILT_IN::contains);
     }
 
     /** The personas that are not on the list, sorted. */

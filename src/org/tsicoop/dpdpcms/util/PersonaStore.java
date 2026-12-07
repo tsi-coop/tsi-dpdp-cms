@@ -38,6 +38,10 @@ public final class PersonaStore {
             for (String persona : PersonaRules.DEFAULTS) insert(conn, fiduciaryId, persona, "default");
             out = read(conn, fiduciaryId);
         }
+        if (!out.containsAll(PersonaRules.BUILT_IN)) {
+            for (String persona : PersonaRules.BUILT_IN) insert(conn, fiduciaryId, persona, "default");
+            out = read(conn, fiduciaryId);
+        }
         return out;
     }
 
@@ -102,6 +106,7 @@ public final class PersonaStore {
                 }
                 JSONObject entry = new JSONObject();
                 entry.put("persona_id", persona);
+                entry.put("built_in", PersonaRules.BUILT_IN.contains(persona));
                 entry.put("used_by", usedBy);
                 entry.put("overlap", activePolicies.size() > 1);
                 JSONArray similar = new JSONArray();
@@ -175,6 +180,10 @@ public final class PersonaStore {
         String valid = " Valid personas: " + String.join(", ", listed) + ".";
         if (personas.isEmpty()) {
             return new Refusal("The policy names no persona in 'data_subject_categories'." + valid, false);
+        }
+        if (PersonaRules.mixesVisitors(personas)) {
+            return new Refusal("A visitor persona (" + String.join(", ", PersonaRules.BUILT_IN) + ") takes a policy of its own; this policy names "
+                    + String.join(", ", personas) + ".", false);
         }
         List<String> unlisted = PersonaRules.unlisted(personas, listed);
         if (unlisted.isEmpty()) return null;

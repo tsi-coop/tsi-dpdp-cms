@@ -173,9 +173,11 @@
 <main class="flex-1 p-4 lg:p-8 overflow-y-auto">
     <div class="mb-6">
         <h1 class="text-2xl font-black text-slate-800 tracking-tight">Apps</h1>
-        <p class="text-sm text-slate-600 mt-1">Link each App to a policy and the purposes it shows and records. A linked App cannot read or record
-            anything else. An App with no link is not limited. The platform administrator creates Apps, sets their type and web addresses and issues API keys.</p>
+        <p class="text-sm text-slate-600 mt-1">A website shows your online visitor policy in full. Link other Apps to a policy and the purposes they show and record:
+            a linked App cannot read or record anything else, and an App with no link is not limited. The platform administrator creates Apps, sets their type and web addresses and issues API keys.</p>
     </div>
+
+    <p id="activated" class="hidden mb-4 p-3 rounded-md bg-green-50 border border-green-300 text-sm text-green-900" role="status"></p>
 
     <div class="card mb-6 overflow-x-auto">
         <table class="min-w-full text-sm">
@@ -186,7 +188,6 @@
 
     <div class="card hidden" id="editor">
         <h2 class="text-lg font-bold text-slate-700 tracking-tight" id="editor-title"></h2>
-        <p class="text-sm text-slate-500 mb-3" id="editor-addresses"></p>
         <p class="hidden mb-4 p-3 rounded-md bg-amber-50 border border-amber-300 text-sm text-amber-900" id="editor-warning">
             This App has an active API key. A link takes effect at once: the integration will see only the purposes you choose, and calls
             for other purposes or policies will be refused. Check with the team that runs it before saving.</p>
@@ -205,7 +206,6 @@
     const AUTH_TOKEN = localStorage.getItem('authToken');
     const FIDUCIARY_ID = localStorage.getItem('fiduciary_id');
     document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
-    const AUDIENCES = { visitor: 'Visitors (not signed in)', signed_in: 'Signed-in users' };
     const TYPES = { website: 'Website', mobile: 'Mobile', other: 'Other' };
     let Apps = [], Current = null; // Current: the App being edited, as get_app_link describes it, plus the choices on screen
 
@@ -233,16 +233,29 @@
         rows.innerHTML = Apps.map(a => `<tr class="border-b align-top">
             <td class="py-2 pr-3 font-medium">${esc(a.name)}</td>
             <td class="pr-3 py-2">${esc(TYPES[a.app_type] || a.app_type)}</td>
-            <td class="pr-3 py-2">${a.linked ? esc(a.linked_policies.join(', ')) : '<span class="text-gray-400">Not linked</span>'}</td>
-            <td class="pr-3 py-2">${a.app_type === 'website' ? `<span class="block" data-widget="${esc(a.app_id)}">...</span><a class="text-indigo-600 hover:text-indigo-900 font-medium" href="widget.html?app=${encodeURIComponent(a.app_id)}">Widget setup</a>` : '<span class="text-gray-400">-</span>'}</td>
+            <td class="pr-3 py-2">${a.app_type === 'website' ? '<span class="text-gray-500">Online visitor policy</span>' : a.linked ? esc(a.linked_policies.join(', ')) : '<span class="text-gray-400">Not linked</span>'}</td>
+            <td class="pr-3 py-2">${a.app_type === 'website' ? `<span data-widget="${esc(a.app_id)}">...</span>` : '<span class="text-gray-400">-</span>'}</td>
             <td class="pr-3 py-2" data-notes="${esc(a.app_id)}">${a.status === 'ACTIVE' ? '' : '<span class="text-gray-500">Deactivated</span>'}</td>
-            <td class="py-2 text-right"><button type="button" class="text-indigo-600 hover:text-indigo-900 font-medium" data-edit="${esc(a.app_id)}">${a.linked ? 'Edit link' : 'Link purposes'}</button></td>
+            <td class="py-2 text-right">${a.app_type === 'website'
+                ? `<a class="text-indigo-600 hover:text-indigo-900 font-medium" data-setup="${esc(a.app_id)}" href="widget.html?app=${encodeURIComponent(a.app_id)}">Set up widget</a>`
+                : `<button type="button" class="text-indigo-600 hover:text-indigo-900 font-medium" data-edit="${esc(a.app_id)}">${a.linked ? 'Edit link' : 'Link purposes'}</button>`}</td>
         </tr>`).join('');
+        const done = Apps.find(a => a.app_id === new URLSearchParams(location.search).get('activated'));
+        if (done) {
+            const note = document.getElementById('activated');
+            note.innerHTML = `The widget for <b>${esc(done.name)}</b> is active. Next, give the web team the script tag:
+                <a class="underline font-semibold" href="widget.html?app=${encodeURIComponent(done.app_id)}&step=activate">Get the embed code</a>`;
+            note.classList.remove('hidden');
+            history.replaceState(null, '', location.pathname); // shown once, not again on reload
+        }
         rows.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openEditor(b.dataset.edit)));
         Apps.filter(a => a.app_type === 'website').forEach(async a => {
             const response = await fetch('/api/v1/admin/widget', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` }, body: JSON.stringify({ "_func": "get_widget", "app_id": a.app_id }) });
             const cell = rows.querySelector(`[data-widget="${CSS.escape(a.app_id)}"]`);
-            if (cell) cell.textContent = !response.ok ? 'Unknown' : (await response.json()).status === 'ACTIVE' ? 'Active' : 'Not active';
+            const widget = response.ok ? await response.json() : null;
+            if (cell) cell.textContent = !widget ? 'Unknown' : widget.status === 'ACTIVE' ? 'Active' : 'Not active';
+            const setup = rows.querySelector(`[data-setup="${CSS.escape(a.app_id)}"]`);
+            if (setup && widget && widget.saved) setup.textContent = 'Edit setup';
         });
         // Flag what a new policy version added, and links whose policy is no longer active.
         for (const a of Apps.filter(a => a.linked)) {
@@ -261,18 +274,11 @@
     async function openEditor(appId) {
         const r = await api('get_app_link', { app_id: appId });
         if (!r.ok) return alert('Could not open the App: ' + ((r.data && r.data.message) || 'error'));
-        const app = Apps.find(a => a.app_id === appId);
         Current = r.data;
-        Current.addresses = app ? app.web_addresses : [];
         Current.choice = {};
-        const audiences = Current.app_type === 'website' ? ['visitor', 'signed_in'] : [Current.links.length ? Current.links[0].audience : 'signed_in'];
-        audiences.forEach(aud => {
-            const l = Current.links.find(x => x.audience === aud);
-            Current.choice[aud] = { policy: l ? l.policy_id : '', purposes: new Set(l ? l.purpose_ids : []), pairs: Object.assign({}, l ? l.pairs : {}), added: l ? l.new_purposes : [] , saved: l ? l.policy_id : '' };
-        });
+        const l = Current.links[0];
+        Current.choice.signed_in = { policy: l ? l.policy_id : '', purposes: new Set(l ? l.purpose_ids : []), added: l ? l.new_purposes : [], saved: l ? l.policy_id : '' };
         document.getElementById('editor-title').textContent = `${Current.name} (${TYPES[Current.app_type] || Current.app_type})`;
-        document.getElementById('editor-addresses').textContent = Current.app_type !== 'website' ? ''
-            : (Current.addresses.length ? 'Web addresses: ' + Current.addresses.join(', ') : 'No web address yet: ask the platform administrator.');
         document.getElementById('editor-warning').classList.toggle('hidden', !Current.integrated);
         document.getElementById('remove-link').classList.toggle('hidden', !Current.links.length);
         document.getElementById('editor').classList.remove('hidden');
@@ -281,49 +287,33 @@
     }
 
     const policyOf = id => Current.policies.find(p => p.policy_id === id);
-    const fits = (policy, audience) => Current.app_type !== 'website' || (audience === 'visitor') === policy.personas.includes('visitor');
 
     function renderBlocks() {
-        const website = Current.app_type === 'website';
         document.getElementById('editor-blocks').innerHTML = Object.entries(Current.choice).map(([aud, c]) => {
-            const options = Current.policies.filter(p => fits(p, aud));
             const policy = policyOf(c.policy);
             const gone = c.policy && !policy ? `<p class="text-sm text-red-700 mt-1">The linked policy '${esc(c.policy)}' has no active version. Choose another.</p>` : '';
-            const visitor = Current.choice.visitor;
-            const visitorPolicy = visitor && policyOf(visitor.policy);
-            const partners = visitorPolicy ? visitorPolicy.purposes.filter(p => p.consent_based && visitor.purposes.has(p.id)) : [];
             const list = !policy ? '' : policy.purposes.map(p => {
-                const on = c.purposes.has(p.id);
                 const isNew = c.policy === c.saved && c.added.includes(p.id);
-                let pair = '';
-                if (website && aud === 'signed_in' && on && p.consent_based && partners.length) {
-                    const chosen = partners.find(v => v.id === c.pairs[p.id]);
-                    pair = `<div class="ml-6 mt-1 text-xs"><label>Copy the visitor's choice at sign-in from
-                        <select class="p-1 border border-gray-300 rounded ml-1" data-pair="${esc(p.id)}"><option value="">nothing</option>
-                        ${partners.map(v => `<option value="${esc(v.id)}" ${chosen === v ? 'selected' : ''}>${esc(v.name || v.id)} (${esc(v.id)})</option>`).join('')}</select></label>
-                        ${chosen ? `<div class="mt-1 grid md:grid-cols-2 gap-2"><div class="p-2 bg-slate-50 rounded"><b>Visitor is told:</b> ${esc(chosen.description)}</div>
-                        <div class="p-2 bg-slate-50 rounded"><b>Signed-in user is told:</b> ${esc(p.description)}</div></div>` : ''}</div>`;
-                }
                 return `<div class="py-2 border-b border-slate-100">
-                    <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-audience="${aud}" data-purpose="${esc(p.id)}" ${on ? 'checked' : ''}>
+                    <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-audience="${aud}" data-purpose="${esc(p.id)}" ${c.purposes.has(p.id) ? 'checked' : ''}>
                     <span><b>${esc(p.name || p.id)}</b> <span class="text-xs text-slate-400">${esc(p.id)}</span>
                     ${p.consent_based ? '' : '<span class="text-xs text-slate-500">(not based on consent)</span>'}
                     ${isNew ? '<span class="text-[10px] font-black uppercase text-amber-700">New in this version</span>' : ''}
-                    <span class="block text-xs text-slate-600">${esc(p.description)}</span></span></label>${pair}</div>`;
+                    <span class="block text-xs text-slate-600">${esc(p.description)}</span></span></label></div>`;
             }).join('');
             return `<div data-block="${aud}">
-                <h3 class="font-bold text-slate-700 mb-1">${website ? esc(AUDIENCES[aud]) : 'Policy and purposes'}</h3>
+                <h3 class="font-bold text-slate-700 mb-1">Policy and purposes</h3>
                 <select class="w-full max-w-lg p-2 border border-gray-300 rounded-md text-sm" data-policy="${aud}" aria-label="Policy">
-                    <option value="">${website ? 'Not used' : 'Choose a policy'}</option>
-                    ${options.map(p => `<option value="${esc(p.policy_id)}" ${p.policy_id === c.policy ? 'selected' : ''}>${esc(p.title || p.policy_id)} (${esc(p.policy_id)} v${esc(p.version)})</option>`).join('')}
+                    <option value="">Choose a policy</option>
+                    ${Current.policies.map(p => `<option value="${esc(p.policy_id)}" ${p.policy_id === c.policy ? 'selected' : ''}>${esc(p.title || p.policy_id)} (${esc(p.policy_id)} v${esc(p.version)})</option>`).join('')}
                 </select>
-                ${website && !options.length ? `<p class="text-xs text-slate-500 mt-1">No active policy ${aud === 'visitor' ? 'names the persona "visitor"' : 'for signed-in users'}.</p>` : ''}
                 ${gone}<div class="mt-2">${list}</div></div>`;
         }).join('');
         const blocks = document.getElementById('editor-blocks');
         blocks.querySelectorAll('[data-policy]').forEach(s => s.addEventListener('change', () => {
-            const c = Current.choice[s.dataset.policy];
-            c.policy = s.value; c.purposes = new Set(); c.pairs = {};
+            const c = Current.choice[s.dataset.policy], chosen = policyOf(s.value);
+            c.policy = s.value;
+            c.purposes = new Set(chosen ? chosen.purposes.map(p => p.id) : []); // every purpose starts selected; the DPO deselects
             renderBlocks();
         }));
         blocks.querySelectorAll('[data-purpose]').forEach(b => b.addEventListener('change', () => {
@@ -331,26 +321,11 @@
             if (b.checked) c.purposes.add(b.dataset.purpose); else c.purposes.delete(b.dataset.purpose);
             renderBlocks();
         }));
-        blocks.querySelectorAll('[data-pair]').forEach(s => s.addEventListener('change', () => {
-            Current.choice.signed_in.pairs[s.dataset.pair] = s.value;
-            renderBlocks();
-        }));
     }
 
     function chosenLinks() {
-        const links = Object.entries(Current.choice).filter(([, c]) => policyOf(c.policy)).map(([aud, c]) => {
-            const ids = policyOf(c.policy).purposes.map(p => p.id).filter(id => c.purposes.has(id));
-            return { audience: aud, policy_id: c.policy, purpose_ids: ids };
-        });
-        const signed = links.find(l => l.audience === 'signed_in'), visitor = links.find(l => l.audience === 'visitor');
-        if (signed && visitor) {
-            const consent = (link, id) => policyOf(link.policy_id).purposes.some(p => p.id === id && p.consent_based);
-            signed.pairs = {};
-            Object.entries(Current.choice.signed_in.pairs).forEach(([mine, theirs]) => {
-                if (theirs && signed.purpose_ids.includes(mine) && visitor.purpose_ids.includes(theirs) && consent(signed, mine) && consent(visitor, theirs)) signed.pairs[mine] = theirs;
-            });
-        }
-        return links;
+        return Object.entries(Current.choice).filter(([, c]) => policyOf(c.policy)).map(([, c]) => ({
+            policy_id: c.policy, purpose_ids: policyOf(c.policy).purposes.map(p => p.id).filter(id => c.purposes.has(id)) }));
     }
 
     document.getElementById('save-link').addEventListener('click', async () => {

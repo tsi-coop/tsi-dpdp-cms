@@ -19,8 +19,7 @@ public final class AppLinkStore {
     private static final class Wanted {
         String audience, policyId;
         final Set<String> purposes = new LinkedHashSet<>(), inPolicy = new LinkedHashSet<>();
-        final Map<String, String> pairs = new LinkedHashMap<>(); // signed-in purpose -> visitor purpose
-        JSONObject block;
+
     }
 
     /** A policy's newest active version. */
@@ -55,9 +54,9 @@ public final class AppLinkStore {
     /** Replaces the App's links with these. @return why they are not acceptable (nothing is changed), or null once saved */
     public static String save(UUID appId, UUID fid, String appType, Object links, String actor, UUID loginUserId) throws SQLException {
         if (!(links instanceof JSONArray) || ((JSONArray) links).isEmpty()) return "'links' must name a policy and its purposes.";
-        boolean website = "website".equals(appType);
+        if ("website".equals(appType)) return "A website App takes its notice from the 'online_visitor' policy and has no purpose link.";
         JSONArray given = (JSONArray) links;
-        if (given.size() > (website ? 2 : 1)) return website ? "A website App has at most two links: visitor and signed_in." : "Only a website App may have two links.";
+        if (given.size() > 1) return "An App has one link.";
         PoolDB pool = new PoolDB(); Connection conn = null;
         JSONArray summary = new JSONArray();
         boolean replaced;
@@ -70,44 +69,19 @@ public final class AppLinkStore {
                 if (!(o instanceof JSONObject)) return "Each link must be an object.";
                 JSONObject l = (JSONObject) o;
                 Wanted w = new Wanted();
-                w.audience = l.get("audience") == null ? AppPurposes.SIGNED_IN : l.get("audience").toString();
-                if (!w.audience.equals(AppPurposes.VISITOR) && !w.audience.equals(AppPurposes.SIGNED_IN)) return "'audience' must be visitor or signed_in.";
+                w.audience = AppPurposes.SIGNED_IN;
                 w.policyId = l.get("policy_id") == null ? "" : l.get("policy_id").toString();
                 Policy policy = policies.get(w.policyId);
                 if (policy == null) return "Policy '" + w.policyId + "' is not an active policy of this organisation.";
-                w.block = policy.block;
+                if (PersonaRules.isVisitorPolicy(PersonaRules.personasOf(wrap(policy.block))))
+                    return "Purposes are not linked for visitor policies; '" + w.policyId + "' is one.";
                 w.inPolicy.addAll(PolicyBlock.purposeIds(policy.block));
                 if (!(l.get("purpose_ids") instanceof JSONArray) || ((JSONArray) l.get("purpose_ids")).isEmpty()) return "Choose at least one purpose of policy '" + w.policyId + "'.";
                 for (Object id : (JSONArray) l.get("purpose_ids")) {
                     if (!w.inPolicy.contains(String.valueOf(id))) return "Purpose '" + id + "' is not in policy '" + w.policyId + "'.";
                     w.purposes.add(String.valueOf(id));
                 }
-                if (website) {
-                    boolean visitorPolicy = PersonaRules.personasOf((JSONObject) wrap(policy.block)).contains(AppPurposes.VISITOR);
-                    if (w.audience.equals(AppPurposes.VISITOR) && !visitorPolicy) return "A visitor link needs a policy for the persona 'visitor'; '" + w.policyId + "' is not one.";
-                    if (w.audience.equals(AppPurposes.SIGNED_IN) && visitorPolicy) return "A signed-in link cannot use the visitor policy '" + w.policyId + "'.";
-                }
-                if (l.get("pairs") != null) {
-                    if (!(l.get("pairs") instanceof JSONObject)) return "'pairs' must map a signed-in purpose to a visitor purpose.";
-                    for (Object e : ((JSONObject) l.get("pairs")).entrySet()) {
-                        Map.Entry<?, ?> pair = (Map.Entry<?, ?>) e;
-                        if (pair.getValue() != null && !pair.getValue().toString().isEmpty()) w.pairs.put(String.valueOf(pair.getKey()), pair.getValue().toString());
-                    }
-                }
-                if (wanted.put(w.audience, w) != null) return "Each audience may be linked once.";
-            }
-            Wanted visitor = wanted.get(AppPurposes.VISITOR);
-            for (Wanted w : wanted.values()) {
-                if (w.pairs.isEmpty()) continue;
-                if (!w.audience.equals(AppPurposes.SIGNED_IN) || visitor == null) return "Purposes are paired on the signed-in link, with the visitor link of the same App.";
-                Set<String> used = new HashSet<>();
-                for (Map.Entry<String, String> pair : w.pairs.entrySet()) {
-                    if (!w.purposes.contains(pair.getKey())) return "Paired purpose '" + pair.getKey() + "' is not linked for signed-in users.";
-                    if (!visitor.purposes.contains(pair.getValue())) return "Paired purpose '" + pair.getValue() + "' is not linked for visitors.";
-                    if (!LegalBasis.isConsent(PolicyBlock.purpose(w.block, pair.getKey())) || !LegalBasis.isConsent(PolicyBlock.purpose(visitor.block, pair.getValue())))
-                        return "Only consent purposes can be paired.";
-                    if (!used.add(pair.getValue())) return "Visitor purpose '" + pair.getValue() + "' is paired twice.";
-                }
+                if (wanted.put(w.audience, w) != null) return "An App has one link.";
             }
             conn.setAutoCommit(false);
             try {
@@ -119,15 +93,13 @@ public final class AppLinkStore {
                         i.executeUpdate();
                     }
                     for (String purpose : w.purposes) {
-                        try (PreparedStatement i = conn.prepareStatement("INSERT INTO app_purposes (app_id, audience, purpose_id, visitor_purpose_id) VALUES (?, ?, ?, ?)")) {
-                            i.setObject(1, appId); i.setString(2, w.audience); i.setString(3, purpose); i.setString(4, w.pairs.get(purpose));
+                        try (PreparedStatement i = conn.prepareStatement("INSERT INTO app_purposes (app_id, audience, purpose_id) VALUES (?, ?, ?)")) {
+                            i.setObject(1, appId); i.setString(2, w.audience); i.setString(3, purpose);
                             i.executeUpdate();
                         }
                     }
                     JSONObject s = new JSONObject();
                     s.put("audience", w.audience); s.put("policy_id", w.policyId); s.put("purpose_ids", array(w.purposes));
-                    JSONObject pairs = new JSONObject(); pairs.putAll(w.pairs);
-                    s.put("pairs", pairs);
                     summary.add(s);
                 }
                 conn.commit();
@@ -143,7 +115,7 @@ public final class AppLinkStore {
         return null;
     }
 
-    private static Object wrap(JSONObject block) {
+    private static JSONObject wrap(JSONObject block) {
         JSONObject content = new JSONObject();
         content.put("en", block);
         return content;
@@ -168,9 +140,9 @@ public final class AppLinkStore {
     }
 
     /**
-     * links: each with its chosen purposes, pairs, and the purposes the policy has gained since it was saved.
+     * links: each with its chosen purposes and the purposes the policy has gained since it was saved.
      * integrated: the App already has an API key in use, so a link takes effect on a running integration at once.
-     * policies: the organisation's active policies and their purposes, to choose from.
+     * policies: the organisation's active policies, except visitor policies, and their purposes, to choose from.
      */
     @SuppressWarnings("unchecked")
     public static JSONObject describe(UUID appId, UUID fid) throws SQLException {
@@ -182,9 +154,10 @@ public final class AppLinkStore {
             Map<String, Policy> policies = new LinkedHashMap<>();
             for (Policy p : activePolicies(conn, fid)) policies.put(p.id, p);
             for (Policy p : policies.values()) {
+                if (PersonaRules.isVisitorPolicy(PersonaRules.personasOf(wrap(p.block)))) continue;
                 JSONObject c = new JSONObject();
                 c.put("policy_id", p.id); c.put("version", p.version); c.put("title", p.block == null ? null : p.block.get("title"));
-                c.put("personas", array(PersonaRules.personasOf((JSONObject) wrap(p.block))));
+                c.put("personas", array(PersonaRules.personasOf(wrap(p.block))));
                 JSONArray purposes = new JSONArray();
                 for (String id : PolicyBlock.purposeIds(p.block)) {
                     JSONObject source = PolicyBlock.purpose(p.block, id), one = new JSONObject();
@@ -195,7 +168,7 @@ public final class AppLinkStore {
                 c.put("purposes", purposes);
                 choices.add(c);
             }
-            try (PreparedStatement p = conn.prepareStatement("SELECT audience, policy_id, seen_purpose_ids::text, linked_by, linked_at FROM app_policy_links WHERE app_id = ? ORDER BY audience DESC")) {
+            try (PreparedStatement p = conn.prepareStatement("SELECT audience, policy_id, seen_purpose_ids::text, linked_by, linked_at FROM app_policy_links WHERE app_id = ? ORDER BY audience")) {
                 p.setObject(1, appId);
                 try (ResultSet r = p.executeQuery()) {
                     while (r.next()) {
@@ -213,18 +186,13 @@ public final class AppLinkStore {
                         }
                         link.put("new_purposes", array(added));
                         JSONArray chosen = new JSONArray();
-                        JSONObject pairs = new JSONObject();
-                        try (PreparedStatement q = conn.prepareStatement("SELECT purpose_id, visitor_purpose_id FROM app_purposes WHERE app_id = ? AND audience = ? ORDER BY purpose_id")) {
+                        try (PreparedStatement q = conn.prepareStatement("SELECT purpose_id FROM app_purposes WHERE app_id = ? AND audience = ? ORDER BY purpose_id")) {
                             q.setObject(1, appId); q.setString(2, r.getString(1));
                             try (ResultSet pr = q.executeQuery()) {
-                                while (pr.next()) {
-                                    chosen.add(pr.getString(1));
-                                    if (pr.getString(2) != null) pairs.put(pr.getString(1), pr.getString(2));
-                                }
+                                while (pr.next()) chosen.add(pr.getString(1));
                             }
                         }
                         link.put("purpose_ids", chosen);
-                        link.put("pairs", pairs);
                         links.add(link);
                     }
                 }

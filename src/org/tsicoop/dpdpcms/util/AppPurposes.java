@@ -21,13 +21,12 @@ import java.util.*;
 public final class AppPurposes {
     private AppPurposes() {}
 
-    public static final String VISITOR = "visitor", SIGNED_IN = "signed_in";
+    /** The audience value stored with a link. */
+    public static final String SIGNED_IN = "signed_in";
 
     public static final class Link {
         public final String audience, policyId;
         public final Set<String> purposes;
-        /** On a signed-in link: signed-in purpose to the visitor purpose the DPO paired with it. */
-        public final Map<String, String> pairs = new LinkedHashMap<>();
         Link(String audience, String policyId, Set<String> purposes) { this.audience = audience; this.policyId = policyId; this.purposes = purposes; }
     }
 
@@ -37,14 +36,14 @@ public final class AppPurposes {
         return new ApiKey().getAppId(req.getHeader("X-API-Key"), req.getHeader("X-API-Secret"));
     }
 
-    /** The App's links (visitor first); empty for an App that is not linked, and for no App. */
+    /** The App's links; empty for an App that is not linked, and for no App. */
     public static List<Link> links(UUID appId) throws SQLException {
         List<Link> out = new ArrayList<>();
         if (appId == null) return out;
         PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement p = null; ResultSet r = null;
         try {
             conn = pool.getConnection();
-            p = conn.prepareStatement("SELECT l.audience, l.policy_id, a.purpose_id, a.visitor_purpose_id FROM app_policy_links l " +
+            p = conn.prepareStatement("SELECT l.audience, l.policy_id, a.purpose_id FROM app_policy_links l " +
                     "LEFT JOIN app_purposes a ON a.app_id = l.app_id AND a.audience = l.audience WHERE l.app_id = ? ORDER BY l.audience DESC, a.purpose_id");
             p.setObject(1, appId);
             r = p.executeQuery();
@@ -53,7 +52,6 @@ public final class AppPurposes {
                 String audience = r.getString(1), policyId = r.getString(2);
                 Link l = byAudience.computeIfAbsent(audience, k -> new Link(k, policyId, new LinkedHashSet<>()));
                 if (r.getString(3) != null) l.purposes.add(r.getString(3));
-                if (r.getString(4) != null) l.pairs.put(r.getString(3), r.getString(4));
             }
             out.addAll(byAudience.values());
             return out;

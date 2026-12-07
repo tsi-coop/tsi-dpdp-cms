@@ -520,6 +520,10 @@ public class Policy implements Action {
                 return;
             }
         } else {
+            if (PersonaRules.BUILT_IN.contains(persona)) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "Persona '" + persona + "' is built in and cannot be removed.", req.getRequestURI());
+                return;
+            }
             List<String> users = PersonaStore.usedBy(fiduciaryId, persona);
             if (!users.isEmpty()) {
                 OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "Persona '" + persona + "' is used by: " + String.join(", ", users) + ". Archive those versions first.", req.getRequestURI());

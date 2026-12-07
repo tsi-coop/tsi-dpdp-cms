@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The widget: the DPO's side, activation, and what a browser on another website may and may not do. Needs db/01..34. */
+/** The widget: the DPO's side, activation, and what a browser on another website may and may not do. Needs db/01..35. */
 class WidgetDbTest {
     private static final String SECRET = "s3cret-secret-secret-secret-0123456789";
     private static final String ORIGIN = "https://www.shop.test";
@@ -81,14 +81,14 @@ class WidgetDbTest {
     private static Key key(Org o) throws Exception { UUID k = apiKey(o.id); return new Key(k, UUID.fromString(scalar("SELECT app_id::text FROM api_keys WHERE id = ?", k))); }
     private static final class Key { final UUID key, app; Key(UUID key, UUID app) { this.key = key; this.app = app; } }
 
-    /** A fiduciary with a DPO, a visitor policy (v1, v2, v3) and a customer policy (c1, c2, svc). */
+    /** A fiduciary with a DPO, an online visitor policy (v1, v2, v3) and a customer policy (c1, c2, svc). */
     private static final class Org {
         final UUID id; final String dpo, web, cust;
         Org() throws Exception {
             id = fiduciary(); dpo = operator("DPO", id);
             String s = UUID.randomUUID().toString().substring(0, 8);
             web = "web-" + s; cust = "cus-" + s;
-            addPolicy(id, web, "1.0", "ACTIVE", "visitor", "v1", "v2", "v3");
+            addPolicy(id, web, "1.0", "ACTIVE", "online_visitor", "v1", "v2", "v3");
             addPolicy(id, cust, "1.0", "ACTIVE", "customer", "c1", "c2", "svc");
         }
         String w(String p) { return web + "-" + p; }
@@ -115,7 +115,7 @@ class WidgetDbTest {
         return body("widget_labels", labels, "buttons", buttons);
     }
 
-    /** A website App of a new fiduciary, with a web address and a visitor link to c1, c2 and the non-consent svc. */
+    /** A website App of a new fiduciary with a web address; its online visitor policy has c1, c2 and the non-consent svc. */
     private static final class Site {
         final Org org; final Key key; final UUID app;
         Site() throws Exception {
@@ -124,7 +124,6 @@ class WidgetDbTest {
             sql("INSERT INTO app_origins (app_id, origin) VALUES (?, ?)", app, ORIGIN);
             sql("DELETE FROM consent_policies WHERE id = ? AND fiduciary_id = ?", org.web, org.id);
             addSitePolicy(org, "1.0");
-            ok(200, WidgetDbTest.app(body("_func", "set_app_link", "app_id", app.toString(), "links", list(link("visitor", org.web, p("c1"), p("c2"), p("svc")))), staff(org.dpo)));
         }
         String p(String s) { return org.w(s); }
         Site live() throws Exception {
@@ -134,7 +133,7 @@ class WidgetDbTest {
     }
 
     private static void addSitePolicy(Org o, String version) throws Exception {
-        addPolicy(o.id, o.web, version, "ACTIVE", "visitor", "c1", "c2", "svc");
+        addPolicy(o.id, o.web, version, "ACTIVE", "online_visitor", "c1", "c2", "svc");
         sql("UPDATE consent_policies SET policy_content = jsonb_set(policy_content, '{hi}', policy_content->'hi' || ?::jsonb) WHERE id = ? AND version = ? AND fiduciary_id = ?",
                 allLabels().toJSONString(), o.web, version, o.id);
     }
@@ -234,23 +233,28 @@ class WidgetDbTest {
         assertEquals(s.org.dpo, on.get("declared_not_for_children_by"));
         JSONObject snippet = ok(200, widget(body("_func", "get_snippet", "app_id", s.app.toString()), staff(s.org.dpo)));
         assertTrue(snippet.get("script").toString().contains("/widget/v1/consent.js\" data-app-id=\"" + s.app));
-        ok(409, widget(body("_func", "save_widget", "app_id", s.app.toString(), "audiences", list("visitor", "signed_in")), staff(s.org.dpo)));   // no signed-in link
+        String refused = ok(400, app(body("_func", "set_app_link", "app_id", s.app.toString(), "links", list(link("signed_in", s.org.cust, s.org.c("c1")))), staff(s.org.dpo))).get("message").toString();
+        assertTrue(refused.contains("no purpose link"), refused);                          // a website is never linked
+        assertEquals(s.org.web, ((JSONObject) on.get("notice")).get("policy_id"));
+        assertEquals(3, ((JSONArray) ((JSONObject) on.get("notice")).get("purposes")).size());
         JSONObject off = ok(200, widget(body("_func", "deactivate_widget", "app_id", s.app.toString()), staff(s.org.dpo)));
         assertEquals("INACTIVE", off.get("status"));
     }
 
     @Test
-    void activationNeedsAWebsiteAnAddressALinkAndEveryLabel() throws Exception {
+    void activationNeedsAWebsiteAnAddressAnOnlineVisitorPolicyAndEveryLabel() throws Exception {
         Org o = new Org();
         Key k = key(o);
         ok(400, widget(body("_func", "get_widget", "app_id", k.app.toString()), staff(o.dpo)));       // not a website
         sql("UPDATE apps SET app_type = 'website' WHERE id = ?", k.app);
+        sql("UPDATE consent_policies SET status = 'ARCHIVED' WHERE id = ? AND fiduciary_id = ?", o.web, o.id);
+        assertNull(ok(200, widget(body("_func", "get_widget", "app_id", k.app.toString()), staff(o.dpo))).get("notice"));
         JSONObject activate = body("_func", "activate_widget", "app_id", k.app.toString(), "not_directed_at_children", true);
         String why = ok(409, widget(activate, staff(o.dpo))).get("message").toString();
-        assertTrue(why.contains("web address") && why.contains("visitor purpose link"), why);
+        assertTrue(why.contains("web address") && why.contains("online_visitor"), why);
         sql("INSERT INTO app_origins (app_id, origin) VALUES (?, ?)", k.app, ORIGIN);
+        sql("UPDATE consent_policies SET status = 'ACTIVE' WHERE id = ? AND fiduciary_id = ?", o.web, o.id);
         sql("UPDATE consent_policies SET policy_content = jsonb_set(policy_content, '{ta}', policy_content->'en') WHERE id = ? AND fiduciary_id = ?", o.web, o.id);
-        ok(200, app(body("_func", "set_app_link", "app_id", k.app.toString(), "links", list(link("visitor", o.web, o.w("v1")))), staff(o.dpo)));
         why = ok(409, widget(activate, staff(o.dpo))).get("message").toString();
         assertTrue(why.contains("'ta'"), why);
         assertTrue(why.contains("'hi'"), why);
@@ -271,7 +275,7 @@ class WidgetDbTest {
         JSONObject policy = (JSONObject) config.get("policy");
         assertEquals("1.0", policy.get("version"));
         assertEquals(s.org.web, policy.get("policy_id"));
-        assertFalse(config.toJSONString().contains(s.org.cust), "only the linked policy");
+        assertFalse(config.toJSONString().contains(s.org.cust), "only the online visitor policy");
         assertNull(config.get("visitor"));
         assertEquals(0, visitors(s), "reading creates nobody");
 
@@ -511,14 +515,14 @@ class WidgetDbTest {
     }
 
     @Test
-    void anOffIsStillTakenAfterTheAppIsLinkedToAnotherPolicy() throws Exception {
+    void anOffIsStillTakenAfterAnotherPolicyBecomesTheWebsiteNotice() throws Exception {
         Site s = new Site().live();
         Browser b = new Browser(s);
         ok(200, b.save("accept_all", s.p("c1"), true));
         String id = visitorId(s, b);
         String other = s.org.web + "-alt";
-        addPolicy(s.org.id, other, "1.0", "ACTIVE", "visitor", "a1");
-        ok(200, app(body("_func", "set_app_link", "app_id", s.app.toString(), "links", list(link("visitor", other, other + "-a1"))), staff(s.org.dpo)));
+        sql("UPDATE consent_policies SET status = 'ARCHIVED' WHERE id = ? AND fiduciary_id = ?", s.org.web, s.org.id);
+        addPolicy(s.org.id, other, "1.0", "ACTIVE", "online_visitor", "a1");
         ok(401, b.get("get_consent"));
         assertEquals(401, b.save("accept_all", other + "-a1", true).status);
         assertEquals(200, b.keep(b.send(request("preferences", requestId(), "1.0", s.p("c1"), false).toJSONString())).status);
@@ -554,23 +558,6 @@ class WidgetDbTest {
         assertNull(mark(s, u, s.p("c1")));
     }
 
-    // ---- signed-in users ----
-
-    /** A live widget serving both audiences: visitor c1, c2; customer c1 and c2 paired with them, c3 only for users. */
-    private static Site signedInSite() throws Exception {
-        Site s = new Site();
-        Org o = s.org;
-        sql("DELETE FROM consent_policies WHERE id = ? AND fiduciary_id = ?", o.cust, o.id);
-        addPolicy(o.id, o.cust, "1.0", "ACTIVE", "customer", "c1", "c2", "c3", "svc");
-        sql("UPDATE consent_policies SET policy_content = jsonb_set(policy_content, '{hi}', policy_content->'hi' || ?::jsonb) WHERE id = ? AND fiduciary_id = ?",
-                allLabels().toJSONString(), o.cust, o.id);
-        JSONObject signedIn = link("signed_in", o.cust, o.c("c1"), o.c("c2"), o.c("c3"), o.c("svc"));
-        signedIn.put("pairs", body(o.c("c1"), s.p("c1"), o.c("c2"), s.p("c2")));
-        ok(200, setLink(o, s.app, o.dpo, link("visitor", o.web, s.p("c1"), s.p("c2"), s.p("svc")), signedIn));
-        ok(200, widget(body("_func", "save_widget", "app_id", s.app.toString(), "audiences", list("visitor", "signed_in")), staff(o.dpo)));
-        return s.live();
-    }
-
     private static Call record(Site s, String policy, String user, String purpose, boolean granted, Object... more) {
         JSONObject e = body("data_point_id", purpose, "consent_granted", granted, "purpose_agreed_to", "p", "timestamp_updated", "2026-01-01T00:00:00Z");
         for (int i = 0; i < more.length; i += 2) e.put(more[i], more[i + 1]);
@@ -579,197 +566,6 @@ class WidgetDbTest {
     private static Object mark(Site s, String user, String purpose) throws Exception {
         return entry(latest(s, user, "data_point_consents::text"), purpose).get("switched_off_individually");
     }
-    private static JSONObject held(Site s, String user, String purpose) throws Exception { return entry(latest(s, user, "data_point_consents::text"), purpose); }
-
-    /** The token the website's backend obtains for its signed-in user. */
-    private static String userToken(Site s, String user) throws Exception {
-        JSONObject out = ok(200, consent(body("_func", "issue_widget_token", "user_id", user), apiKeyCred(s.key.key)));
-        assertEquals(1800L, out.get("expires_in"));
-        return (String) out.get("widget_token");
-    }
-    private static Browser signedIn(Site s, String user) throws Exception { Browser b = new Browser(s); b.token = userToken(s, user); return b; }
-    private static Call transfer(Browser as, String visitorToken) { return as.send(body("_func", "transfer_visitor", "visitor_token", visitorToken).toJSONString()); }
-    private static Call userSave(Browser b, String action, Object... choices) { return b.send(request(action, requestId(), "1.0", choices).toJSONString()); }
-
-    @Test
-    void signingInCopiesThePairedChoicesAndAsksOnlyTheRest() throws Exception {
-        Site s = signedInSite();
-        Browser v = new Browser(s);
-        ok(200, v.save("preferences", s.p("c1"), true, s.p("c2"), false));
-        String visitor = visitorId(s, v), visitorRecord = latest(s, visitor, "id::text"), u = user();
-        String collected = (String) held(s, visitor, s.p("c1")).get("collected_at");
-
-        Browser b = signedIn(s, u);
-        JSONObject before = ok(200, b.get("get_config"));
-        assertEquals(s.org.cust, ((JSONObject) before.get("policy")).get("policy_id"));
-        assertEquals(s.org.c("c1"), ((JSONObject) ((JSONObject) before.get("policy")).get("pairs")).get(s.p("c1")));
-        assertEquals(list(s.p("svc")), ((JSONObject) before.get("policy")).get("also_runs"));
-        assertNull(before.get("visitor"));
-        assertTrue(((JSONArray) ((JSONObject) before.get("user")).get("choices")).isEmpty());
-
-        JSONObject done = ok(200, transfer(b, v.token));
-        assertEquals(2, ((JSONArray) done.get("copied")).size(), done.toJSONString());
-        assertEquals(true, granted(done, s.org.c("c1")));
-        assertEquals(false, granted(done, s.org.c("c2")));
-        assertNull(granted(done, s.org.c("c3")));                                     // only in the signed-in policy: still to ask
-        assertEquals("TRANSFERRED_FROM_VISITOR", latest(s, u, "capture_mechanism"));
-        assertEquals(visitorRecord, latest(s, u, "source_record_id::text"));
-        assertEquals(s.org.cust, latest(s, u, "policy_id"));
-        assertEquals("hi", latest(s, u, "language_selected"));
-        assertEquals(ORIGIN, latest(s, u, "origin"));
-        JSONObject copy = held(s, u, s.org.c("c1"));
-        assertEquals(collected, copy.get("collected_at"), "signing in does not restart the retention period");
-        assertEquals(s.org.web, copy.get("given_on_policy_id"));
-        assertEquals("1.0", copy.get("given_on_policy_version"));
-        assertEquals(visitorRecord, copy.get("transferred_from_record_id"));
-        assertEquals(1, records(s, visitor), "the visitor's record is not changed");
-        assertEquals(visitorRecord, latest(s, visitor, "id::text"));
-        assertEquals("true", latest(s, visitor, "is_active_consent::text"));
-
-        // Repeating it changes nothing; the visitor token is cancelled, and serves no other user.
-        JSONObject again = ok(200, transfer(b, v.token));
-        assertTrue(((JSONArray) again.get("copied")).isEmpty() && ((JSONArray) again.get("withdrawn")).isEmpty(), again.toJSONString());
-        assertEquals(1, records(s, u));
-        ok(401, v.get("get_consent"));
-        assertEquals(401, v.save("accept_all", s.p("c1"), true).status);
-        String other = user();
-        assertEquals("invalid_visitor", ok(409, transfer(signedIn(s, other), v.token)).get("error"));
-        assertEquals(0, records(s, other));
-
-        // The user answers the rest, and withdraws, through the widget.
-        JSONObject saved = ok(200, userSave(b, "preferences", s.org.c("c3"), true));
-        assertNull(saved.get("visitor_token"));
-        assertEquals("WIDGET_AUTHENTICATED", latest(s, u, "capture_mechanism"));
-        assertEquals(true, granted(saved, s.org.c("c1")));
-        ok(200, userSave(b, "preferences", s.org.c("c1"), false));
-        assertEquals("WIDGET_AUTHENTICATED", latest(s, u, "capture_mechanism"));
-        assertEquals(true, mark(s, u, s.org.c("c1")));
-        assertEquals(false, granted(ok(200, b.get("get_consent")), s.org.c("c1")));
-        ok(403, userSave(b, "preferences", s.p("c2"), true));                           // a visitor purpose is not the user's
-    }
-
-    @Test
-    void essentialOnlyAsAVisitorKeepsTheUsersYesAndAnIndividualOffWithdrawsIt() throws Exception {
-        Site s = signedInSite();
-        String u = user();
-        ok(201, record(s, s.org.cust, u, s.org.c("c1"), true));
-
-        Browser bulk = new Browser(s);
-        ok(200, bulk.save("essential_only", s.p("c1"), false, s.p("c2"), false));
-        JSONObject kept = ok(200, transfer(signedIn(s, u), bulk.token));
-        assertEquals(true, granted(kept, s.org.c("c1")));
-        assertEquals(false, granted(kept, s.org.c("c2")));                              // unanswered before: copied
-
-        Browser one = new Browser(s);
-        ok(200, one.save("accept_all", s.p("c1"), true, s.p("c2"), true));
-        ok(200, one.save("preferences", s.p("c1"), false));
-        JSONObject off = ok(200, transfer(signedIn(s, u), one.token));
-        assertEquals(list(s.org.c("c1")), off.get("withdrawn"));
-        assertEquals(false, granted(off, s.org.c("c1")));
-        assertEquals(false, granted(off, s.org.c("c2")), "a visitor yes does not switch on what the user has off");
-        assertEquals("CONSENT_WITHDRAWN", latest(s, u, "consent_status_general"));
-        assertEquals("TRANSFERRED_FROM_VISITOR", latest(s, u, "capture_mechanism"));
-        assertEquals(true, mark(s, u, s.org.c("c1")));
-        assertNotNull(latest(s, u, "source_record_id::text"));
-    }
-
-    @Test
-    void aNoGivenBeforeAFullWithdrawalIsNotLostToALaterVisitorYes() throws Exception {
-        Site s = signedInSite();
-        String u = user();
-        ok(201, record(s, s.org.cust, u, s.org.c("c1"), true));
-        ok(200, consent(body("_func", "withdraw_consent", "user_id", u, "policy_id", s.org.cust), apiKeyCred(s.key.key)));
-        ok(201, record(s, s.org.cust, u, s.org.c("c2"), true));                       // the new record does not mention c1
-        Browser v = new Browser(s);
-        ok(200, v.save("accept_all", s.p("c1"), true, s.p("c2"), true));
-        JSONObject done = ok(200, transfer(signedIn(s, u), v.token));
-        assertTrue(((JSONArray) done.get("copied")).isEmpty(), done.toJSONString());
-        assertNotEquals(true, granted(done, s.org.c("c1")));
-    }
-
-    @Test
-    void nothingIsCopiedForAChildAndOnlyAWithdrawalIsTaken() throws Exception {
-        Site s = signedInSite();
-        String u = user();
-        ok(201, record(s, s.org.cust, u, s.org.c("c1"), true));
-        sql("UPDATE data_principal SET age_category = 'MINOR' WHERE fiduciary_id = ? AND user_id = ?", s.org.id, u);
-        Browser v = new Browser(s);
-        ok(200, v.save("accept_all", s.p("c1"), true, s.p("c2"), true));
-        Browser b = signedIn(s, u);
-        assertEquals("guardian_required", ok(403, transfer(b, v.token)).get("error"));
-        ok(200, v.get("get_consent"));                                                 // the visitor is not closed
-        assertEquals(1, records(s, u));
-        assertEquals(true, ((JSONObject) ok(200, b.get("get_config")).get("user")).get("guardian_required"));
-        assertEquals("guardian_required", ok(403, userSave(b, "preferences", s.org.c("c2"), true)).get("error"));
-        ok(403, userSave(b, "preferences", s.org.c("c2"), false));                     // not a withdrawal either
-        assertEquals(1, records(s, u));
-        ok(200, userSave(b, "preferences", s.org.c("c1"), false));
-        assertEquals(false, held(s, u, s.org.c("c1")).get("consent_granted"));
-    }
-
-    @Test
-    void aUserTokenIsForOneAppAndNoSessionAndOnlyTheAppsBackendGetsOne() throws Exception {
-        Site s = signedInSite(), t = signedInSite();
-        String u = user();
-        ok(201, record(s, s.org.cust, u, s.org.c("c1"), true));
-        String token = userToken(s, u);
-        Browser elsewhere = new Browser(t);
-        elsewhere.token = token;
-        ok(401, elsewhere.get("get_consent"));
-        assertFalse(JWTUtil.isTokenValid(token));
-        assertNull(JWTUtil.getPrincipalClaims(token));
-        for (JSONObject b : new JSONObject[]{body("_func", "get_active_consent", "user_id", u), body("_func", "issue_widget_token", "user_id", u)})
-            assertNotEquals(200, consent(b, c -> c.headers.put("Authorization", "Bearer " + token)).status);
-        ok(403, consent(body("_func", "issue_widget_token", "user_id", u), staff(s.org.dpo)));
-        ok(403, consent(body("_func", "transfer_visitor_consent", "anonymous_user_id", "a", "user_id", u), staff(s.org.dpo)));
-        Browser v = new Browser(s);
-        ok(200, v.save("accept_all", s.p("c1"), true));
-        ok(400, consent(body("_func", "issue_widget_token", "user_id", visitorId(s, v)), apiKeyCred(s.key.key)));
-        ok(401, transfer(v, v.token));                                                  // a visitor token is not a user token
-        assertEquals("invalid_visitor", ok(409, transfer(signedIn(s, u), token)).get("error"));
-        ok(200, widget(body("_func", "save_widget", "app_id", s.app.toString(), "audiences", list("visitor")), staff(s.org.dpo)));
-        ok(409, consent(body("_func", "issue_widget_token", "user_id", u), apiKeyCred(s.key.key)));
-        Browser b = new Browser(s);
-        b.token = token;
-        ok(401, b.get("get_consent"));                                                  // signed-in users are not served any more
-    }
-
-    @Test
-    void anAppWithItsOwnInterfaceCopiesByTheSameRules() throws Exception {
-        Site s = signedInSite();
-        String visitor = "device-" + user(), u = user();
-        ok(404, consent(body("_func", "transfer_visitor_consent", "anonymous_user_id", visitor, "user_id", u), apiKeyCred(s.key.key)));
-        ok(201, record(s, s.org.web, visitor, s.p("c1"), true));
-        ok(201, record(s, s.org.web, visitor, s.p("c2"), false, "switched_off_individually", true));
-        ok(201, record(s, s.org.cust, u, s.org.c("c3"), true));
-        JSONObject done = ok(200, consent(body("_func", "transfer_visitor_consent", "anonymous_user_id", visitor, "user_id", u), apiKeyCred(s.key.key)));
-        assertEquals(2, ((JSONArray) done.get("copied")).size(), done.toJSONString());
-        assertEquals(true, held(s, u, s.org.c("c1")).get("consent_granted"));
-        assertEquals(true, held(s, u, s.org.c("c3")).get("consent_granted"));
-        assertEquals(true, mark(s, u, s.org.c("c2")));
-        assertNull(latest(s, u, "origin"));
-        assertTrue(((JSONArray) ok(200, consent(body("_func", "transfer_visitor_consent", "anonymous_user_id", visitor, "user_id", u), apiKeyCred(s.key.key))).get("copied")).isEmpty());
-        ok(409, consent(body("_func", "transfer_visitor_consent", "anonymous_user_id", visitor, "user_id", user()), apiKeyCred(s.key.key)));
-        ok(400, consent(body("_func", "transfer_visitor_consent", "anonymous_user_id", u, "user_id", u), apiKeyCred(s.key.key)));
-    }
-
-    @Test
-    void concurrentTransfersWriteOnce() throws Exception {
-        Site s = signedInSite();
-        Browser v = new Browser(s);
-        ok(200, v.save("accept_all", s.p("c1"), true, s.p("c2"), true));
-        String u = user(), token = userToken(s, u), visitorToken = v.token;
-        ExecutorService pool = Executors.newFixedThreadPool(4);
-        try {
-            List<Future<Integer>> results = new ArrayList<>();
-            for (int i = 0; i < 4; i++) results.add(pool.submit(() -> { Browser b = new Browser(s); b.token = token; return transfer(b, visitorToken).status; }));
-            for (Future<Integer> f : results) assertEquals(200, (int) f.get(30, TimeUnit.SECONDS));
-        } finally {
-            pool.shutdownNow();
-        }
-        assertEquals(1, records(s, u));
-    }
-
     // ---- retention of anonymous visitors, the preview and the dashboard ----
 
     /** A visitor who saved once and has not been heard from for the given number of days. */
@@ -875,20 +671,6 @@ class WidgetDbTest {
     }
 
     @Test
-    void aVisitorWhoseChoicesWereCopiedToAUserIsKept() throws Exception {
-        Site s = signedInSite();
-        Browser v = new Browser(s);
-        ok(200, v.save("accept_all", s.p("c1"), true, s.p("c2"), true));
-        String visitor = visitorId(s, v), u = user();
-        ok(200, transfer(signedIn(s, u), v.token));
-        age(s, visitor, 4000);
-        ok(200, retention(s, 365));
-        VisitorRetention.sweep();
-        assertTrue(kept(s, visitor));
-        assertTrue(kept(s, u));
-    }
-
-    @Test
     @SuppressWarnings("unchecked")
     void thePreviewShowsUnsavedSettingsAndWritesNothing() throws Exception {
         Site s = new Site();
@@ -907,7 +689,6 @@ class WidgetDbTest {
         ok(200, widget(ask, staff(operator("OPERATOR", s.org.id))));
         ok(403, widget(ask, staff(new Org().dpo)));
         ok(400, widget(body("_func", "preview_widget", "app_id", s.app.toString(), "branding", body("logo_url", "javascript:x")), staff(s.org.dpo)));
-        ok(409, widget(body("_func", "preview_widget", "app_id", s.app.toString(), "audience", "signed_in"), staff(s.org.dpo)));
         assertEquals(list("en", "hi"), ok(200, widget(body("_func", "get_widget", "app_id", s.app.toString()), staff(s.org.dpo))).get("languages"));
     }
 

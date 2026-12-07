@@ -93,7 +93,7 @@ class AppLinksDbTest {
             id = fiduciary(); dpo = operator("DPO", id);
             String s = UUID.randomUUID().toString().substring(0, 8);
             web = "web-" + s; cust = "cus-" + s;
-            addPolicy(id, web, "1.0", "ACTIVE", "visitor", "v1", "v2", "v3");
+            addPolicy(id, web, "1.0", "ACTIVE", "online_visitor", "v1", "v2", "v3");
             addPolicy(id, cust, "1.0", "ACTIVE", "customer", "c1", "c2", "svc");
         }
         String w(String p) { return web + "-" + p; }
@@ -108,7 +108,6 @@ class AppLinksDbTest {
     }
     private static JSONObject link(String audience, String policyId, Object... purposes) { return body("audience", audience, "policy_id", policyId, "purpose_ids", list(purposes)); }
     private static Call setLink(Org o, UUID app, String who, JSONObject... links) { return app(body("_func", "set_app_link", "app_id", app.toString(), "links", list((Object[]) links)), staff(who)); }
-    private static void website(UUID app) throws Exception { sql("UPDATE apps SET app_type = 'website' WHERE id = ?", app); }
     @SuppressWarnings("unchecked")
     private static Call record(Key k, String user, String policyId, Object... choices) {
         JSONArray l = new JSONArray();
@@ -163,33 +162,17 @@ class AppLinksDbTest {
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", other.cust, other.c("c1"))));
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.w("v1"))));
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust)));
-        ok(400, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1")), link("signed_in", o.cust, o.c("c1"))));   // not a website
-
-        website(k.app);
-        ok(400, setLink(o, k.app, o.dpo, link("visitor", o.cust, o.c("c1"))));              // not a visitor policy
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.web, o.w("v1"))));             // a visitor policy
-        JSONObject signed = link("signed_in", o.cust, o.c("c1"), o.c("svc"));
-        signed.put("pairs", body(o.c("c2"), o.w("v1")));
-        ok(400, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1")), signed));        // c2 is not linked
-        signed.put("pairs", body(o.c("c1"), o.w("v2")));
-        ok(400, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1")), signed));        // v2 is not linked
-        signed.put("pairs", body(o.c("svc"), o.w("v1")));
-        ok(400, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1")), signed));        // not a consent purpose
-        signed.put("purpose_ids", list(o.c("c1"), o.c("c2")));
-        signed.put("pairs", body(o.c("c1"), o.w("v1"), o.c("c2"), o.w("v1")));
-        ok(400, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1")), signed));        // one visitor purpose, two partners
+        ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1")), link("signed_in", o.cust, o.c("c2"))));   // one link
         assertEquals("0", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", k.app), "a refused save changes nothing");
 
-        signed.put("pairs", body(o.c("c1"), o.w("v1")));
-        ok(200, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1"), o.w("v2")), signed));
+        ok(200, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1"), o.c("svc"))));
         Call got = app(body("_func", "get_app_link", "app_id", k.app.toString()), staff(o.dpo));
         ok(200, got);
         assertEquals(Boolean.TRUE, got.json().get("integrated"), "it has an API key");
-        assertTrue(got.out.toString().contains(o.w("v1")));
-        assertEquals(o.w("v1"), scalar("SELECT visitor_purpose_id FROM app_purposes WHERE app_id = ? AND purpose_id = ?", k.app, o.c("c1")));
+        assertTrue(got.out.toString().contains(o.c("c1")));
+        assertFalse(got.out.toString().contains(o.w("v1")), "visitor policies are not offered");
         ok(403, app(body("_func", "get_app_link", "app_id", k.app.toString()), staff(other.dpo)));
-        ok(409, app(body("_func", "update_app", "fiduciary_id", o.id.toString(), "app_id", k.app.toString(), "app_type", "mobile"), staff(admin)));
-
         ok(403, app(body("_func", "remove_app_link", "app_id", k.app.toString()), staff(other.dpo)));
         ok(200, app(body("_func", "remove_app_link", "app_id", k.app.toString()), staff(o.dpo)));
         assertEquals("0", scalar("SELECT COUNT(*)::text FROM app_purposes WHERE app_id = ?", k.app));
@@ -227,13 +210,15 @@ class AppLinksDbTest {
         Call l = policyApi(body("_func", "list_active_policies", "fiduciary_id", o.id.toString()), apiKeyCred(k.key));
         assertEquals(1, l.array().size(), l.out.toString());
 
-        website(k.app);
-        ok(200, setLink(o, k.app, o.dpo, link("visitor", o.web, o.w("v1")), link("signed_in", o.cust, o.c("c1"))));
-        JSONObject both = body("_func", "get_active_policy", "fiduciary_id", o.id.toString(), "jurisdiction", "IN");
-        ok(400, policyApi(both, apiKeyCred(k.key)));
-        both.put("audience", "visitor");
-        assertEquals(o.web, policyApi(both, apiKeyCred(k.key)).json().get("policy_id"));
-        assertEquals(set(o.c("c1")), purposeIds(policyApi(body("_func", "get_policy", "policy_id", o.cust), apiKeyCred(k.key)).json().get("policy_content"), "en"), "the cached policy was not altered");
+        assertEquals(set(o.c("c1"), o.c("c2")), purposeIds(policyApi(body("_func", "get_policy", "policy_id", o.cust), apiKeyCred(k.key)).json().get("policy_content"), "en"), "the cached policy was not altered");
+
+        // A linked App keeps its type; once unlinked it may become a website, which takes no link.
+        JSONObject toWebsite = body("_func", "update_app", "fiduciary_id", o.id.toString(), "app_id", k.app.toString(), "app_type", "website");
+        ok(409, app(toWebsite, staff(admin)));
+        ok(200, app(body("_func", "remove_app_link", "app_id", k.app.toString()), staff(o.dpo)));
+        ok(200, app(toWebsite, staff(admin)));
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", k.app));
+        ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1"))));
     }
 
     @Test

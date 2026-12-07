@@ -101,8 +101,16 @@ class PersonaDbTest {
         Org o = new Org(), other = new Org();
         Call list = personas(o, "list_personas", null);
         assertEquals(200, list.status, list.out.toString());
-        for (String d : new String[]{"visitor", "customer", "employee"}) assertNotNull(entry(list, d), d);
-        assertEquals(3, list.array().size());
+        for (String d : new String[]{"online_visitor", "offline_visitor", "customer", "employee"}) assertNotNull(entry(list, d), d);
+        assertEquals(4, list.array().size());
+        assertEquals(Boolean.TRUE, entry(list, "online_visitor").get("built_in"));
+        assertEquals(409, personas(o, "remove_persona", "online_visitor").status, "built in");
+        assertEquals(409, personas(o, "remove_persona", "offline_visitor").status, "built in");
+        String mixed = newId();
+        insert(o, mixed, "1.0", "DRAFT", content(mixed, "online_visitor\",\"customer"));
+        Call shared = publish(o, mixed, "1.0");
+        assertEquals(400, shared.status, shared.out.toString());
+        assertTrue(shared.out.toString().contains("visitor persona"), shared.out.toString());
         assertEquals(403, policy(body("_func", "list_personas", "fiduciary_id", o.id.toString()), staff(other.dpo)).status, "another fiduciary's DPO");
 
         String op = operator("OPERATOR", o.id);
@@ -137,7 +145,7 @@ class PersonaDbTest {
         Call pub = publish(o, pid, "1.0");
         assertEquals(400, pub.status, pub.out.toString());
         assertTrue(pub.out.toString().contains("customers"), "names the value");
-        assertTrue(pub.out.toString().contains("customer, employee, visitor"), "lists the valid ones: " + pub.out);
+        assertTrue(pub.out.toString().contains("customer, employee, offline_visitor, online_visitor"), "lists the valid ones: " + pub.out);
         assertEquals("DRAFT", status(pid, "1.0"));
 
         Call update = policy(body("_func", "update_policy", "policy_id", pid, "version", "1.0", "fiduciary_id", o.id.toString(),
@@ -212,7 +220,7 @@ class PersonaDbTest {
         Org o = new Org();
         UUID key = apiKey(o.id);
         String a = newId(), b = newId();
-        insert(o, a, "1.0", "ACTIVE", content(a, "visitor"));
+        insert(o, a, "1.0", "ACTIVE", content(a, "online_visitor"));
         insert(o, b, "1.0", "ACTIVE", content(b, "customer"));
         String anon = "anon-" + newId(), account = "user-" + newId(), anon2 = "anon-" + newId();
         record(key, anon, a); record(key, account, b); record(key, anon2, b);
@@ -249,5 +257,26 @@ class PersonaDbTest {
         }
         assertEquals("beneficiary,customer,employee,member,visitor",
                 scalar("SELECT string_agg(persona_id, ',' ORDER BY persona_id) FROM personas WHERE fiduciary_id = ?", o.id));
+    }
+
+    @Test
+    void theVisitorUpgradeRenamesThePersonaUnlinksWebsitesAndIsSafeToRerun() throws Exception {
+        Org o = new Org();
+        String pid = newId();
+        sql("INSERT INTO personas (fiduciary_id, persona_id, added_by) VALUES (?, 'visitor', 'default') ON CONFLICT DO NOTHING", o.id);
+        insert(o, pid, "1.0", "ACTIVE", "{\"en\":{\"data_subject_categories\":[\"visitor\"]},\"hi\":{\"data_subject_categories\":[\"visitor\"]}}");
+        UUID key = apiKey(o.id);
+        UUID app = UUID.fromString(scalar("SELECT app_id::text FROM api_keys WHERE id = ?", key));
+        sql("UPDATE apps SET app_type = 'website' WHERE id = ?", app);
+        sql("INSERT INTO app_policy_links (app_id, audience, policy_id, seen_purpose_ids, linked_by) VALUES (?, 'visitor', ?, '[]'::jsonb, 'x')", app, pid);
+        String script = Files.readString(Paths.get("db/35_online_visitor.sql"));
+        for (int i = 0; i < 2; i++) {
+            PoolDB pool = new PoolDB(); Connection conn = pool.getConnection(); Statement st = null;
+            try { st = conn.createStatement(); st.execute(script); } finally { if (st != null) st.close(); pool.cleanup(null, null, conn); }
+        }
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM personas WHERE fiduciary_id = ? AND persona_id = 'visitor'", o.id));
+        assertEquals("2", scalar("SELECT COUNT(*)::text FROM personas WHERE fiduciary_id = ? AND persona_id IN ('online_visitor', 'offline_visitor')", o.id));
+        assertEquals("online_visitor,online_visitor", scalar("SELECT concat_ws(',', policy_content->'en'->'data_subject_categories'->>0, policy_content->'hi'->'data_subject_categories'->>0) FROM consent_policies WHERE id = ? AND fiduciary_id = ?", pid, o.id));
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", app));
     }
 }

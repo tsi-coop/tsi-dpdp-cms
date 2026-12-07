@@ -161,7 +161,7 @@
       }
     ],
     "data_subject_categories": [
-      "visitor"
+      "online_visitor"
     ],
     "security_measures": "TLS 1.3 in transit, AES-256 encryption at rest for CRM and mailing-list data, role-based access, WAF and bot protection, IP truncation for analytics, and non-essential tags blocked until consent is recorded.",
     "processors": [
@@ -242,8 +242,7 @@
       "for_information": "For your information",
       "privacy_link": "Privacy notice",
       "language": "Language",
-      "save_pending": "Your choice is being saved.",
-      "guardian_message": "Consent for a child has to be given by a parent or guardian. Please contact us."
+      "save_pending": "Your choice is being saved."
     },
     "buttons": {
       "accept_all": "Accept all",
@@ -421,7 +420,7 @@
       }
     ],
     "data_subject_categories": [
-      "visitor"
+      "online_visitor"
     ],
     "security_measures": "ट्रांज़िट में TLS 1.3, CRM और मेलिंग-सूची डेटा के लिए AES-256 एन्क्रिप्शन, भूमिका-आधारित पहुँच, WAF व बॉट सुरक्षा, एनालिटिक्स हेतु IP ट्रंकेशन, और सहमति दर्ज होने तक गैर-आवश्यक टैग अवरुद्ध।",
     "processors": [
@@ -502,8 +501,7 @@
       "for_information": "आपकी जानकारी के लिए",
       "privacy_link": "गोपनीयता सूचना",
       "language": "भाषा",
-      "save_pending": "आपकी पसंद सहेजी जा रही है।",
-      "guardian_message": "बच्चे के लिए सहमति माता-पिता या अभिभावक को देनी होगी। कृपया हमसे संपर्क करें।"
+      "save_pending": "आपकी पसंद सहेजी जा रही है।"
     },
     "buttons": {
       "accept_all": "सभी स्वीकार करें",

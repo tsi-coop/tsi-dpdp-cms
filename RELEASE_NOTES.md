@@ -2,7 +2,7 @@
 
 ### Unreleased
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql` and `db/34_visitor_transfer.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql` and `db/35_online_visitor.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
 
 **Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
@@ -10,12 +10,12 @@
 
 **Website consent widget**
 - The banner and preference centre show "Powered by &lt;brand&gt;", using `BRAND_NAME` (default `TSI DPDP CMS`).
-- A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. Example: `examples/integration/website-widget`.
+- A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. It shows the live policy of the persona `online_visitor`, in full. Example: `examples/integration/website-widget`.
 - A new public path, `/api/v1/widget/{app_id}`, lets a browser on a website's listed address read the notice and record an anonymous visitor's choices, with no API key. It answers only for a website App whose widget has been activated.
-- **DPO console -> Apps -> Widget setup** configures a website's widget: audiences, appearance, missing labels, cookies to clear, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
-- **Anonymous visitor retention:** the DPO may set a number of days without activity (at least 365; blank, the default, keeps everything). A daily job then deletes those visitors and their consent records for good. Visitors copied to a user, under a legal hold, or tied to a grievance, open rights request or unresolved breach are kept; audit entries stay.
+- **DPO console -> Apps -> Set up widget** takes the DPO through the notice, website details (look and cookies to clear, with a downloadable questionnaire for the web team), missing labels, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
+- **Anonymous visitor retention:** the DPO may set a number of days without activity (at least 365; blank, the default, keeps everything). A daily job then deletes those visitors and their consent records for good. Visitors under a legal hold, or tied to a grievance, open rights request or unresolved breach are kept; audit entries stay.
 - **Dashboard:** the Data Principals count no longer includes anonymous visitors, which are shown separately.
-- **Signed-in users:** the website's backend calls the new client function `issue_widget_token` and its page passes the token to the widget. The visitor's choices are then copied to the user, without a prompt, for the purposes the DPO paired; only unanswered purposes are asked. Copying never switches on something the user had switched off. Apps with their own interface can use `transfer_visitor_consent`. Both need the `WRITE` scope.
+- The widget serves visitors only. Signed-in users give consent through the website's registration and account pages.
 - Client `record_consent` now keeps `switched_off_individually` on a "no" (before, it was dropped).
 - Switching a purpose off goes through the same path as `withdraw_consent`. Anonymous visitors are sent no notifications.
 - Consent history and the consent export now show the capture mechanism and, for widget records, the web address.
@@ -32,7 +32,7 @@
 
 **Apps and purposes**
 - **App types and web addresses:** the administrator marks each App as website, mobile or other, and lists a website's addresses.
-- **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> Apps**); a website may have a visitor link and a signed-in link, with matching purposes paired. A linked App reads and records only those purposes. An App with no link behaves as before.
+- **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> Apps**). Website Apps and visitor policies are not linked. A linked App reads and records only those purposes. An App with no link behaves as before.
 - **One ID per persona (affects all integrations):** recording consent is now refused (`409`) when the ID holds a current "yes" under another active policy. Before, the earlier consent was silently switched off.
 - **Purge requests** also go to every App linked to the purpose. **Compliance Enforcement -> Close by App** closes an App's open requests for a purpose in one step, with a note; requests under a legal hold stay open.
 
@@ -47,11 +47,11 @@
 - Where an earlier fault (or a shorter RoPA period) left a stored `consent_expiry` later than the due date, the compliance check brings it back to the due date once the purpose has lapsed, so `validate_consent` stops allowing it. For purposes already overdue at the upgrade this happens only when the DPO confirms them. `db/30` itself changes no expiry. Each correction is audited (`CONSENT_EXPIRY_CORRECTED`).
 
 **Personas**
-- **Persona list:** each organisation keeps a list of valid personas under **Settings**. It starts with `visitor`, `customer`, `employee` and every persona its policies already use.
+- **Persona list:** each organisation keeps a list of valid personas under **Settings**. It starts with `online_visitor`, `offline_visitor`, `customer`, `employee` and every persona its policies already use. The two visitor personas are built in, cannot be removed, and take a policy of their own; `db/35` renames `visitor` to `online_visitor`.
 - **Submitting a policy** is refused if it names no persona, names one that is not on the list, or names one that already belongs to another active policy. Saving a draft only warns. Policies that are already active stay active, including ones that share a persona, and their new versions can still be published.
 - **Approving the last activity** of a version no longer makes it live if that would give a persona a second policy; the console says why.
 - **`link_user`** is refused (`409`) when the anonymous ID and the account hold consent under different policies. Before, the account's consent was switched off.
-- **Sample policies:** `examples/policy/website` now uses the persona `visitor`. Other samples use their own personas, such as `beneficiary`; add them to the list before submitting.
+- **Sample policies:** `examples/policy/website` has a visitor policy for the persona `online_visitor`. Other samples use their own personas, such as `beneficiary`; add them to the list before submitting.
 
 ---
 

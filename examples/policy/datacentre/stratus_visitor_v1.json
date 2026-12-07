@@ -132,7 +132,7 @@
       { "id": "billing_address",         "name": "Billing Address",           "description": "Registered business address used for invoicing and statutory documentation." },
       { "id": "gstin",                   "name": "GSTIN",                     "description": "Goods and Services Tax Identification Number used for tax-compliant invoicing." }
     ],
-    "data_subject_categories": ["visitor", "client_contact", "contractor"],
+    "data_subject_categories": ["offline_visitor"],
     "security_measures": "ISO/IEC 27001:2022-certified Information Security Management System; biometric data is stored only as irreversible, encrypted templates (never raw fingerprint or facial images) in line with the 'reasonable security safeguards' required under Section 8(5) of the DPDP Act; AES-256 encryption at rest and TLS 1.3 in transit; CCTV footage stored on encrypted, access-logged NVRs with role-based retrieval; Tier III/Tier IV facility controls audited to Uptime Institute standards; quarterly access-control reviews and mandatory multi-factor authentication for all administrative systems.",
     "processors": [
       { "name": "Matrix ComSec",            "country": "IN", "role": "Biometric Access Control System Integrator", "contact": "support@matrixcomsec.com" },
@@ -292,7 +292,7 @@
       { "id": "billing_address",         "name": "बिलिंग पता",                  "description": "चालान-निर्माण और सांविधिक दस्तावेज़ीकरण हेतु उपयोग किया जाने वाला पंजीकृत व्यावसायिक पता।" },
       { "id": "gstin",                   "name": "जीएसटीआईएन",                  "description": "कर-अनुपालक चालान-निर्माण हेतु उपयोग की जाने वाली वस्तु एवं सेवा कर पहचान संख्या।" }
     ],
-    "data_subject_categories": ["visitor", "client_contact", "contractor"],
+    "data_subject_categories": ["offline_visitor"],
     "security_measures": "ISO/IEC 27001:2022-प्रमाणित सूचना सुरक्षा प्रबंधन प्रणाली; बायोमेट्रिक डेटा केवल अपरिवर्तनीय, एन्क्रिप्टेड टेम्पलेट के रूप में संग्रहीत किया जाता है (मूल फिंगरप्रिंट या चेहरे की छवियाँ कभी नहीं), जो DPDP अधिनियम की धारा 8(5) के अंतर्गत आवश्यक 'उचित सुरक्षा सुरक्षोपायों' के अनुरूप है; विश्राम अवस्था में AES-256 एन्क्रिप्शन और स्थानांतरण के दौरान TLS 1.3; सीसीटीवी फुटेज एन्क्रिप्टेड, एक्सेस-लॉग किए गए NVR पर भूमिका-आधारित पुनर्प्राप्ति के साथ संग्रहीत; Uptime Institute मानकों के अनुसार लेखा-परीक्षित टियर III/टियर IV सुविधा नियंत्रण; तिमाही एक्सेस-नियंत्रण समीक्षा और सभी प्रशासनिक प्रणालियों हेतु अनिवार्य बहु-कारक प्रमाणीकरण।",
     "processors": [
       { "name": "Matrix ComSec",            "country": "IN", "role": "बायोमेट्रिक प्रवेश नियंत्रण प्रणाली एकीकरणकर्ता", "contact": "support@matrixcomsec.com" },

@@ -25,8 +25,7 @@ public final class WidgetLabels {
             "for_information", "For your information",
             "privacy_link", "Privacy notice",
             "language", "Language",
-            "save_pending", "Your choice is being saved.",
-            "guardian_message", "Consent for a child has to be given by a parent or guardian. Please contact us.");
+            "save_pending", "Your choice is being saved.");
 
     public static final Map<String, String> BUTTONS = ordered(
             "accept_all", "Accept all",

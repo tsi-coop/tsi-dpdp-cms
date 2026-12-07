@@ -1148,17 +1148,17 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 
 ### TC-V06-37: App types, web addresses and purpose links
 **Type:** API · **Priority:** High
-**Steps:** As ADMIN set an App to website with web addresses, then try bad addresses and try as DPO; as DPO link visitor and signed-in policies with paired purposes; try another organisation's DPO, an operator, unknown purposes and wrong personas.
-**Expected Result:** Only the ADMIN sets type and addresses; only exact https origins are kept; refused links change nothing; creating and removing a link are audited; a new policy version flags new purposes and adds none.
+**Steps:** As ADMIN set an App to website with web addresses, then try bad addresses and try as DPO; as DPO link a non-visitor policy and purposes to an App that is not a website; try a website, a visitor policy, another organisation's DPO, an operator and unknown purposes.
+**Expected Result:** Only the ADMIN sets type and addresses; only exact https origins are kept; websites and visitor policies cannot be linked; refused links change nothing; creating and removing a link are audited; a new policy version flags new purposes and adds none.
 **Automated:** `OriginRulesTest`, `AppLinksDbTest`
-**Last Verified:** 2026-12-05 · pass (JUnit; screens checked in headless Chrome)
+**Last Verified:** 2026-12-07 · pass (JUnit on a fresh database)
 
 ### TC-V06-38: Client API for a linked App
 **Type:** API · **Priority:** Critical
-**Steps:** With a linked App's key call `get_policy`, `get_active_policy` (with `audience` and `purpose_ids`), `list_active_policies` and `record_consent` inside and outside the link; repeat with an unlinked App.
+**Steps:** With a linked App's key call `get_policy`, `get_active_policy` (with `purpose_ids`), `list_active_policies` and `record_consent` inside and outside the link; repeat with an unlinked App.
 **Expected Result:** The linked App gets and records only its purposes in every language; others are 403; withdrawal still works; records carry the App; the unlinked App behaves as before.
 **Automated:** `AppPurposesTest`, `AppLinksDbTest`
-**Last Verified:** 2026-12-05 · pass (JUnit; visitor read and record checked over HTTP)
+**Last Verified:** 2026-12-07 · pass (JUnit on a fresh database)
 
 ### TC-V06-39: One ID per persona
 **Type:** API · **Priority:** Critical
@@ -1197,80 +1197,62 @@ and the unit tests also without a database (158, 0 failures). Manual (UI and Ops
 
 ### TC-V06-44: Widget set-up and activation
 **Type:** API · **Priority:** High
-**Steps:** As DPO, Operator and another fiduciary's DPO, read and save a website App's widget; activate without a declaration, a web address, a visitor link or a language's labels; supply the labels; save a change that would break an active widget; deactivate.
+**Steps:** As DPO, Operator and another fiduciary's DPO, read and save a website App's widget; activate without a declaration, a web address, an `online_visitor` policy or a language's labels; supply the labels; save a change that would break an active widget; deactivate.
 **Expected Result:** Only the DPO of the fiduciary (and the Admin) writes; each missing condition is named; unsafe branding is refused; changes are audited.
 **Automated:** `WidgetDbTest`, `WidgetRulesTest`, `AccessControlTest`
-**Last Verified:** 2026-12-05 · pass (JUnit)
+**Last Verified:** 2026-12-07 · pass (JUnit on a fresh database)
 
 ### TC-V06-45: Anonymous visitor consent
 **Type:** API · **Priority:** Critical
-**Steps:** From a listed address, read the notice, save, read back, switch a purpose off, retry a save with the same `request_id`, save from several tabs at once, publish a new version, relink the App.
+**Steps:** From a listed address, read the notice, save, read back, switch a purpose off, retry a save with the same `request_id`, save from several tabs at once, publish a new version, make another policy the visitor notice.
 **Expected Result:** The server names the visitor; the withdrawal matches `withdraw_consent`; retries write nothing more; one active record; an "off" is never lost; no notifications to the visitor.
 **Automated:** `WidgetDbTest`
-**Last Verified:** 2026-12-05 · pass (JUnit; record, read and off repeated with `curl` against a running instance)
+**Last Verified:** 2026-12-07 · pass (JUnit on a fresh database)
 
 ### TC-V06-46: What the widget API refuses
 **Type:** Security · **Priority:** Critical
 **Steps:** Run `tests/widget-api-refusals.sh` with all optional inputs against a test instance.
 **Expected Result:** Every check passes.
 **Automated:** `tests/widget-api-refusals.sh`, `WidgetDbTest`, `WidgetFrameworkTest`
-**Last Verified:** 2026-12-05 · pass (45 of 45 script checks against a running instance)
+**Last Verified:** 2026-12-07 · pass (44 script checks against a running instance, request limits skipped)
 
 ### TC-V06-47: Hosted widget, first visit and withdrawal
 **Type:** UI · **Priority:** Critical
 **Steps:** On the example site under its strict Content Security Policy: first visit, accept some purposes using only the keyboard, reload, switch one off; open the site from an unlisted address; deactivate the widget.
 **Expected Result:** Nothing optional runs before a recorded "yes"; focus stays in the dialog; the "off" stops the script and clears its listed cookie; no policy violations; the unlisted address and a new visitor to a deactivated widget get nothing.
 **Automated:** `tests/widget-browser-walkthrough.mjs`
-**Last Verified:** 2026-12-05 · pass (headless Chrome)
+**Last Verified:** 2026-12-07 · pass (headless Chrome, 63 checks in the walk-through)
 
 ### TC-V06-48: Hosted widget when the CMS is unreachable, slow or changed elsewhere
 **Type:** UI · **Priority:** Critical
 **Steps:** Block and slow the widget API, then stop the CMS; switch one purpose off and another on; age the saved copy past 24 hours; switch a purpose off outside the browser.
 **Expected Result:** The "off" applies at once and is delivered later; the "on" runs nothing until recorded; a copy older than 24 hours runs no optional script; the outside change applies at the next page load.
 **Automated:** `tests/widget-browser-walkthrough.mjs`
-**Last Verified:** 2026-12-05 · pass (headless Chrome, including a real stop of the CMS container)
+**Last Verified:** 2026-12-07 · pass (headless Chrome, 63 checks in the walk-through)
 
 ### TC-V06-49: Hosted widget languages and new versions
 **Type:** UI · **Priority:** High
 **Steps:** Switch through every policy language in the preference centre and on the privacy page, including a right-to-left code; publish a changed purpose; publish with "ask everyone again"; save from a page open on an old version.
 **Expected Result:** Each language displays fully; right-to-left for `ur`, `ks`, `sd`; only the changed purpose waits; everyone is asked when requested; an old-notice "yes" is not taken and is asked again.
 **Automated:** `tests/widget-browser-walkthrough.mjs`
-**Last Verified:** 2026-12-05 · pass (headless Chrome; the right-to-left language used English text)
+**Last Verified:** 2026-12-07 · pass (headless Chrome, 63 checks in the walk-through)
 
-### TC-V06-50: Copying visitor choices at sign-in
-**Type:** API · **Priority:** Critical
-**Steps:** For each row of the copy table, make choices as a visitor and as a user, then transfer (widget `transfer_visitor` and client `transfer_visitor_consent`); repeat the call, also from several requests at once; try another user with the same visitor; include a full withdrawal followed by a new grant.
-**Expected Result:** Only paired purposes are copied; nothing the user had off is switched on; only an individually switched-off purpose withdraws a "yes", through the withdrawal path; a copied "yes" keeps its collection date; the record names the visitor record; repeats write nothing; the visitor token is refused afterwards.
-**Automated:** `TransferRulesTest`, `WidgetDbTest`
-**Last Verified:** 2026-12-05 · pass (JUnit)
-
-### TC-V06-51: User tokens and children
-**Type:** Security · **Priority:** Critical
-**Steps:** Use a user token on admin and client paths and on another App; ask for one without the App's key, as a console user, for a visitor ID and for a widget not serving signed-in users; sign in a user stored as a minor.
-**Expected Result:** All refused; the token lasts 30 minutes; for the minor nothing is copied and only withdrawals are taken.
-**Automated:** `WidgetDbTest`, `WidgetFrameworkTest`, `tests/widget-api-refusals.sh`
-**Last Verified:** 2026-12-05 · pass (JUnit; 45 script checks against a running instance, 3 skipped for missing inputs)
-
-### TC-V06-52: Signing in and out on a website
-**Type:** UI · **Priority:** Critical
-**Steps:** On the example site: sign in after choosing as a visitor; switch a purpose off through the client API; save while the CMS is blocked; sign out; sign in again after "Essential only" and after switching one purpose off; sign in as a second user; call `identify` on a public page; sign in a minor.
-**Expected Result:** No prompt for copied choices; only unanswered purposes are asked; changes from elsewhere apply at the next load; sign-out leaves a new visitor with cookies cleared; no reload loop; the minor sees the guardian message.
-**Automated:** `tests/widget-browser-walkthrough.mjs`
-**Last Verified:** 2026-12-05 · pass (headless Chrome)
+### TC-V06-50 to 52: removed
+Copying visitor choices at sign-in, user tokens and the signed-in banner were removed on 2026-12-07. The widget serves visitors only.
 
 ### TC-V06-53: Setting up a widget from the console
 **Type:** UI · **Priority:** High
-**Steps:** As Admin create a website App and edit its web address. As DPO link visitor and signed-in purposes, open Widget setup, fill missing labels, preview each audience, language and width, save, activate with the declaration, use the script tag on the example site, deactivate. Open the setup page as Operator.
-**Expected Result:** No API call by hand is needed; the preview records and saves nothing and makes no call from its frame; refused settings are reported; the site shows the banner and records a choice; the Operator is sent to the dashboard.
+**Steps:** As Admin create a website App and edit its web address. As DPO open Set up widget with no `online_visitor` policy, then with one; go through the steps, fill missing labels, preview each language and width, activate with the declaration, use the script tag on the example site, deactivate. Link purposes to an App that is not a website. Open the setup page as Operator.
+**Expected Result:** Without the policy the DPO is told to publish it and cannot continue; the policy is shown in full with nothing to choose; the preview records and saves nothing and makes no call from its frame; refused settings are reported; the site shows the banner and records a choice; visitor policies are not offered for linking; the Operator is sent to the dashboard.
 **Automated:** `tests/console-widget-walkthrough.mjs`, `WidgetDbTest`
-**Last Verified:** 2026-12-05 · pass (headless Chrome, 46 checks; JUnit)
+**Last Verified:** 2026-12-07 · pass (headless Chrome, 65 checks; JUnit)
 
 ### TC-V06-54: Retention of anonymous visitors
 **Type:** Compliance · **Priority:** Critical
-**Steps:** With retention blank and then set to 365 days, age visitors past and within the period, including ones who return, were copied to a user, are under a legal hold, have an open or record-naming grievance, an open rights request or an unresolved breach; run the sweep.
+**Steps:** With retention blank and then set to 365 days, age visitors past and within the period, including ones who return, are under a legal hold, have an open or record-naming grievance, an open rights request or an unresolved breach; run the sweep.
 **Expected Result:** Only idle visitors of that App without those ties are deleted, with their records; users and other Apps' visitors stay; periods under 365 are refused; the change and the deletion count are audited; a deleted visitor's token is refused.
 **Automated:** `WidgetDbTest`
-**Last Verified:** 2026-12-05 · pass (JUnit; one scheduled run confirmed on a running instance)
+**Last Verified:** 2026-12-07 · pass (JUnit on a fresh database)
 
 ### TC-V06-55: Dashboard counts
 **Type:** UI · **Priority:** Medium

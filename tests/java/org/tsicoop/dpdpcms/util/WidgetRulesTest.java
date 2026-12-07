@@ -34,19 +34,11 @@ class WidgetRulesTest {
     }
 
     @Test
-    void onlyTheFourFunctionsExist() {
-        for (String f : List.of("get_config", "record_consent", "get_consent", "transfer_visitor")) assertTrue(WidgetRules.isFunction(f));
-        for (String f : List.of("withdraw_consent", "get_policy", "link_user", "erasure_request")) assertFalse(WidgetRules.isFunction(f));
+    void onlyTheThreeFunctionsExist() {
+        for (String f : List.of("get_config", "record_consent", "get_consent")) assertTrue(WidgetRules.isFunction(f));
+        for (String f : List.of("transfer_visitor", "withdraw_consent", "get_policy", "link_user", "erasure_request")) assertFalse(WidgetRules.isFunction(f));
         assertFalse(WidgetRules.isFunction(null));
         assertFalse(WidgetRules.isFunction(7L));
-    }
-
-    @Test
-    void aTransferCarriesTheVisitorTokenAndNothingElse() {
-        assertNull(WidgetRules.requestProblem(obj("{'_func':'transfer_visitor','visitor_token':'t'}")));
-        for (String broken : List.of("{'_func':'transfer_visitor'}", "{'_func':'transfer_visitor','visitor_token':''}",
-                "{'_func':'transfer_visitor','visitor_token':'t','user_id':'x'}", "{'_func':'transfer_visitor','visitor_token':7}"))
-            assertNotNull(WidgetRules.requestProblem(obj(broken)), broken);
     }
 
     @Test
@@ -81,8 +73,7 @@ class WidgetRulesTest {
 
     @Test
     void unsafeOrUnknownSettingsAreRefused() {
-        for (String s : List.of("{'audiences':[]}", "{'audiences':['staff']}", "{'audiences':['visitor','visitor']}",
-                "{'branding':{'logo_url':'http://a.test/l.png'}}", "{'branding':{'logo_url':'javascript:alert(1)'}}",
+        for (String s : List.of("{'branding':{'logo_url':'http://a.test/l.png'}}", "{'branding':{'logo_url':'javascript:alert(1)'}}",
                 "{'branding':{'privacy_url':'//evil.test'}}", "{'branding':{'privacy_url':'javascript:alert(1)'}}",
                 "{'branding':{'accent_color':'red;}body{display:none'}}", "{'branding':{'css':'x'}}",
                 "{'labels':{'ta':{'widget_labels':{'nope':'x'}}}}", "{'labels':{'ta':{'widget_labels':{'close':' '}}}}",

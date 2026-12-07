@@ -115,9 +115,23 @@
             transform: rotate(90deg);
         }
 
+        /* A wizard: one section at a time, headed by its name, not collapsible. */
+        .wizard-off { display: none; }
+        .settings-section > summary { cursor: default; pointer-events: none; }
+        .settings-section > summary .chevron { display: none; }
+
         .settings-section-body {
             padding: 0 20px 20px 20px;
         }
+
+        #help { margin: auto; width: min(640px, calc(100vw - 32px)); max-height: 85vh; padding: 0; border: 0; border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+        #help::backdrop { background: rgba(15, 23, 42, 0.5); }
+        #help-body h3 { font-weight: 700; color: #1e293b; margin: 14px 0 4px; }
+        #help-body p { margin: 6px 0; }
+        #help-body ul, #help-body ol { margin: 6px 0 6px 20px; }
+        #help-body ul { list-style: disc; }
+        #help-body ol { list-style: decimal; }
+        #help-body code { background: #f1f5f9; border-radius: 4px; padding: 0 4px; font-size: 12px; }
     </style>
 </head>
 
@@ -178,60 +192,60 @@
         <p class="text-sm mt-2">Status: <span id="status" class="font-black">...</span> <span id="addresses" class="text-slate-500"></span></p>
     </div>
     <p id="load-error" class="hidden p-3 mb-4 rounded-md bg-red-50 border border-red-300 text-sm text-red-800" role="alert"></p>
-    <div id="problems" class="hidden p-3 mb-4 rounded-md bg-amber-50 border border-amber-300 text-sm text-amber-900"></div>
-
     <div id="page" class="hidden">
-        <details class="settings-section" open><summary>Sign-in <span class="chevron">&#9656;</span></summary>
-            <div class="settings-section-body">
-                <p class="text-sm text-slate-600 mb-2">Which of the App's purpose links the widget serves. Links and matching purposes are set in <a href="apps.html" class="text-indigo-600">Apps</a>.</p>
-                <div id="audiences" class="space-y-3 text-sm"></div>
+        <ol id="wizard-steps" class="flex flex-wrap gap-2 mb-2 text-sm"></ol>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p id="wizard-title" class="text-xs font-black uppercase tracking-widest text-indigo-600"></p>
+            <button type="button" id="help-open" class="text-sm text-indigo-700 border border-indigo-200 bg-white rounded-full px-3 py-1" aria-haspopup="dialog">? Help with this step</button>
+        </div>
+
+        <details class="settings-section" open data-step="notice"><summary>Notice <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm">
+                <div id="notice"></div>
             </div>
         </details>
 
-        <details class="settings-section"><summary>Appearance <span class="chevron">&#9656;</span></summary>
-            <div class="settings-section-body grid md:grid-cols-2 gap-3 text-sm">
-                <label class="block">Logo (https address)<input id="logo_url" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="https://www.example.com/logo.png"></label>
-                <label class="block">Accent colour<input id="accent_color" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="#006A67"></label>
-                <label class="block">Banner position<select id="position" class="block w-full p-2 border border-gray-300 rounded-md">
-                    <option value="bottom">Bottom</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>
-                <label class="block">Privacy page link<input id="privacy_url" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="/privacy.html or https://..."></label>
+        <details class="settings-section" open data-step="website"><summary>Website details <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm">
+                <div class="p-3 mb-4 rounded-md bg-indigo-50 border border-indigo-200">
+                    <p class="mb-2">Your web team knows these. Send them the questionnaire, then paste their answers below. Everything here is optional, and you can change it at any time.</p>
+                    <button type="button" id="questionnaire" class="bg-white text-indigo-700 border border-indigo-300 px-3 py-1 rounded-md font-medium">Download web team questionnaire</button>
+                </div>
+                <h3 class="font-bold text-slate-800 mb-2">Look</h3>
+                <div class="grid md:grid-cols-2 gap-3">
+                    <label class="block">Logo (https address)<input id="logo_url" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="https://www.example.com/logo.png"></label>
+                    <label class="block">Accent colour<input id="accent_color" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="#006A67"></label>
+                    <label class="block">Banner position<select id="position" class="block w-full p-2 border border-gray-300 rounded-md">
+                        <option value="bottom">Bottom</option><option value="bottom-left">Bottom left</option><option value="bottom-right">Bottom right</option></select></label>
+                    <label class="block">Privacy page link<input id="privacy_url" class="block w-full p-2 border border-gray-300 rounded-md" placeholder="/privacy.html or https://..."></label>
+                </div>
+                <h3 class="font-bold text-slate-800 mt-5 mb-1">Cookies to clear</h3>
+                <p class="text-slate-600 mb-2">What the widget removes from the visitor's browser when a purpose is switched off. One name per line.</p>
+                <div id="cleanup" class="space-y-4"></div>
             </div>
         </details>
 
-        <details class="settings-section"><summary>Languages <span class="chevron">&#9656;</span></summary>
+        <details class="settings-section" open data-step="languages"><summary>Languages <span class="chevron">&#9656;</span></summary>
             <div class="settings-section-body">
-                <p class="text-sm text-slate-600 mb-2">Each language of the served policies needs the widget's interface labels. English is built in; give the others here or in the policy file. A label in the policy takes precedence.</p>
+                <p class="text-sm text-slate-600 mb-2">Each language of the notice needs the widget's interface labels. English is built in; give the others here or in the policy file. A label in the policy takes precedence.</p>
                 <div id="languages" class="space-y-4 text-sm"></div>
             </div>
         </details>
 
-        <details class="settings-section"><summary>Cookies <span class="chevron">&#9656;</span></summary>
-            <div class="settings-section-body">
-                <p class="text-sm text-slate-600 mb-2">What the widget clears from the visitor's browser when a purpose is switched off. One name per line. Cookies the browser hides from scripts (HttpOnly) and other domains' cookies cannot be cleared this way.</p>
-                <div id="cleanup" class="space-y-4 text-sm"></div>
-            </div>
-        </details>
-
-        <details class="settings-section"><summary>Retention <span class="chevron">&#9656;</span></summary>
+        <details class="settings-section" open data-step="retention"><summary>Retention <span class="chevron">&#9656;</span></summary>
             <div class="settings-section-body text-sm">
                 <label class="block">Delete anonymous visitor records after this many days without activity
                     <input id="retention" type="number" min="365" step="1" class="block w-48 p-2 border border-gray-300 rounded-md" placeholder="Keep"></label>
                 <p class="text-slate-600 mt-2">Blank keeps them; the minimum is 365. A save or a return visit counts as activity. Applied once a day.
-                    Visitors whose choices were copied to a signed-in user are kept, as are those under a legal hold or tied to a grievance, an open rights request or an unresolved breach.
+                    Visitors under a legal hold, or tied to a grievance, an open rights request or an unresolved breach, are kept.
                     The visitor's consent records are deleted and cannot be recovered; audit entries stay.</p>
             </div>
         </details>
 
-        <div class="flex flex-wrap items-center gap-3 mb-6">
-            <button type="button" id="save" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Save settings</button>
-            <span id="save-state" class="text-sm text-slate-600" role="status"></span>
-        </div>
-
-        <details class="settings-section" open id="preview-section"><summary>Preview <span class="chevron">&#9656;</span></summary>
+        <details class="settings-section" open id="preview-section" data-step="preview"><summary>Preview <span class="chevron">&#9656;</span></summary>
             <div class="settings-section-body text-sm">
                 <p class="text-slate-600 mb-2">Shows the settings on this page, saved or not. It records no consent and runs none of the website's scripts.</p>
                 <div class="flex flex-wrap items-end gap-3 mb-3">
-                    <label>Audience<select id="preview-audience" class="block p-2 border border-gray-300 rounded-md"></select></label>
                     <label>Language<select id="preview-language" class="block p-2 border border-gray-300 rounded-md"></select></label>
                     <label>Screen<select id="preview-view" class="block p-2 border border-gray-300 rounded-md"><option value="banner">Banner</option><option value="centre">Preference centre</option></select></label>
                     <label>Width<select id="preview-width" class="block p-2 border border-gray-300 rounded-md"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select></label>
@@ -241,8 +255,10 @@
             </div>
         </details>
 
-        <details class="settings-section" open><summary>Activate <span class="chevron">&#9656;</span></summary>
+        <details class="settings-section" open data-step="activate"><summary>Activate <span class="chevron">&#9656;</span></summary>
             <div class="settings-section-body text-sm">
+                <div id="problems" class="hidden p-3 mb-3 rounded-md bg-amber-50 border border-amber-300 text-amber-900"></div>
+                <p id="no-cleanup" class="hidden p-3 mb-3 rounded-md bg-slate-50 border border-slate-200 text-slate-700"></p>
                 <p id="declared" class="text-slate-600 mb-2"></p>
                 <div id="activate-block">
                     <label class="flex items-start gap-2 mb-3"><input type="checkbox" id="not-children" class="mt-1">
@@ -253,7 +269,7 @@
             </div>
         </details>
 
-        <details class="settings-section" open><summary>Embed code <span class="chevron">&#9656;</span></summary>
+        <details class="settings-section" open data-step="activate"><summary>Embed code <span class="chevron">&#9656;</span></summary>
             <div class="settings-section-body text-sm space-y-2">
                 <p>Give this to the web team. Add it to every page.</p>
                 <textarea id="snippet" readonly rows="2" class="w-full p-2 border border-gray-300 rounded-md font-mono text-xs" aria-label="Script tag"></textarea>
@@ -263,34 +279,115 @@
                 <pre id="tags" class="p-2 bg-slate-50 rounded border border-slate-200 text-xs overflow-x-auto"></pre>
                 <p>A "Cookie settings" link anywhere on the page reopens the choices:</p>
                 <pre class="p-2 bg-slate-50 rounded border border-slate-200 text-xs">&lt;a href="#" data-dpdp-open&gt;Cookie settings&lt;/a&gt;</pre>
-                <div id="signin-help" class="hidden space-y-2">
-                    <p><b>Signed-in users.</b> The website's server asks the CMS for a token with <code>issue_widget_token</code>, using the API key the administrator issued for this App. Never put that key in a page.
-                        Every signed-in page then adds <code>data-signed-in</code> to the script tag and passes the token to the widget, and sign-out calls <code>reset()</code>:</p>
-                    <pre class="p-2 bg-slate-50 rounded border border-slate-200 text-xs overflow-x-auto">DPDPConsent.identify(token);   // on each signed-in page
-DPDPConsent.reset();           // at sign-out</pre>
-                    <p class="text-slate-600">The full steps are in the system integration guide.</p>
-                </div>
             </div>
         </details>
+
+        <div class="flex flex-wrap items-center gap-3 mb-6">
+            <button type="button" id="back" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium">&larr; Back</button>
+            <button type="button" id="next" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Save and continue &rarr;</button>
+            <button type="button" id="done" class="hidden primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Done: back to Apps</button>
+            <span id="save-state" class="text-sm text-slate-600" role="status"></span>
+        </div>
     </div>
 </main>
+
+<dialog id="help" aria-labelledby="help-title">
+    <div class="p-6 text-sm text-slate-700">
+        <h2 id="help-title" class="text-lg font-black text-slate-800"></h2>
+        <div id="help-body"></div>
+        <form method="dialog" class="mt-4 text-right"><button class="primary-bg text-white px-4 py-2 rounded-md font-medium">Close</button></form>
+    </div>
+</dialog>
+
+<template id="help-notice">
+    <p>This is what visitors are asked. It comes from your active policy for the persona <code>online_visitor</code>, in full.</p>
+    <ul>
+        <li>A purpose based on consent gets a switch. It is off until the visitor turns it on.</li>
+        <li>A purpose marked "not based on consent" is shown for information and cannot be switched off.</li>
+        <li>To add, remove or reword a purpose, publish a new version under Policies. Visitors are asked again about what is new or changed.</li>
+    </ul>
+</template>
+
+<template id="help-website">
+    <p><b>You do not need to work these out yourself.</b> Download the questionnaire, send it to your web team and paste their answers into the matching boxes. They are optional: without them the widget uses its standard look and clears no cookies.</p>
+    <h3>Look</h3>
+    <ul>
+        <li><b>Logo:</b> the <code>https://</code> address of an image. It is shown small, at most 140 by 32 pixels.</li>
+        <li><b>Accent colour:</b> a hex colour for the buttons and switches, for example <code>#0f766e</code>. Your web or design team will have it.</li>
+        <li><b>Banner position:</b> across the bottom, or in a bottom corner.</li>
+        <li><b>Privacy page link:</b> a full <code>https://</code> address, or a path on the website such as <code>/privacy.html</code>. If blank, the link in the policy is used, if it has one.</li>
+    </ul>
+    <h3>Cookies to clear (for the web team)</h3>
+    <p>When a visitor switches a purpose off, the widget stops its scripts. List here what those scripts leave in the browser, so that it is removed too. Leaving a box empty is allowed: the scripts still stop, but what they stored stays.</p>
+    <h3>How to find the names</h3>
+    <ol>
+        <li>Open your website, accept all, and use a few pages.</li>
+        <li>Press <b>F12</b>. In Chrome or Edge open the <b>Application</b> tab; in Firefox the <b>Storage</b> tab.</li>
+        <li><b>Cookies:</b> copy each name in the <b>Name</b> column that belongs to the purpose.</li>
+        <li><b>Local or session storage keys:</b> do the same with the <b>Key</b> column under Local Storage and Session Storage.</li>
+    </ol>
+    <p>If you are not sure which tool made which entry, ask your web team or check the tool's documentation.</p>
+    <h3>What to type</h3>
+    <ul>
+        <li>The name only, not its value. One on each line, at most 50 in a box.</li>
+        <li>Type each name exactly and in full. Patterns such as <code>_ga_*</code> do not work.</li>
+        <li>Examples: Google Analytics uses <code>_ga</code> and <code>_ga_</code> followed by your own ID; the Meta Pixel uses <code>_fbp</code>.</li>
+    </ul>
+    <h3>Limits</h3>
+    <ul>
+        <li>Clearing happens only for scripts the widget holds back (see the tags on the Activate step).</li>
+        <li>HttpOnly cookies (ticked in the HttpOnly column) and cookies of other domains cannot be cleared by any script on your page.</li>
+    </ul>
+</template>
+
+<template id="help-languages">
+    <p>The notice and its purposes come from the policy. The widget also needs a few words of its own, such as button names, in every language of the policy.</p>
+    <ul>
+        <li>Each field shows the English wording. Type the translation of it.</li>
+        <li>English is built in. A language marked "complete in the policy" needs nothing from you.</li>
+        <li>The widget cannot be activated while a language has labels missing. You can save and finish them later.</li>
+    </ul>
+</template>
+
+<template id="help-retention">
+    <p>An anonymous visitor is a browser that made a choice on your website without signing in. This decides how long to keep their records after they were last active.</p>
+    <ul>
+        <li><b>Blank</b> keeps them. Otherwise give 365 days or more.</li>
+        <li>Deletion runs once a day and cannot be undone.</li>
+        <li>A visitor whose records were deleted is asked again if they return.</li>
+        <li>Take the period from your retention schedule, or ask your legal adviser.</li>
+    </ul>
+</template>
+
+<template id="help-preview">
+    <p>See the widget as a visitor would, before it goes live. Choose a language, the banner or the preference centre, and a desktop or mobile width, then select <b>Show preview</b>.</p>
+    <p>You can click in the preview. Nothing is recorded and none of your website's scripts run.</p>
+</template>
+
+<template id="help-activate">
+    <ol>
+        <li>Tick the declaration and select <b>Activate widget</b>. If the button is greyed out, fix the items listed above it. You are then returned to the Apps list, which links back here for the script tag.</li>
+        <li>Give the web team the script tag, to add to every page.</li>
+        <li>They must also mark each optional script as shown in the tags. <b>A script that is not marked runs whatever the visitor chooses.</b></li>
+        <li>They can add a "Cookie settings" link. Without one the widget shows its own button.</li>
+    </ol>
+    <p>You can deactivate here at any time. A browser that already holds a choice may go on using it for up to 24 hours.</p>
+</template>
 
 <script>
     if (localStorage.getItem('role') === 'OPERATOR') window.location.href = 'dashboard.html';
     const AUTH_TOKEN = localStorage.getItem('authToken');
     document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
     const APP_ID = new URLSearchParams(location.search).get('app');
-    const AUDIENCES = { visitor: 'Visitors (not signed in)', signed_in: 'Signed-in users' };
     // The English wording built into the widget, shown beside each label that has to be translated.
     const ENGLISH = {
         'widget_labels.close': 'Close', 'widget_labels.details': 'Details', 'widget_labels.legal_basis': 'Legal basis',
         'widget_labels.data_used': 'Data used', 'widget_labels.shared_with': 'Shared with', 'widget_labels.retention': 'Retention',
         'widget_labels.always_on': 'Always on', 'widget_labels.for_information': 'For your information', 'widget_labels.privacy_link': 'Privacy notice',
         'widget_labels.language': 'Language', 'widget_labels.save_pending': 'Your choice is being saved.',
-        'widget_labels.guardian_message': 'Consent for a child has to be given by a parent or guardian. Please contact us.',
         'buttons.accept_all': 'Accept all', 'buttons.reject_all_non_essential': 'Essential only', 'buttons.manage_preferences': 'Settings', 'buttons.save_preferences': 'Save'
     };
-    let Widget = null, Link = null, Dirty = false, PreviewData = null;
+    let Widget = null, Dirty = false, PreviewData = null;
     const $ = id => document.getElementById(id);
 
     function esc(s) {
@@ -312,23 +409,69 @@ DPDPConsent.reset();           // at sign-out</pre>
 
     async function load() {
         const w = await api('widget', 'get_widget');
-        const l = w.ok ? await api('app', 'get_app_link') : null;
-        if (!w.ok || !l.ok) {
-            $('load-error').textContent = 'Could not open the widget: ' + reason(w.ok ? l : w);
+        if (!w.ok) {
+            $('load-error').textContent = 'Could not open the widget: ' + reason(w);
             $('load-error').classList.remove('hidden');
             return;
         }
-        Widget = w.data; Link = l.data; Dirty = false;
+        Widget = w.data; Dirty = false;
         $('page').classList.remove('hidden');
         render();
         await renderSnippet();
+        showStep(new URLSearchParams(location.search).get('step') === 'activate' ? STEPS.length - 1 : 0);
     }
 
-    const linkFor = audience => Link.links.find(l => l.audience === audience);
-    function purposesOf(link) {
-        const policy = link && Link.policies.find(p => p.policy_id === link.policy_id);
-        return policy ? policy.purposes.filter(p => link.purpose_ids.includes(p.id)) : [];
+    /** The notice's purposes; the website shows the online_visitor policy in full, so there is nothing to choose. */
+    const purposes = () => Widget.notice ? Widget.notice.purposes : [];
+
+    function renderNotice() {
+        const n = Widget.notice;
+        $('notice').innerHTML = !n
+            ? `<p class="p-3 rounded-md bg-amber-50 border border-amber-300 text-amber-900"><b>Define the visitor policy first.</b> There is no active policy for the persona <code>online_visitor</code>.
+                <a href="policies.html" class="text-indigo-600 underline">Publish one under Policies</a>, then come back to activate this website.</p>`
+            : `<p class="text-slate-600 mb-3">The website shows your online visitor policy in full: <b>${esc(n.title || n.policy_id)}</b> (${esc(n.policy_id)} v${esc(n.version)}). To change what it asks, publish a new version under <a href="policies.html" class="text-indigo-600">Policies</a>.</p>
+                <ul>${n.purposes.map(p => `<li class="py-2 border-b border-slate-100"><b>${esc(p.name || p.id)}</b>
+                    ${p.consent_based ? '' : '<span class="text-xs text-slate-500">(not based on consent)</span>'}
+                    <span class="block text-xs text-slate-600">${esc(p.description)}</span></li>`).join('')}</ul>`;
     }
+
+    // ---- the guided steps: one section at a time, saved as the DPO moves on ----
+
+    const STEPS = [['notice', 'Notice'], ['website', 'Website details'], ['languages', 'Languages'], ['retention', 'Retention'], ['preview', 'Preview'], ['activate', 'Activate']];
+    let Step = 0, Reached = 0;
+
+    function showStep(i) {
+        Step = i; Reached = Math.max(Reached, i);
+        document.querySelectorAll('[data-step]').forEach(el => el.classList.toggle('wizard-off', el.dataset.step !== STEPS[i][0]));
+        $('wizard-title').textContent = `Step ${i + 1} of ${STEPS.length} - ${STEPS[i][1]}`;
+        $('wizard-steps').innerHTML = STEPS.map(([key, name], n) => {
+            // Without a notice only the first step opens, and the last one if the widget has to be switched off.
+            const open = n === 0 || !!Widget.notice || (key === 'activate' && Widget.status === 'ACTIVE');
+            const look = n === i ? 'bg-indigo-50 text-indigo-800 border-indigo-400 font-bold' : n < Reached && open ? 'bg-green-50 text-green-800 border-green-300' : 'bg-slate-50 text-slate-500 border-slate-200';
+            return `<li><button type="button" data-go="${n}" class="px-3 py-1 border rounded-full ${look}" ${open ? '' : 'disabled'}>${n < Reached && n !== i && open ? '&#10003; ' : ''}${n + 1}. ${name}</button></li>`;
+        }).join('');
+        $('wizard-steps').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showStep(Number(b.dataset.go))));
+        $('back').classList.toggle('hidden', i === 0);
+        $('next').classList.toggle('hidden', i === STEPS.length - 1 || !Widget.notice);
+        $('done').classList.toggle('hidden', i !== STEPS.length - 1);
+        $('next').textContent = STEPS[i][0] === 'notice' || STEPS[i][0] === 'preview' ? 'Continue \u2192' : 'Save and continue \u2192';
+        say('');
+        window.scrollTo(0, 0);
+    }
+
+    $('back').addEventListener('click', () => showStep(Step - 1));
+    // Changes left unsaved by jumping between steps are saved on the way out, not lost.
+    $('done').addEventListener('click', async () => { if (!Dirty || await saveSettings()) location.href = 'apps.html'; });
+    $('help-open').addEventListener('click', () => {
+        const [key, name] = STEPS[Step];
+        $('help-title').textContent = name;
+        $('help-body').replaceChildren($('help-' + key).content.cloneNode(true));
+        $('help').showModal();
+    });
+    $('next').addEventListener('click', async () => {
+        const key = STEPS[Step][0];
+        if (key === 'notice' || key === 'preview' || await saveSettings()) showStep(Step + 1);
+    });
 
     function renderState() {
         const active = Widget.status === 'ACTIVE';
@@ -339,6 +482,9 @@ DPDPConsent.reset();           // at sign-out</pre>
         $('problems').classList.toggle('hidden', !Widget.problems.length);
         $('problems').innerHTML = `<b>${active ? 'The widget is active, but check:' : 'Before the widget can be activated:'}</b><ul class="list-disc ml-5">${Widget.problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>`;
         $('activate-block').classList.toggle('hidden', active);
+        $('activate').disabled = Widget.problems.length > 0;
+        $('activate').classList.toggle('opacity-50', Widget.problems.length > 0);
+        $('activate').title = Widget.problems.length ? 'Fix the items listed at the top of the page first.' : '';
         $('deactivate').classList.toggle('hidden', !active);
         $('declared').textContent = Widget.declared_not_for_children_by
             ? `Last declared not directed at children by ${Widget.declared_not_for_children_by} on ${new Date(Widget.declared_not_for_children_at).toLocaleString()}.`
@@ -347,18 +493,7 @@ DPDPConsent.reset();           // at sign-out</pre>
 
     function render() {
         renderState();
-        $('audiences').innerHTML = ['visitor', 'signed_in'].map(aud => {
-            const link = linkFor(aud);
-            const visitor = purposesOf(linkFor('visitor'));
-            const pairs = aud === 'signed_in' && link ? Object.entries(link.pairs || {}).map(([mine, theirs]) => {
-                const a = visitor.find(p => p.id === theirs), b = purposesOf(link).find(p => p.id === mine);
-                return a && b ? `<div class="mt-2 grid md:grid-cols-2 gap-2"><div class="p-2 bg-slate-50 rounded"><b>Visitor is told (${esc(a.name || a.id)}):</b> ${esc(a.description)}</div>
-                    <div class="p-2 bg-slate-50 rounded"><b>Signed-in user is told (${esc(b.name || b.id)}):</b> ${esc(b.description)}</div></div>` : '';
-            }).join('') : '';
-            return `<div><label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-serve="${aud}" ${Widget.audiences.includes(aud) ? 'checked' : ''}>
-                <span><b>${AUDIENCES[aud]}</b><span class="block text-slate-600">${link ? `${esc(link.policy_id)}: ${purposesOf(link).map(p => esc(p.name || p.id)).join(', ')}` : 'No purpose link yet.'}</span></span></label>${pairs}</div>`;
-        }).join('');
-
+        renderNotice();
         const languages = Array.from(new Set([...Widget.languages, ...Object.keys(Widget.labels)])).sort();
         $('languages').innerHTML = languages.map(code => {
             const given = Widget.labels[code] || {};
@@ -369,38 +504,34 @@ DPDPConsent.reset();           // at sign-out</pre>
                 ${Array.from(keys).map(key => `<label class="block">${esc(ENGLISH[key] || key)} <span class="text-[10px] text-slate-400">${esc(key)}</span>
                 <input class="block w-full p-2 border border-gray-300 rounded-md" lang="${esc(code)}" data-language="${esc(code)}" data-label="${esc(key)}" maxlength="500"
                 value="${esc((given[key.split('.')[0]] || {})[key.split('.')[1]] || '')}"></label>`).join('')}</div></fieldset>`;
-        }).join('') || '<p class="text-slate-500">Link a policy first.</p>';
+        }).join('') || '<p class="text-slate-500">Publish the visitor policy first.</p>';
 
         const optional = new Map();
-        ['visitor', 'signed_in'].forEach(aud => purposesOf(linkFor(aud)).filter(p => p.consent_based).forEach(p => optional.set(p.id, p)));
+        purposes().filter(p => p.consent_based).forEach(p => optional.set(p.id, p));
         $('cleanup').innerHTML = Array.from(optional.values()).map(p => {
             const c = Widget.cleanup[p.id] || {};
             const box = (kind, title) => `<label class="block">${title}<textarea rows="2" class="block w-full p-2 border border-gray-300 rounded-md font-mono text-xs" data-clean="${esc(p.id)}" data-kind="${kind}">${esc((c[kind] || []).join('\n'))}</textarea></label>`;
             return `<fieldset class="border border-slate-200 rounded p-3"><legend class="font-bold px-1">${esc(p.name || p.id)}</legend><div class="grid md:grid-cols-2 gap-2">${box('cookies', 'Cookies')}${box('storage_keys', 'Local or session storage keys')}</div></fieldset>`;
-        }).join('') || '<p class="text-slate-500">No linked purpose can be switched off yet.</p>';
+        }).join('') || '<p class="text-slate-500">No purpose of the notice can be switched off.</p>';
 
         const b = Widget.branding;
         ['logo_url', 'accent_color', 'privacy_url'].forEach(k => $(k).value = b[k] || '');
         $('position').value = b.position || 'bottom';
+        const unlisted = Array.from(optional.values()).filter(p => !Widget.cleanup[p.id]).map(p => p.name || p.id);
+        $('no-cleanup').textContent = `No cookie or storage names are listed for: ${unlisted.join(', ')}. That is fine if they store nothing in the browser; otherwise add the names under Website details.`;
+        $('no-cleanup').classList.toggle('hidden', !unlisted.length);
         $('retention').value = Widget.anonymous_retention_days == null ? '' : Widget.anonymous_retention_days;
 
-        const linked = Link.links.map(l => l.audience).sort().reverse();
-        const chosen = $('preview-audience').value;
-        $('preview-audience').innerHTML = linked.map(a => `<option value="${a}">${AUDIENCES[a]}</option>`).join('');
-        if (linked.includes(chosen)) $('preview-audience').value = chosen;
         const language = $('preview-language').value;
         $('preview-language').innerHTML = languages.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
         $('preview-language').value = languages.includes(language) ? language : languages.includes('en') ? 'en' : languages[0] || '';
-        $('signin-help').classList.toggle('hidden', !Widget.audiences.includes('signed_in'));
     }
 
     async function renderSnippet() {
         const r = await api('widget', 'get_snippet');
         $('snippet').value = r.ok ? r.data.script : '';
         $('csp').textContent = r.ok ? 'If the website sends a Content Security Policy: ' + r.data.content_security_policy : 'Could not make the script tag: ' + reason(r);
-        const seen = new Map();
-        Widget.audiences.slice().sort().reverse().forEach(aud => { if (aud === 'visitor' || !Widget.audiences.includes('visitor')) purposesOf(linkFor(aud)).forEach(p => seen.set(p.id, p)); });
-        $('tags').textContent = Array.from(seen.values()).map(p => `<!-- ${(p.name || p.id).replace(/--/g, '- -')} -->\n<script type="text/plain" data-consent-category="${p.id}" src="your-script.js"><\/script>`).join('\n') || 'Link a policy first.';
+        $('tags').textContent = purposes().map(p => `<!-- ${(p.name || p.id).replace(/--/g, '- -')} -->\n<script type="text/plain" data-consent-category="${p.id}" src="your-script.js"><\/script>`).join('\n') || 'Publish the visitor policy first.';
     }
 
     /** The settings as the page shows them. Entries for purposes and languages not on the page are kept as they are. */
@@ -418,39 +549,83 @@ DPDPConsent.reset();           // at sign-out</pre>
         const cleanup = JSON.parse(JSON.stringify(Widget.cleanup));
         document.querySelectorAll('[data-clean]').forEach(t => {
             const entry = cleanup[t.dataset.clean] || (cleanup[t.dataset.clean] = {});
-            entry[t.dataset.kind] = t.value.split('\n').map(v => v.trim()).filter(v => v);
+            // A cookie name cannot hold a comma, so a pasted "a, b" is two cookies. A storage key can, so it stays one per line.
+            entry[t.dataset.kind] = t.value.split(t.dataset.kind === 'cookies' ? /[\n,;]/ : /\n/).map(v => v.trim()).filter(v => v);
             if (!entry[t.dataset.kind].length) delete entry[t.dataset.kind];
             if (!Object.keys(entry).length) delete cleanup[t.dataset.clean];
         });
         const days = $('retention').validity.badInput ? 'invalid' : $('retention').value.trim();
         return {
-            audiences: Array.from(document.querySelectorAll('[data-serve]:checked')).map(c => c.dataset.serve),
             branding: branding, labels: labels, cleanup: cleanup,
             anonymous_retention_days: days === '' ? null : Number.isNaN(Number(days)) ? days : Number(days)
         };
     }
+
+    /** A document Word and similar editors open: what to ask the web team, with today's answers filled in, and what they have to add to the site. */
+    function questionnaire() {
+        const settings = collect(), b = settings.branding;
+        const cell = 'border:1px solid #999;padding:6px;vertical-align:top';
+        const lines = v => esc(v).replace(/\n/g, '<br>') || '&nbsp;';
+        const table = (head, widths, rows) => `<table width="100%" style="border-collapse:collapse;width:100%"><tr>${head.map((h, i) => `<th width="${widths[i]}%" style="width:${widths[i]}%;${cell};text-align:left;background:#eee">${h}</th>`).join('')}</tr>
+            ${rows.map(r => `<tr>${r.map((c, i) => `<td width="${widths[i]}%" style="width:${widths[i]}%;${cell}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+        const consent = purposes().filter(p => p.consent_based);
+        return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Consent widget questionnaire</title></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">
+<h1>Consent widget: questions for the web team</h1>
+<p>Website: <b>${esc(Widget.name)}</b> ${esc(Widget.web_addresses.join(', '))}</p>
+<p>Please fill in the "Your answer" columns and return this document. Leave blank whatever does not apply.</p>
+<h2>1. Look</h2>
+${table(['Question', 'Your answer'], [50, 50], [
+    ['<b>Logo</b><br>The https:// address of an image, shown at most 140 by 32 pixels.', lines(b.logo_url || '')],
+    ['<b>Accent colour</b><br>A hex colour for buttons and switches, for example #0f766e.', lines(b.accent_color || '')],
+    ['<b>Banner position</b><br>bottom, bottom left or bottom right.', lines(b.position.replace('-', ' '))],
+    ['<b>Privacy page link</b><br>A full https:// address, or a path such as /privacy.html.', lines(b.privacy_url || '')]])}
+<h2>2. Cookies and storage</h2>
+<p>For each purpose, list what its tools leave in the visitor's browser, so that it can be removed when the visitor switches the purpose off. One name per line, exactly and in full; patterns such as _ga_* do not work.</p>
+<p>To find them: open the website, accept all, use a few pages, press F12, then look under the Application tab (Chrome, Edge) or Storage tab (Firefox). HttpOnly cookies and cookies of other domains cannot be cleared this way.</p>
+${consent.length ? table(['Purpose', 'Your answer: cookie names', 'Your answer: local or session storage keys'], [40, 30, 30], consent.map(p => {
+    const c = settings.cleanup[p.id] || {};
+    return [`<b>${esc(p.name || p.id)}</b><br>${esc(p.description)}`, lines((c.cookies || []).join('\n')), lines((c.storage_keys || []).join('\n'))];
+})) : '<p>No purpose can be switched off.</p>'}
+<h2>3. What to add to the website</h2>
+<p>The widget starts working once the Data Protection Officer has activated it.</p>
+<p>Add this to every page:</p><pre>${esc($('snippet').value)}</pre>
+<p>Mark each optional script like this. <b>A script that is not marked runs whatever the visitor chooses.</b></p><pre style="white-space:pre-wrap">${esc($('tags').textContent)}</pre>
+<p>A "Cookie settings" link anywhere on the page reopens the choices:</p><pre>${esc('<a href="#" data-dpdp-open>Cookie settings</a>')}</pre>
+<p>${esc($('csp').textContent)}</p>
+</body></html>`;
+    }
+    $('questionnaire').addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob(['\ufeff', questionnaire()], { type: 'application/msword' }));
+        link.download = 'consent-widget-questionnaire-' + (Widget.name.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'website') + '.doc';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
 
     function say(text, bad) {
         $('save-state').textContent = text;
         $('save-state').className = 'text-sm ' + (bad ? 'text-red-700 font-semibold' : 'text-slate-600');
     }
 
-    $('save').addEventListener('click', async () => {
+    async function saveSettings() {
         const settings = collect(), days = settings.anonymous_retention_days, before = Widget.anonymous_retention_days;
         if (typeof days === 'number' && days >= 365 && (before == null || days < before)
-            && !confirm(`Anonymous visitors without activity for ${days} days will be deleted with their consent records, from the next daily run. This cannot be undone. Save?`)) return;
+            && !confirm(`Anonymous visitors without activity for ${days} days will be deleted with their consent records, from the next daily run. This cannot be undone. Save?`)) return false;
         const r = await api('widget', 'save_widget', settings);
-        if (!r.ok) return say('Not saved. ' + reason(r), true);
+        if (!r.ok) { say('Not saved. ' + reason(r), true); return false; }
         Widget = r.data; Dirty = false; render(); await renderSnippet();
         say('Saved.');
-    });
+        return true;
+    }
 
     $('activate').addEventListener('click', async () => {
         if (Dirty) return alert('Save the settings first.');
         if (!$('not-children').checked) return alert('Tick the declaration to activate the widget.');
         const r = await api('widget', 'activate_widget', { not_directed_at_children: true });
         if (!r.ok) return alert(reason(r));
-        Widget = r.data; $('not-children').checked = false; renderState(); say('Widget activated.');
+        location.href = 'apps.html?activated=' + encodeURIComponent(APP_ID); // done: the list confirms it and links back to the embed code
     });
     $('deactivate').addEventListener('click', async () => {
         if (!confirm('Deactivate the widget? The website\'s pages will get no banner, and its optional scripts will stay blocked once visitors\' saved choices are a day old.')) return;
@@ -465,7 +640,7 @@ DPDPConsent.reset();           // at sign-out</pre>
     let PreviewTurn = 0;
     async function showPreview() {
         const settings = collect(), turn = ++PreviewTurn;
-        const r = await api('widget', 'preview_widget', Object.assign({ audience: $('preview-audience').value }, settings));
+        const r = await api('widget', 'preview_widget', settings);
         if (turn !== PreviewTurn) return; // a later choice is on its way: this answer is out of date
         const box = $('preview-box');
         box.classList.remove('hidden');
@@ -493,7 +668,7 @@ DPDPConsent.reset();           // at sign-out</pre>
         if (frame && e.source === frame.contentWindow && e.data && e.data.dpdpPreviewReady && PreviewData) frame.contentWindow.postMessage({ dpdpPreview: PreviewData }, '*');
     });
     $('preview').addEventListener('click', showPreview);
-    ['preview-audience', 'preview-language', 'preview-view', 'preview-width'].forEach(id => $(id).addEventListener('change', () => { if (!$('preview-box').classList.contains('hidden')) showPreview(); }));
+    ['preview-language', 'preview-view', 'preview-width'].forEach(id => $(id).addEventListener('change', () => { if (!$('preview-box').classList.contains('hidden')) showPreview(); }));
 
     $('page').addEventListener('input', e => { if (!e.target.closest('#preview-section') && e.target.id !== 'not-children' && !Dirty) { Dirty = true; say('Not saved yet.'); } });
     window.addEventListener('beforeunload', e => { if (Dirty) e.preventDefault(); });

@@ -41,7 +41,7 @@ Every `_func` below requires one of three scopes, enforced on every call against
 
 | Scope | Functions |
 |---|---|
-| `WRITE` | `record_consent`, `record_parent_consent`, `link_user`, `issue_widget_token`, `transfer_visitor_consent`, `withdraw_consent`, `submit_grievance`, `mark_notification_read`, `erasure_request`, `submit_grievance_feedback`, `upload_grievance_attachment`, `submit_rights_request`, `create_nomination`, `revoke_nomination` |
+| `WRITE` | `record_consent`, `record_parent_consent`, `link_user`, `withdraw_consent`, `submit_grievance`, `mark_notification_read`, `erasure_request`, `submit_grievance_feedback`, `upload_grievance_attachment`, `submit_rights_request`, `create_nomination`, `revoke_nomination` |
 | `READ` | `get_active_consent`, `list_consent_history`, `get_consent_record_details`, `validate_consent`, `get_grievance`, `list_user_grievances`, `get_policy`, `get_active_policy`, `list_notifications`, `list_active_policies`, `get_grievance_attachment`, `get_rights_request`, `list_user_rights_requests`, `list_nominations`, `get_withdrawal_implications`, `list_closed_purposes` |
 | `PURGE` | `list_purge_requests`, `update_purge_status` |
 
@@ -73,7 +73,9 @@ How it behaves:
 
 #### Setting it up, and the API behind it
 
-Set-up: the administrator makes the App a website with its web addresses; the DPO links its visitor purposes under **Apps**, opens **Widget setup**, fills in any missing labels, previews, activates (declaring that the site is not directed at children) and copies the script tag. Every language of the policy needs the widget's interface labels, from the policy or the setup page.
+The widget shows the live policy of the persona `online_visitor`, **in full**: to keep a purpose off the banner, leave it out of that policy. There is one such policy per organisation, and it names no other persona. A website App is not linked to purposes.
+
+Set-up: the administrator makes the App a website with its web addresses; the DPO publishes the `online_visitor` policy, then opens **Apps**, chooses **Set up widget** on the App's row and follows the steps: notice, website details (look and cookies to clear; a downloadable questionnaire collects them from the web team), languages, retention, preview and activate (declaring that the site is not directed at children), then copies the script tag. The widget cannot be activated without that policy. Every language of it needs the widget's interface labels, from the policy or the setup page.
 
 The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
 
@@ -83,12 +85,9 @@ The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application
 
 | `_func` | Request | Answer |
 |---|---|---|
-| `get_config` | `language` (optional); header `X-Widget-Token` if held | `policy` (linked purposes only), `branding`, `cleanup`; with a token, `visitor`: choices, `needs_answer`, a renewed token |
+| `get_config` | `language` (optional); header `X-Widget-Token` if held | `policy`, `branding`, `cleanup`; with a token, `visitor`: choices, `needs_answer`, a renewed token |
 | `record_consent` | `choices: [{"purpose_id","granted"}]`, `policy_version`, `action` (`accept_all`, `essential_only`, `preferences`), `request_id` (new for each save, 16-64 characters), `language`; header `X-Widget-Token` after the first save | `choices`, `withdrawn`, `visitor_token` |
 | `get_consent` | header `X-Widget-Token` | `choices`, `policy_version`, `needs_answer` |
-| `transfer_visitor` | `visitor_token`; header `X-Widget-Token` with the **user** token | `copied`, `withdrawn`, the user's `choices`, `needs_answer` |
-
-With a user token the same functions serve the signed-in user: `get_config` returns the signed-in notice, `user` (with `guardian_required`) in place of `visitor`, and in `policy` the `pairs` (visitor purpose to signed-in purpose) and `also_runs` (visitor purposes not based on consent). No token is returned.
 
 ```bash
 curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://www.example.com' -H 'Content-Type: application/json' \
@@ -101,53 +100,9 @@ curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://
 - `401`: drop the token and start again. `403`: not available for this address, purpose or function. `429`: slow down.
 - The origin check stops other websites using a visitor's browser. It cannot stop a script outside a browser from sending a listed origin, so treat anonymous records as weak evidence.
 
-#### Signed-in users in the widget
+#### Signed-in users
 
-Set-up: the DPO also links the App's **signed-in** policy, pairs its consent purposes with visitor purposes, and ticks **Signed-in users** on the setup page (`"audiences": ["visitor", "signed_in"]`). Then:
-
-1. When your server renders a page for a signed-in user, it calls the client API with the App's key (`WRITE`). The secret stays on the server.
-
-```json
-{ "_func": "issue_widget_token", "user_id": "c-98a7b6c5" }
-```
-
-2. The page carries `data-signed-in` on the widget's tag and passes the returned `widget_token` (valid for 30 minutes) to the widget, from a deferred script or on `DOMContentLoaded`:
-
-```html
-<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" data-signed-in defer></script>
-<script src="signed-in.js" defer></script>
-```
-
-```js
-// signed-in.js
-window.DPDPConsent.identify(userToken);
-document.addEventListener('dpdp:identify', fetchAFreshTokenAndCallIdentify); // the token expired
-```
-
-3. At sign-out call `window.DPDPConsent.reset()`, on the page shown after signing out or just before leaving.
-
-- Do this on **every** page you render for a signed-in user. A page without it treats the browser as a visitor. A single-page application may instead call `identify` when the user signs in.
-- Issue a token only for the user you have authenticated: whoever holds it can read and change that user's choices through the widget.
-- Choices made as a visitor are copied to the user without a prompt, for paired purposes only:
-
-| The user has | The visitor chose | Result |
-|---|---|---|
-| No answer | On or off | Copied |
-| On | Switched that purpose off in the preference centre, more recently | Off (a withdrawal) |
-| On | "Essential only" or reject all | Stays on |
-| Off | On | Stays off |
-
-- A copied "yes" keeps its original collection date. The new record has `capture_mechanism: TRANSFERRED_FROM_VISITOR` and names the visitor record, policy version and language. It does not show that the user saw the signed-in notice.
-- The user is asked only about purposes still unanswered. While signed in, the user's record governs, including changes made in your app or through the API, from the next page load.
-- A tag held back for a visitor purpose also serves the signed-in user, through the paired purpose.
-- **Shared computers:** one person's visitor choices can be copied to the next person who signs in.
-- **Children:** for a user stored as a minor nothing is copied and only withdrawals are taken; the widget points to your guardian process.
-
-**With your own interface** (an App linked for both audiences), copy with one call; the same table applies. `anonymous_user_id` must hold consent under the visitor policy, and can afterwards be copied only to the same user. Send `"switched_off_individually": true` with a "no" in `record_consent` when the person turned that one purpose off themselves; without it a user's "yes" is never taken away.
-
-```json
-{ "_func": "transfer_visitor_consent", "anonymous_user_id": "web-visitor-123", "user_id": "c-98a7b6c5" }
-```
+The widget serves visitors only. Collect the consent of signed-in users in your registration and account pages, under the policy for their persona (customer, patient and so on), with the [client API](#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
 
 ## 4. Routing
 
@@ -197,7 +152,7 @@ For retention counted from collection, `consent_expiry` is `collected_at` plus t
 
 ### Personas
 
-A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `visitor`, `customer` and `employee`). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy.
+A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `online_visitor`, `offline_visitor`, `customer` and `employee`; the two visitor personas are built in and cannot be removed). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy. A visitor persona takes a policy of its own.
 
 ### Legal basis of a purpose
 
@@ -225,23 +180,16 @@ Ask only about the purposes listed, and only when the list is not empty. `why` i
 
 ### Apps linked to purposes
 
-The DPO can link your App to a policy and a list of its purposes (**DPO console -> Apps**). Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
+The DPO can link your App to a policy and a list of its purposes (**DPO console -> Apps**), so that, for example, a lending app and an insurance app each take their own part of the customer policy. Website Apps and visitor policies are not linked. Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
 
 | Call | Linked App |
 |---|---|
 | `get_policy`, `get_active_policy` | The linked policy, with `data_processing_purposes` in every language limited to your purposes. Another policy is `403` |
-| `list_active_policies` | Only the linked policies |
+| `list_active_policies` | Only the linked policy |
 | `record_consent` | A purpose you are not linked to, or another policy, is `403` and nothing is recorded. Purposes you do not name keep their earlier choice |
 | `link_user` | `409` if the visitor's consent is under a policy your App is not linked to |
-| `issue_widget_token`, `transfer_visitor_consent` | For a website App linked for both audiences: [signed-in users](#signed-in-users-in-the-widget) |
 | `get_active_consent` | Says which of the App's purposes need an answer (below) |
 | `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | The same as for any App |
-
-A website App may be linked twice, for visitors and for signed-in users. `get_active_policy` then needs `audience`:
-
-```json
-{ "_func": "get_active_policy", "fiduciary_id": "<uuid>", "jurisdiction": "IN", "audience": "visitor" }
-```
 
 A single screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "purpose_b"]`; every one must be linked. A new policy version does not add purposes to your App until the DPO chooses them. Purge requests are sent to every App linked to the purpose, as well as to those that have called `validate_consent` for it.
 

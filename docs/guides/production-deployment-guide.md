@@ -484,11 +484,11 @@ The scripts in `db/` run automatically only when the database is first created. 
 
 ### Upgrading to the personas release (after v0.6.2)
 
-Back up, stop the application (leave the database running), apply `db/29` to `db/34` in order (each safe to run again), then deploy the new version. On a Docker install, `./scripts/db-migrate.sh 29` does the first three steps ([scripts](../../scripts/README.md)). By hand:
+Back up, stop the application (leave the database running), apply `db/29` to `db/35` in order (each safe to run again), then deploy the new version. On a Docker install, `./scripts/db-migrate.sh 29` does the first three steps ([scripts](../../scripts/README.md)). By hand:
 
 ```bash
 set -a; source .env; set +a
-for f in db/29_personas.sql db/30_retention_dates.sql db/31_app_purposes.sql db/32_ask_again.sql db/33_widget.sql db/34_visitor_transfer.sql; do
+for f in db/29_personas.sql db/30_retention_dates.sql db/31_app_purposes.sql db/32_ask_again.sql db/33_widget.sql db/34_visitor_transfer.sql db/35_online_visitor.sql; do
   docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < "$f"
 done
 ```
@@ -499,7 +499,8 @@ If the old version recorded consent after `db/30` ran, run `db/30` again once th
 
 Afterwards each DPO should:
 
-- if purposes are to be limited per App, have the platform administrator set each App's type (and web addresses for websites), then link it under **DPO console -> Apps**. Existing Apps are type `other`, unlinked, and behave as before. `db/31` gives the built-in DPO role the permission `apps:link`; add it yourself to any custom role that should link Apps. Likewise `db/33` gives `widget:read` and `widget:write` to the built-in DPO role and `widget:read` to Operator. A website's widget is set up under **Apps -> Widget setup**; anonymous visitors are deleted only where a DPO sets a retention period there;
+- if purposes are to be limited per App, have the platform administrator set each App's type (and web addresses for websites), then link it under **DPO console -> Apps**. Existing Apps are type `other`, unlinked, and behave as before. `db/31` gives the built-in DPO role the permission `apps:link`; add it yourself to any custom role that should link Apps. Likewise `db/33` gives `widget:read` and `widget:write` to the built-in DPO role and `widget:read` to Operator. A website's widget is set up under **Apps -> Set up widget**; anonymous visitors are deleted only where a DPO sets a retention period there;
+- publish the website notice as a policy of the persona `online_visitor` before activating a widget. `db/35` renames an existing persona `visitor` to `online_visitor`, in policies too; a visitor policy that also names other personas needs a new version naming only `online_visitor`. It removes the purpose links of website Apps, so their API keys are no longer limited to particular purposes;
 - open **Settings -> Personas** and check the list: it holds the defaults and every persona already used in that organisation's policies, including any misspelt ones;
 - run a compliance check, then open **Compliance Enforcement -> Overdue Retention**. It lists purposes that were already past their corrected retention date. No purge is raised for them until the DPO confirms.
 

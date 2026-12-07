@@ -5,8 +5,8 @@
  *
  *   <script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
  *
- * data-lang (optional) sets the language to start in. A page rendered for a signed-in user adds data-signed-in: gated
- * scripts then wait for DPDPConsent.identify(token).
+ * data-lang (optional) sets the language to start in. The notice is the organisation's online_visitor policy, in full.
+ * The widget serves visitors only: choices of signed-in users are handled by the website itself.
  *
  * Hold a script back until its purpose may run:
  *   <script type="text/plain" data-consent-category="purpose_analytics" src="..."></script>
@@ -14,14 +14,8 @@
  * Any element with a data-dpdp-open attribute opens the preference centre. Without one, the widget shows its own
  * settings button, so that choices can always be changed.
  *
- * window.DPDPConsent: open(), getPreferences(), hasConsent(purposeId), onChange(fn), renderNotice(element),
- * identify(userToken), reset().
- * The DOM event "dpdp:consent" fires on document when what may run changes, and "dpdp:identify" when a user token has
- * expired and identify() is needed again.
- *
- * Signing in: the website's backend gets a user token from the CMS (issue_widget_token, with the App's key) and the page
- * passes it to identify(). The visitor's choices are copied to the user, and the user's record then governs. reset()
- * at sign-out starts the browser again as a new visitor.
+ * window.DPDPConsent: open(), getPreferences(), hasConsent(purposeId), onChange(fn), renderNotice(element).
+ * The DOM event "dpdp:consent" fires on document when what may run changes.
  *
  * Rules the widget keeps:
  *  - a "yes" takes effect only once the CMS has recorded it; an "off" applies at once, and is retried until recorded;
@@ -45,9 +39,7 @@
   if (PREVIEW && !(window.parent !== window && window.origin === 'null')) return;
 
   var API = new URL('../../api/v1/widget/' + encodeURIComponent(appId), script.src).href;
-  var KEY = 'dpdp_widget_' + appId, CACHE_KEY = 'dpdp_widget_cfg_' + appId;               // as a visitor
-  var USER_KEY = 'dpdp_widget_user_' + appId, USER_CACHE_KEY = 'dpdp_widget_usercfg_' + appId; // as a signed-in user
-  var SIGNED_IN_PAGE = script.hasAttribute('data-signed-in');
+  var KEY = 'dpdp_widget_' + appId, CACHE_KEY = 'dpdp_widget_cfg_' + appId;
   var DAY = 24 * 60 * 60 * 1000;
   var WAIT_MS = 2000, GIVE_UP_MS = 15000, REFOCUS_MS = 30000;
   var RETRY_MS = [5000, 15000, 60000, 300000];
@@ -55,14 +47,7 @@
   var STILL_RUNS = 'ASK_EVERYONE_AGAIN'; // asked again, but unchanged: it continues until answered
 
   var state = {
-    mode: 'visitor',    // 'visitor', 'user', or 'waiting' on a signed-in page until identify() arrives
-    user: null,         // {sub, token} of the signed-in user; the token is never stored
-    started: false,
-    identity: null,     // a token given to identify() before the start
-    turn: 0,            // changes when who is asking changes: answers still on their way are then discarded
-    epoch: 0,           // changes when a saved copy is thrown away
-    dismissed: false,   // the message for a child has been closed on this page
-    cfg: null,          // {audiences, branding, cleanup, policy, powered_by}
+    cfg: null,          // {branding, cleanup, policy, powered_by}
     ready: false,       // true once gated scripts may be judged
     lang: null,
     ran: {},            // purposes whose scripts this page has started
@@ -70,7 +55,7 @@
     notices: [],        // elements given to renderNotice
     lastSync: 0,
     syncing: null,
-    flushing: {},
+    flushing: null,
     retries: 0,
     retryTimer: null,
     pending: false,     // a save could not be delivered
@@ -89,15 +74,9 @@
     memory[key] = value;
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked: this page only */ }
   }
-  function remove(key) {
-    delete memory[key];
-    try { localStorage.removeItem(key); } catch (e) { /* storage blocked */ }
-  }
-  /** Where the choices that govern this page are saved. */
-  function currentKey() { return state.mode === 'user' ? USER_KEY : KEY; }
   /** The saved copy, read afresh each time because other tabs change it. */
-  function load(key) {
-    var s = read(key || currentKey()) || {};
+  function load() {
+    var s = read(KEY) || {};
     s.choices = s.choices || {};
     s.needs = s.needs || [];
     s.queue = s.queue || [];
@@ -105,7 +84,7 @@
     s.clean = s.clean || {};
     return s;
   }
-  function change(fn, key) { var k = key || currentKey(), s = load(k); fn(s); write(k, s); return s; }
+  function change(fn) { var s = load(); fn(s); write(KEY, s); return s; }
   function forgetVisitor(s) {
     delete s.token; delete s.version; delete s.confirmedAt; delete s.reason; delete s.again;
     s.choices = {}; s.needs = []; s.queue = [];
@@ -126,7 +105,7 @@
   }
   function pickLanguage() {
     var have = languages();
-    var wanted = [load().lang, load(KEY).lang, script.getAttribute('data-lang'), document.documentElement.lang]
+    var wanted = [load().lang, script.getAttribute('data-lang'), document.documentElement.lang]
       .concat(navigator.languages || [navigator.language], 'en');
     for (var i = 0; i < wanted.length; i++) { var m = matchLanguage(have, wanted[i]); if (m) return m; }
     return have[0] || 'en';
@@ -142,16 +121,6 @@
   /** Not resting on consent: shown for information, never recorded. */
   function isInfo(p) { return !!p.legal_basis_type && p.legal_basis_type !== 'consent'; }
   function isClosed(id) { return (state.cfg.policy.closed_purposes || []).indexOf(id) > -1; }
-  /** The policy purpose a script's tag stands for: a signed-in page may be tagged with the paired visitor purpose. */
-  function resolve(id) {
-    var pairs = (state.cfg && state.cfg.policy && state.cfg.policy.pairs) || {};
-    return !purpose(id) && Object.prototype.hasOwnProperty.call(pairs, id) ? pairs[id] : id;
-  }
-  /** A visitor purpose that rests on no consent: what the website tagged with it runs for a signed-in user too. */
-  function alsoRuns(tag) {
-    var list = (state.cfg && state.cfg.policy && state.cfg.policy.also_runs) || [];
-    return !purpose(tag) && list.indexOf(tag) > -1;
-  }
   /** The purposes that can be answered. */
   function choosable() { return purposes().filter(function (p) { return !isInfo(p) && !isClosed(p.id); }); }
   function need(s, id) { return s.needs.filter(function (n) { return n.purpose_id === id; })[0] || null; }
@@ -163,54 +132,29 @@
     return values;
   }
 
-  /** An "off" chosen as a visitor just before signing in, which has not reached the CMS yet. */
-  function visitorOff(id) {
-    if (state.mode !== 'user') return false;
-    var pairs = state.cfg.policy.pairs || {}, v = load(KEY);
-    return Object.keys(pairs).some(function (theirs) { return pairs[theirs] === id && queued(v, theirs).indexOf(false) > -1; });
-  }
-
   /** True if the purpose is off for a reason that will not pass by itself (as opposed to a copy that has grown old). */
-  function isOff(s, tag) {
-    if (alsoRuns(tag)) return false;
-    var id = resolve(tag), p = purpose(id);
+  function isOff(s, id) {
+    var p = purpose(id);
     if (!p || isClosed(id)) return true;
     if (isInfo(p)) return false;
     var n = need(s, id);
-    return s.choices[id] !== true || queued(s, id).indexOf(false) > -1 || visitorOff(id) || !!(n && n.why !== STILL_RUNS);
+    return s.choices[id] !== true || queued(s, id).indexOf(false) > -1 || !!(n && n.why !== STILL_RUNS);
   }
 
   /** May the scripts of this purpose run now? */
-  function allowed(tag) {
+  function allowed(id) {
     if (!state.ready || !state.cfg || !state.cfg.policy) return false;
-    if (alsoRuns(tag)) return true;
-    var id = resolve(tag), p = purpose(id);
-    // Nobody knows yet whose choices count, so only what rests on no choice may run.
-    if (state.mode === 'waiting') return !!p && isInfo(p) && !isClosed(id);
-    var s = load();
+    var p = purpose(id), s = load();
     if (isOff(s, id)) return false;
     if (isInfo(p) || p.is_mandatory_for_service) return true;
     var age = Date.now() - (s.confirmedAt || 0);
     return age >= 0 && age < DAY;
   }
 
-  function answered(s) {
-    if (state.mode === 'waiting') return false;
-    return s.queue.length > 0 || (state.mode === 'user' ? !!s.confirmedAt : !!s.token);
-  }
-  /** What the banner asks about: a visitor is asked everything; a user only what has no answer, or needs a new one. */
-  function toAsk(s) {
-    if (state.mode !== 'user') return choosable();
-    return choosable().filter(function (p) { return !queued(s, p.id).length && (!(p.id in s.choices) || !!need(s, p.id)); });
-  }
+  function answered(s) { return s.queue.length > 0 || !!s.token; }
   function mustAsk(s) {
     var open = choosable();
-    if (!open.length || state.mode === 'waiting') return false;
-    if (state.mode === 'user') {
-      if (!state.user.token || !s.confirmedAt || (s.guardian && state.dismissed)) return false;
-      return toAsk(s).length > 0;
-    }
-    if (s.queue.length) return false;
+    if (!open.length || s.queue.length) return false;
     if (!s.token || s.again) return true;
     return s.needs.some(function (n) { return open.some(function (p) { return p.id === n.purpose_id; }); });
   }
@@ -236,11 +180,7 @@
     });
   }
 
-  function clearData(tag) {
-    clearListed(tag);
-    if (state.cfg && state.cfg.policy && resolve(tag) !== tag) clearListed(resolve(tag));
-  }
-  function clearListed(id) {
+  function clearData(id) {
     var list = state.cfg && state.cfg.cleanup && state.cfg.cleanup[id];
     if (!list) return;
     var host = location.hostname, parts = host.split('.'), domains = ['', host];
@@ -261,7 +201,6 @@
   /** Brings the page into line with the choices: stops what is off, starts what may run. */
   function apply() {
     if (!state.ready || state.reloading || !state.cfg || !state.cfg.policy) return;
-    if (state.mode === 'waiting') { startScripts(); announce(); return; }
     var s = load(), reload = false, stopped = [];
     Object.keys(s.ran).forEach(function (id) { if (isOff(s, id)) stopped.push(id); });
     Object.keys(state.ran).forEach(function (id) {
@@ -276,8 +215,6 @@
       });
     }
     if (reload) { // a script that has run can only be stopped by loading the page again
-      // Signed in within the page: the next load waits to be told again, rather than start as a visitor meanwhile.
-      if (state.mode === 'user' && !SIGNED_IN_PAGE) change(function (v) { v.expectUser = true; }, KEY);
       state.reloading = true;
       location.reload();
       return;
@@ -289,10 +226,6 @@
   function preferences() {
     var out = {};
     purposes().forEach(function (p) { out[p.id] = allowed(p.id); });
-    var policy = (state.cfg && state.cfg.policy) || {};
-    Object.keys(policy.pairs || {}).concat(policy.also_runs || []).forEach(function (tag) {
-      if (!(tag in out)) out[tag] = allowed(tag);
-    });
     return out;
   }
   function announce() {
@@ -328,29 +261,19 @@
     return out;
   }
 
-  function tokenExpired() {
-    state.user.token = null;
-    document.dispatchEvent(new CustomEvent('dpdp:identify', { detail: { reason: 'expired' } }));
-  }
-
-  /** Delivers the queued saves of one copy, in order. @return a promise of true if the notice should be fetched again */
-  function flush(key) {
-    key = key || currentKey();
-    if (state.flushing[key]) return state.flushing[key];
-    var again = false, asUser = key === USER_KEY, epoch = state.epoch;
+  /** Delivers the queued saves, in order. @return a promise of true if the notice should be fetched again */
+  function flush() {
+    if (state.flushing) return state.flushing;
+    var again = false;
     function next() {
-      var s = load(key), item = s.queue[0];
+      var s = load(), item = s.queue[0];
       if (!item) { state.pending = false; state.retries = 0; return Promise.resolve(again); }
-      if (asUser && !(state.user && state.user.token)) return Promise.resolve(again); // kept until identify()
       var body = { _func: 'record_consent', choices: item.choices, policy_version: item.policy_version, action: item.action,
         language: item.language, request_id: item.request_id };
-      return call(body, asUser ? state.user.token : s.token, true).then(function (a) {
-        if (epoch !== state.epoch) return again;               // that copy has been thrown away meanwhile
+      return call(body, s.token, true).then(function (a) {
         var data = a.data, handled = true;
-        if (a.status === 401 && asUser) { if (state.user) tokenExpired(); return again; }
         change(function (saved) {
           var rest = saved.queue.filter(function (q) { return q.request_id !== item.request_id; });
-          if (data && data.error === 'guardian_required') saved.guardian = true;
           if (a.status === 401) {                              // this visitor is over: start again as a new one
             forgetVisitor(saved); again = true;
           } else if (data && data.choices) {                   // recorded, in full or only the offs
@@ -374,40 +297,13 @@
           } else {
             handled = false;                                   // unreachable, busy or failing: keep it
           }
-        }, key);
+        });
         if (!handled) { state.pending = true; retryLater(); return again; }
         return next();
       });
     }
-    var run = next().then(function (r) { delete state.flushing[key]; return r; });
-    state.flushing[key] = run;
-    return run;
-  }
-
-  /** Signed in with choices made as a visitor: send what is waiting, then have the CMS copy them to the user. */
-  function handover() {
-    var v = load(KEY), turn = state.turn;
-    if (!v.token && !v.queue.length) return Promise.resolve();
-    return flush(KEY).then(function () {
-      v = load(KEY);
-      if (turn !== state.turn || v.queue.length || !v.token || !state.user.token) return null;
-      return call({ _func: 'transfer_visitor', visitor_token: v.token }, state.user.token).then(function (a) {
-        if (turn !== state.turn) return;
-        var code = a.data && a.data.error;
-        if (a.status === 401) { tokenExpired(); return; }
-        if (a.status === 200) {
-          change(function (s) {                               // what ran as a visitor is now judged by the user's choices
-            Object.keys(v.ran).forEach(function (id) { s.ran[id] = true; });
-            s.rev = (s.rev || 0) + 1;
-          }, USER_KEY);
-        } else if (code === 'guardian_required') {
-          change(function (s) { s.guardian = true; }, USER_KEY);
-        } else if (a.status !== 400 && a.status !== 409) {
-          retryLater(); return;                                // unreachable or busy: try again
-        }
-        change(function (s) { forgetVisitor(s); s.ran = {}; }, KEY); // the visitor is over, copied or not
-      });
-    });
+    state.flushing = next().then(function (r) { state.flushing = null; return r; });
+    return state.flushing;
   }
 
   function retryLater() {
@@ -417,28 +313,22 @@
   }
 
   function fetchConfig(second) {
-    var mode = state.mode, turn = state.turn, key = currentKey(), before = load(key);
-    var token = mode === 'user' ? state.user.token : mode === 'visitor' ? before.token : null;
-    if (mode === 'user' && !token) return Promise.resolve(false);
-    return call({ _func: 'get_config' }, token).then(function (a) {
-      if (turn !== state.turn) return false;
-      if (a.status === 401 && mode === 'user') { tokenExpired(); return false; }
-      if (a.status === 401 && token && !second) {
-        change(forgetVisitor, key);
+    var before = load();
+    return call({ _func: 'get_config' }, before.token).then(function (a) {
+      if (a.status === 401 && before.token && !second) {
+        change(forgetVisitor);
         return fetchConfig(true);
       }
       if (a.status !== 200) return false;
       var d = a.data;
-      state.cfg = { audiences: d.audiences, branding: d.branding || {}, cleanup: d.cleanup || {}, policy: d.policy || null, powered_by: d.powered_by || '' };
-      write(mode === 'user' ? USER_CACHE_KEY : CACHE_KEY, state.cfg);
-      if (mode === 'waiting') return true;
+      state.cfg = { branding: d.branding || {}, cleanup: d.cleanup || {}, policy: d.policy || null, powered_by: d.powered_by || '' };
+      write(CACHE_KEY, state.cfg);
       // A save was recorded while this was on its way: what it says about the choices may be out of date.
-      if ((load(key).rev || 0) !== (before.rev || 0)) return second ? true : fetchConfig(true);
+      if ((load().rev || 0) !== (before.rev || 0)) return second ? true : fetchConfig(true);
       change(function (s) {
-        var v = mode === 'user' ? d.user : d.visitor;
+        var v = d.visitor;
         if (v) {
           if (v.visitor_token) s.token = v.visitor_token;
-          if (mode === 'user') { s.sub = state.user.sub; s.guardian = !!v.guardian_required; }
           s.choices = asMap(v.choices);
           s.version = v.recorded_policy_version;
           s.needs = v.needs_answer || [];
@@ -447,26 +337,19 @@
         } else if (!s.token) {
           s.choices = {}; s.needs = []; delete s.confirmedAt;
         }
-      }, key);
+      });
       return true;
     });
   }
 
-  /** Sends what is waiting, hands a visitor's choices to a user who has signed in, then fetches the current choices. */
+  /** Sends what is waiting, then fetches the current choices. */
   function sync() {
     if (state.syncing) return state.syncing;
-    if (state.mode === 'user' && !state.user.token) { tokenExpired(); return Promise.resolve(); }
     state.lastSync = Date.now();
-    var turn = state.turn;
-    var first = state.mode === 'waiting' ? Promise.resolve() : flush().then(function () {
-      return state.mode === 'user' && turn === state.turn ? handover() : null;
-    });
-    state.syncing = first.then(function () { return turn === state.turn ? fetchConfig(false) : false; }).then(function (ok) {
-      if (turn !== state.turn) return;
+    state.syncing = flush().then(function () { return fetchConfig(false); }).then(function (ok) {
       state.syncing = null;
       if (ok) proceed(); else { fallBack(); retryLater(); render(); }
     }).catch(function (e) {
-      if (turn !== state.turn) return;
       state.syncing = null;
       console.warn('DPDP consent:', e);
       fallBack();
@@ -476,8 +359,8 @@
 
   /** The CMS has not answered: judge by the saved copy. */
   function fallBack() {
-    if (state.ready || state.mode === 'waiting') return;
-    var cached = read(state.mode === 'user' ? USER_CACHE_KEY : CACHE_KEY);
+    if (state.ready) return;
+    var cached = read(CACHE_KEY);
     if (!cached) return; // nothing is known, so nothing optional runs; the website works as it is
     state.cfg = cached;
     proceed();
@@ -490,66 +373,7 @@
     if (state.reloading) return;
     render();
     state.notices.forEach(drawNotice);
-    if (state.openWanted && state.mode !== 'waiting') { state.openWanted = false; openCentre(); }
-  }
-
-  // ---------------------------------------------------------------- signing in and out
-
-  /** Whom a user token names. The CMS verifies the token; this only tells one user's saved copy from another's. */
-  function subjectOf(token) {
-    try {
-      var raw = atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
-      var claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(raw, function (c) { return c.charCodeAt(0); })));
-      return claims.typ === 'WIDGET_USER' && claims.sub ? claims.sub : null;
-    } catch (e) { return null; }
-  }
-
-  /** Starts judging afresh, after who is asking has changed. */
-  function restart() {
-    var turn = ++state.turn;
-    state.syncing = null; state.ready = false; state.cfg = null; state.dismissed = false;
-    closeCentre();
-    render();
-    setTimeout(function () { if (turn === state.turn) fallBack(); }, WAIT_MS);
-    sync();
-  }
-
-  function identify(token) {
-    var sub = subjectOf(token);
-    if (!sub) { console.error('DPDP consent: identify() needs the user token the CMS issued to your backend'); return; }
-    if (!state.started) { state.identity = token; return; }
-    if (state.mode === 'user' && state.user.sub === sub) {      // a fresh token for the same user
-      state.user.token = token;
-      sync();
-      return;
-    }
-    var saved = read(USER_KEY);
-    if (!saved || saved.sub !== sub) {                          // never hand one user's copy to another
-      state.epoch++;
-      remove(USER_KEY); remove(USER_CACHE_KEY);
-      write(USER_KEY, { sub: sub });
-    }
-    state.mode = 'user';
-    state.user = { sub: sub, token: token };
-    restart();
-  }
-
-  /** Sign-out: forget the user and any visitor, so that the browser starts again as a new visitor. */
-  function reset() {
-    var saved = read(USER_KEY);
-    if (state.mode === 'visitor' && !saved && !state.identity) return; // nobody signed in: leave the visitor be
-    var ran = {}, cfg = state.cfg;
-    [state.ran, (saved && saved.ran) || {}, load(KEY).ran].forEach(function (m) { Object.keys(m).forEach(function (id) { ran[id] = true; }); });
-    state.cfg = cfg || read(USER_CACHE_KEY) || read(CACHE_KEY);
-    if (state.cfg && state.cfg.policy) { state.lang = state.lang || pickLanguage(); Object.keys(ran).forEach(clearData); }
-    state.cfg = cfg;
-    state.epoch++;
-    remove(USER_KEY); remove(USER_CACHE_KEY);
-    change(function (v) { forgetVisitor(v); v.ran = {}; v.clean = {}; delete v.expectUser; }, KEY);
-    state.mode = 'visitor'; state.user = null; state.identity = null;
-    if (!state.started) return;
-    if (Object.keys(state.ran).length) { state.reloading = true; location.reload(); return; }
-    restart();
+    if (state.openWanted) { state.openWanted = false; openCentre(); }
   }
 
   // ---------------------------------------------------------------- saving
@@ -593,7 +417,7 @@
   }
 
   function bulk(action) {
-    submit([{ action: action, choices: toAsk(load()).map(function (p) {
+    submit([{ action: action, choices: choosable().map(function (p) {
       return { purpose_id: p.id, granted: action === 'accept_all' || !!p.is_mandatory_for_service };
     }) }]);
   }
@@ -611,7 +435,6 @@
       var box = ui.toggles[p.id];
       var wanted = p.is_mandatory_for_service ? true : !!(box && box.checked);
       var was = ui.initial[p.id];
-      if (s.guardian && (wanted || !was)) return;              // for a child only an "off" can be recorded here
       if (!wanted && !was) {
         // Not something the visitor switched off. Say nothing if it is already answered; if the CMS still holds a "yes"
         // for it (it is being asked again), answer "no" without marking it as switched off one by one.
@@ -801,19 +624,13 @@
   function drawBar(s) {
     var b = block(), position = (state.cfg.branding || {}).position;
     if (['bottom', 'bottom-left', 'bottom-right'].indexOf(position) < 0) position = 'bottom';
-    var asUser = state.mode === 'user', child = asUser && s.guardian;
     var manage = el('button', { type: 'button', id: 'manage', 'class': 'link', text: button('manage_preferences'), onclick: openCentre });
     return el('div', { 'class': 'bar ' + position, role: 'region', 'aria-labelledby': 'bar-title' }, [
       logo(),
       el('div', { 'class': 'head' }, [el('h2', { id: 'bar-title', text: b.title || '' }), languageSwitch()]),
-      child ? text(words('guardian_message')) : text(b.general_purpose_description || b.introduction),
-      s.needs.length && !child ? text(s.reason) : null,
-      // A signed-in user is asked only about what is still open, so the buttons must say what they cover.
-      asUser && !child ? el('ul', { id: 'asking' }, toAsk(s).map(function (p) { return el('li', { text: p.name }); })) : null,
-      el('div', { 'class': 'row' }, child ? [
-        el('button', { type: 'button', id: 'dismiss', text: words('close'), onclick: function () { state.dismissed = true; render(); } }),
-        manage
-      ] : [
+      text(b.general_purpose_description || b.introduction),
+      s.needs.length ? text(s.reason) : null,
+      el('div', { 'class': 'row' }, [
         el('button', { type: 'button', id: 'accept', text: button('accept_all'), onclick: function () { bulk('accept_all'); } }),
         el('button', { type: 'button', id: 'essential', text: button('reject_all_non_essential'), onclick: function () { bulk('essential_only'); } }),
         manage
@@ -823,7 +640,7 @@
   }
 
   function render() {
-    if (!state.ready || !state.cfg || !state.cfg.policy || state.mode === 'waiting') {
+    if (!state.ready || !state.cfg || !state.cfg.policy) {
       if (ui) { ui.barSlot.textContent = ''; ui.barSignature = ''; ui.gear.hidden = true; ui.toast.hidden = true; closeCentre(); }
       return;
     }
@@ -833,8 +650,7 @@
     ui.holder.setAttribute('dir', direction());
     ui.holder.setAttribute('lang', state.lang);
     // Redrawn only when it would differ, so that a refresh in the background does not move the keyboard focus.
-    var signature = asking && !ui.box ? JSON.stringify([state.mode, state.lang, state.cfg.policy.version, state.cfg.branding, s.needs, s.reason,
-      s.guardian, toAsk(s).map(function (p) { return p.id; })]) : '';
+    var signature = asking && !ui.box ? JSON.stringify([state.lang, state.cfg.policy.version, state.cfg.branding, s.needs, s.reason]) : '';
     if (signature !== ui.barSignature) {
       ui.barSignature = signature;
       ui.barSlot.textContent = '';
@@ -858,8 +674,7 @@
       else {
         var value = shownValue(s, p.id);
         ui.initial[p.id] = value;
-        control = ui.toggles[p.id] = el('input', { type: 'checkbox', 'aria-label': p.name, checked: value, 'data-purpose': p.id,
-          disabled: state.mode === 'user' && !!s.guardian && !value });
+        control = ui.toggles[p.id] = el('input', { type: 'checkbox', 'aria-label': p.name, checked: value, 'data-purpose': p.id });
       }
       var facts = purposeFacts(p);
       return el('div', { 'class': 'card' }, [
@@ -872,7 +687,6 @@
       logo(),
       el('div', { 'class': 'head' }, [el('h2', { id: 'centre-title', text: b.title || '' }), languageSwitch()]),
       text(b.introduction),
-      state.mode === 'user' && s.guardian ? el('p', { id: 'guardian', role: 'status', text: words('guardian_message') }) : null,
       mustAsk(s) && s.needs.length ? text(s.reason) : null
     ].concat(cards, [
       el('details', {}, [el('summary', { text: words('details') })].concat(noticeText())),
@@ -890,7 +704,7 @@
   }
 
   function openCentre() {
-    if (!state.ready || !state.cfg || !state.cfg.policy || state.mode === 'waiting') { state.openWanted = true; return; }
+    if (!state.ready || !state.cfg || !state.cfg.policy) { state.openWanted = true; return; }
     if (!ui) build();
     ui.opener = ui.root.activeElement ? null : document.activeElement;
     style();
@@ -954,9 +768,7 @@
     getPreferences: function () { return state.ready && state.cfg && state.cfg.policy && answered(load()) ? preferences() : null; },
     hasConsent: function (id) { return allowed(id); },
     onChange: function (fn) { state.listeners.push(fn); },
-    renderNotice: function (target) { state.notices.push(target); drawNotice(target); },
-    identify: identify,
-    reset: reset
+    renderNotice: function (target) { state.notices.push(target); drawNotice(target); }
   };
 
   function preview() {
@@ -983,11 +795,7 @@
       if (t) { e.preventDefault(); openCentre(); }
     });
     window.addEventListener('storage', function (e) {
-      if (e.key !== currentKey() || !state.ready) return;
-      if (state.mode === 'user') {                              // signed out, or someone else signed in, in another tab
-        var other = read(USER_KEY);
-        if (!other || other.sub !== state.user.sub) { state.epoch++; state.turn++; state.syncing = null; state.user.token = null; }
-      }
+      if (e.key !== KEY || !state.ready) return;
       apply();
       if (!state.reloading) render();
     });
@@ -997,29 +805,15 @@
     window.addEventListener('online', function () { sync(); });
 
     // Clear once more what a script may have written while the page was going away.
-    [[KEY, CACHE_KEY], [USER_KEY, USER_CACHE_KEY]].forEach(function (keys) {
-      var cached = read(keys[1]), s = load(keys[0]);
-      if (!cached || !Object.keys(s.clean).length) return;
+    var cached = read(CACHE_KEY), s = load();
+    if (cached && Object.keys(s.clean).length) {
       state.cfg = cached;
       state.lang = pickLanguage();
       Object.keys(s.clean).forEach(clearData);
-      change(function (saved) { saved.clean = {}; }, keys[0]);
+      change(function (saved) { saved.clean = {}; });
       state.cfg = null;
-    });
-    state.started = true;
-    var expected = !!load(KEY).expectUser;
-    if (expected) change(function (v) { delete v.expectUser; }, KEY);
-    if (state.identity) { var token = state.identity; state.identity = null; identify(token); return; }
-    if (SIGNED_IN_PAGE || expected) {
-      state.mode = 'waiting';
-      setTimeout(function () {
-        if (state.mode !== 'waiting') return;                   // identify() has arrived
-        if (!SIGNED_IN_PAGE) state.mode = 'visitor';
-        restart();
-      }, WAIT_MS);
-      return;
     }
-    setTimeout(function () { if (!state.turn) fallBack(); }, WAIT_MS);
+    setTimeout(fallBack, WAIT_MS);
     sync();
   }
 

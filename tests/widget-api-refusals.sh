@@ -6,17 +6,16 @@
 #
 # Required
 #   CMS_URL          e.g. http://localhost:8080
-#   APP_ID           a website App whose widget is active, with a visitor purpose link
+#   APP_ID           a website App whose widget is active
 #   ORIGIN           one of that App's web addresses, e.g. https://www.example.com
-#   PURPOSE          a consent purpose linked to the App
-#   POLICY_VERSION   the linked policy's active version
+#   PURPOSE          a consent purpose of the online_visitor policy
+#   POLICY_VERSION   that policy's active version
 # Optional: a check whose inputs are missing is reported as SKIP
-#   INFO_PURPOSE                      a linked purpose that does not rest on consent
-#   UNLINKED_PURPOSE                  a purpose the App is not linked to
+#   INFO_PURPOSE                      a purpose of it that does not rest on consent
+#   UNLINKED_PURPOSE                  a purpose that is not in it
 #   OTHER_APP_ID, OTHER_ORIGIN        a second website App with an active widget
 #   API_KEY, API_SECRET               a READ+WRITE key of an App of the same fiduciary that has no purpose link
 #   OTHER_POLICY_ID, OTHER_PURPOSE    another active policy and a consent purpose of it (link_user across policies)
-#   SIGNIN_API_KEY, SIGNIN_API_SECRET the READ+WRITE key of APP_ID itself, whose widget also serves signed-in users
 #   ADMIN_TOKEN, CONSOLE_ORIGIN       a DPO console token, and the address the console is served from (deactivation)
 #   PSQL                              command that runs SQL given on stdin, e.g. "docker exec -i db psql -qtA -U u -d d"
 #                                     (inactive App, closed visitor, stored child)
@@ -77,7 +76,7 @@ grep -qi '^Access-Control-Allow-Origin' "$HEAD" && fail "wrong origin was given 
 s=$(widget "$APP_ID" "" "" '{"_func":"get_config"}'); expect 403 "$s" "no origin"
 s=$(curl -s -o "$BODY" -w '%{http_code}' -X OPTIONS -H 'Origin: https://not-this-site.invalid' "$CMS_URL/api/v1/widget/$APP_ID"); expect 403 "$s" "preflight from a wrong origin"
 s=$(widget "00000000-0000-0000-0000-000000000000" "$ORIGIN" "" '{"_func":"get_config"}'); expect 403 "$s" "unknown App"
-for f in withdraw_consent erasure_request link_user get_policy list_consent_history; do
+for f in transfer_visitor withdraw_consent erasure_request link_user get_policy list_consent_history; do
   s=$(widget "$APP_ID" "$ORIGIN" "$TOKEN" "{\"_func\":\"$f\"}"); expect 403 "$s" "function off the list: $f"
 done
 s=$(widget "$APP_ID" "$ORIGIN" "$TOKEN" '{"_func":"get_consent","user_id":"someone"}'); expect 400 "$s" "a user ID from the browser"
@@ -107,27 +106,11 @@ s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/j
 s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $TOKEN" --data "{\"_func\":\"get_active_consent\",\"user_id\":\"$(subject "$TOKEN")\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "widget token on a client path"
 s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-Widget-Token: $TOKEN" --data "{\"_func\":\"get_active_consent\",\"user_id\":\"$(subject "$TOKEN")\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "widget header on a client path"
 
-echo "== signed-in users"
-if [ -n "${SIGNIN_API_KEY:-}" ] && [ -n "${SIGNIN_API_SECRET:-}" ]; then
-  backend() { curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "X-API-Key: $SIGNIN_API_KEY" -H "X-API-Secret: $SIGNIN_API_SECRET" --data "$1" "$CMS_URL/api/v1/client/consent"; }
-  U="refusal-user-$(rid)"
-  s=$(backend "{\"_func\":\"issue_widget_token\",\"user_id\":\"$U\"}"); expect 200 "$s" "the backend gets a user token"
-  UT=$(sed -n 's/.*"widget_token":"\([^"]*\)".*/\1/p' "$BODY")
-  s=$(widget "$APP_ID" "$ORIGIN" "$UT" '{"_func":"get_config"}'); expect 200 "$s" "the widget reads the signed-in notice with it"
-  s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data "{\"_func\":\"issue_widget_token\",\"user_id\":\"$U\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "a user token without the App's key"
-  s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $UT" -H "Origin: ${CONSOLE_ORIGIN:-$CMS_URL}" --data '{"_func":"list_apps"}' "$CMS_URL/api/v1/admin/app"); expect '401|403' "$s" "user token on an admin path"
-  for f in get_active_consent issue_widget_token; do
-    s=$(curl -s -o "$BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -H "Authorization: Bearer $UT" --data "{\"_func\":\"$f\",\"user_id\":\"$U\"}" "$CMS_URL/api/v1/client/consent"); expect '401|403' "$s" "user token on a client path: $f"
-  done
-  s=$(widget "$APP_ID" "$ORIGIN" "$TOKEN" "{\"_func\":\"transfer_visitor\",\"visitor_token\":\"$TOKEN\"}"); expect 401 "$s" "a transfer without a user token"
-  s=$(widget "$APP_ID" "$ORIGIN" "$UT" "{\"_func\":\"transfer_visitor\",\"visitor_token\":\"$UT\"}"); expect 409 "$s" "a user token given as the visitor's"
-else skip "signed-in users (SIGNIN_API_KEY, SIGNIN_API_SECRET)"; fi
-
 echo "== choices"
 if [ -n "${INFO_PURPOSE:-}" ]; then
   s=$(save "$TOKEN" "$INFO_PURPOSE" true); expect 403 "$s" "a choice for a purpose that does not rest on consent"
 else skip "non-consent purpose (INFO_PURPOSE)"; fi
-s=$(save "$TOKEN" "${UNLINKED_PURPOSE:-no-such-purpose}" true); expect 403 "$s" "a purpose not linked to the App"
+s=$(save "$TOKEN" "${UNLINKED_PURPOSE:-no-such-purpose}" true); expect 403 "$s" "a purpose that is not in the notice"
 s=$(widget "$APP_ID" "$ORIGIN" "$TOKEN" "{\"_func\":\"record_consent\",\"choices\":[{\"purpose_id\":\"$PURPOSE\",\"granted\":false}],\"policy_version\":\"0.0-old\",\"action\":\"preferences\",\"request_id\":\"$(rid)\"}"); expect 200 "$s" "an off is taken even on an old notice"
 s=$(widget "$APP_ID" "$ORIGIN" "$TOKEN" "{\"_func\":\"record_consent\",\"choices\":[{\"purpose_id\":\"$PURPOSE\",\"granted\":true}],\"policy_version\":\"0.0-old\",\"action\":\"preferences\",\"request_id\":\"$(rid)\"}"); expect 409 "$s" "a yes on an old notice"
 

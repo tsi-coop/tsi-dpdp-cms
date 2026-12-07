@@ -9,7 +9,8 @@ import org.tsicoop.dpdpcms.framework.Action;
 import org.tsicoop.dpdpcms.framework.BrandConfig;
 import org.tsicoop.dpdpcms.framework.InputProcessor;
 import org.tsicoop.dpdpcms.framework.OutputProcessor;
-import org.tsicoop.dpdpcms.util.AppPurposes;
+import org.tsicoop.dpdpcms.util.LegalBasis;
+import org.tsicoop.dpdpcms.util.PolicyBlock;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.WidgetRules;
 import org.tsicoop.dpdpcms.util.WidgetStore;
@@ -19,7 +20,7 @@ import java.util.*;
 
 /** The console's side of the hosted widget. The browser's side is WidgetPublic. */
 public class Widget implements Action {
-    private static final Set<String> SETTINGS = Set.of("audiences", "branding", "labels", "cleanup", "anonymous_retention_days");
+    private static final Set<String> SETTINGS = Set.of("branding", "labels", "cleanup", "anonymous_retention_days");
 
     @Override
     public boolean validate(String method, HttpServletRequest req, HttpServletResponse res) {
@@ -76,13 +77,9 @@ public class Widget implements Action {
                     String problem = WidgetRules.settingsProblem(given);
                     if (problem != null) { error(req, res, 400, problem); return; }
                     apply(w, given);
-                    String audience = input.get("audience") == null ? AppPurposes.VISITOR : String.valueOf(input.get("audience"));
-                    AppPurposes.Link link = null;
-                    for (AppPurposes.Link l : AppPurposes.links(appId)) if (l.audience.equals(audience)) link = l;
-                    if (link == null) { error(req, res, 409, "The App has no " + audience + " purpose link."); return; }
-                    WidgetStore.Notice notice = WidgetStore.notice(w.fiduciaryId, link.policyId);
-                    if (notice == null) { error(req, res, 409, "Policy '" + link.policyId + "' has no active version."); return; }
-                    OutputProcessor.send(res, 200, preview(w, link, notice));
+                    WidgetStore.Notice notice = WidgetStore.visitorNotice(w.fiduciaryId);
+                    if (notice == null) { error(req, res, 409, "There is no active policy for the persona 'online_visitor'."); return; }
+                    OutputProcessor.send(res, 200, preview(w, notice));
                     break;
                 }
                 case "activate_widget": {
@@ -93,7 +90,7 @@ public class Widget implements Action {
                     w.declaredBy = actor;
                     w.declaredAt = Instant.now().toString();
                     WidgetStore.save(w, actor);
-                    audit(w, loginUserId, "WIDGET_ACTIVATED", "audiences=" + w.audiences.toJSONString() + " declared_not_directed_at_children=true");
+                    audit(w, loginUserId, "WIDGET_ACTIVATED", "declared_not_directed_at_children=true");
                     OutputProcessor.send(res, 200, describe(w));
                     break;
                 }
@@ -136,7 +133,6 @@ public class Widget implements Action {
 
     /** Puts settings that have passed WidgetRules.settingsProblem onto the widget. */
     private static void apply(WidgetStore.Widget w, JSONObject given) {
-        if (given.containsKey("audiences")) w.audiences = (JSONArray) given.get("audiences");
         if (given.containsKey("branding")) w.branding = (JSONObject) given.get("branding");
         if (given.containsKey("labels")) w.labels = (JSONObject) given.get("labels");
         if (given.containsKey("cleanup")) w.cleanup = (JSONObject) given.get("cleanup");
@@ -147,17 +143,16 @@ public class Widget implements Action {
     }
 
     @SuppressWarnings("unchecked")
-    private static JSONObject preview(WidgetStore.Widget w, AppPurposes.Link link, WidgetStore.Notice notice) throws Exception {
+    private static JSONObject preview(WidgetStore.Widget w, WidgetStore.Notice notice) throws Exception {
         JSONObject policy = new JSONObject();
         policy.put("policy_id", notice.policyId);
         policy.put("version", notice.version);
-        policy.put("content", WidgetRules.withLabels(AppPurposes.filter(notice.content, link.purposes), w.labels, true));
+        policy.put("content", WidgetRules.withLabels(notice.content, w.labels, true));
         Set<String> closedNow = new Consent().getClosedPurposes(w.fiduciaryId);
         JSONArray closed = new JSONArray();
-        for (String id : link.purposes) if (closedNow.contains(id)) closed.add(id);
+        for (String id : notice.purposes()) if (closedNow.contains(id)) closed.add(id);
         policy.put("closed_purposes", closed);
         JSONObject out = new JSONObject();
-        out.put("audiences", w.audiences);
         out.put("branding", w.branding);
         out.put("powered_by", BrandConfig.name());
         out.put("cleanup", new JSONObject()); // a preview has nothing to clear
@@ -180,7 +175,7 @@ public class Widget implements Action {
         out.put("app_id", w.appId.toString());
         out.put("name", w.appName);
         out.put("status", w.active ? "ACTIVE" : "INACTIVE");
-        out.put("audiences", w.audiences);
+        out.put("saved", w.saved);
         out.put("branding", w.branding);
         out.put("labels", w.labels);
         out.put("cleanup", w.cleanup);
@@ -191,13 +186,15 @@ public class Widget implements Action {
         origins.addAll(w.origins);
         out.put("web_addresses", origins);
         JSONObject missing = new JSONObject();
-        WidgetStore.missingLabels(w, true).forEach((language, labels) -> {
+        WidgetStore.missingLabels(w).forEach((language, labels) -> {
             JSONArray a = new JSONArray();
             a.addAll(labels);
             missing.put(language, a);
         });
         out.put("missing_labels", missing);
-        out.put("languages", languages(w));
+        WidgetStore.Notice notice = WidgetStore.visitorNotice(w.fiduciaryId);
+        out.put("languages", languages(notice));
+        out.put("notice", noticeSummary(notice));
         JSONArray problems = new JSONArray();
         problems.addAll(WidgetStore.activationProblems(w));
         // While active, these are warnings: a later policy version may have added a language, which shows English labels.
@@ -205,20 +202,36 @@ public class Widget implements Action {
         return out;
     }
 
-    /** The languages of the policies linked to the App. */
     @SuppressWarnings("unchecked")
-    private static JSONArray languages(WidgetStore.Widget w) throws Exception {
+    private static JSONArray languages(WidgetStore.Notice n) {
         Set<String> found = new TreeSet<>();
-        for (AppPurposes.Link link : AppPurposes.links(w.appId)) {
-            WidgetStore.Notice n = WidgetStore.notice(w.fiduciaryId, link.policyId);
-            if (n == null) continue;
-            for (Object o : n.content.entrySet()) {
-                Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
-                if (e.getValue() instanceof JSONObject) found.add(String.valueOf(e.getKey()));
-            }
+        if (n != null) for (Object o : n.content.entrySet()) {
+            Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
+            if (e.getValue() instanceof JSONObject) found.add(String.valueOf(e.getKey()));
         }
         JSONArray out = new JSONArray();
         out.addAll(found);
+        return out;
+    }
+
+    /** What the setup page shows of the notice: which policy it is and its purposes. Null if there is none. */
+    @SuppressWarnings("unchecked")
+    private static JSONObject noticeSummary(WidgetStore.Notice n) {
+        if (n == null) return null;
+        JSONObject block = PolicyBlock.of(n.content, null), out = new JSONObject();
+        out.put("policy_id", n.policyId);
+        out.put("version", n.version);
+        out.put("title", block.get("title"));
+        JSONArray purposes = new JSONArray();
+        for (String id : n.purposes()) {
+            JSONObject source = PolicyBlock.purpose(block, id), one = new JSONObject();
+            one.put("id", id);
+            one.put("name", source.get("name"));
+            one.put("description", source.get("description"));
+            one.put("consent_based", LegalBasis.isConsent(source));
+            purposes.add(one);
+        }
+        out.put("purposes", purposes);
         return out;
     }
 }
