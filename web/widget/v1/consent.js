@@ -14,8 +14,10 @@
  * Any element with a data-dpdp-open attribute opens the preference centre. Without one, the widget shows its own
  * settings button, so that choices can always be changed.
  *
- * window.DPDPConsent: open(), getPreferences(), hasConsent(purposeId), onChange(fn), renderNotice(element).
- * The DOM event "dpdp:consent" fires on document when what may run changes.
+ * window.DPDPConsent: open(), getPreferences(), hasConsent(purposeId), onChange(fn), renderNotice(element),
+ * integration(name), isReady(). The DOM event "dpdp:consent" fires on document when what may run changes; its detail maps each
+ * purpose id to true or false. Adapters (see adapters/google.js) listen for it and know nothing else of the widget.
+ * The App id may also be given as ?app_id= on the script address instead of data-app-id.
  *
  * Rules the widget keeps:
  *  - a "yes" takes effect only once the CMS has recorded it; an "off" applies at once, and is retried until recorded;
@@ -30,8 +32,11 @@
 
   var script = document.currentScript;
   if (!script || window.DPDPConsent) return;
+  // The App id comes from the tag's data-app-id, or from ?app_id= on the script address (for Google Tag Manager, whose
+  // templates can inject a script address but cannot set attributes on it).
   var appId = script.getAttribute('data-app-id');
-  if (!appId) { console.error('DPDP consent: data-app-id is required'); return; }
+  if (!appId) { try { appId = new URL(script.src).searchParams.get('app_id'); } catch (e) { appId = null; } }
+  if (!appId) { console.error('DPDP consent: data-app-id (or ?app_id= on the script address) is required'); return; }
 
   // The console's preview: this same script, in a frame without an origin, shown a configuration by the page around it.
   // It asks the CMS nothing and records nothing. On any other page a data-preview tag does nothing at all.
@@ -321,7 +326,7 @@
       }
       if (a.status !== 200) return false;
       var d = a.data;
-      state.cfg = { branding: d.branding || {}, cleanup: d.cleanup || {}, policy: d.policy || null, powered_by: d.powered_by || '' };
+      state.cfg = { branding: d.branding || {}, cleanup: d.cleanup || {}, integrations: d.integrations || {}, policy: d.policy || null, powered_by: d.powered_by || '' };
       write(CACHE_KEY, state.cfg);
       // A save was recorded while this was on its way: what it says about the choices may be out of date.
       if ((load().rev || 0) !== (before.rev || 0)) return second ? true : fetchConfig(true);
@@ -768,6 +773,10 @@
     getPreferences: function () { return state.ready && state.cfg && state.cfg.policy && answered(load()) ? preferences() : null; },
     hasConsent: function (id) { return allowed(id); },
     onChange: function (fn) { state.listeners.push(fn); },
+    /** The App's saved settings for an integration (for example 'google_consent_mode'), or null. Used by adapters. */
+    /** True once the first choices are known (from the CMS, or a copy it confirmed within 24 hours). */
+    isReady: function () { return !!state.ready; },
+    integration: function (name) { return state.cfg && state.cfg.integrations && state.cfg.integrations[name] || null; },
     renderNotice: function (target) { state.notices.push(target); drawNotice(target); }
   };
 

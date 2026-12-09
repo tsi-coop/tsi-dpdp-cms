@@ -310,8 +310,12 @@ CMS_URL=http://localhost:8080 SITE_URL=http://localhost:3555 APP_ID=<uuid> node 
 
 `console-widget-walkthrough.mjs` takes a new website from App creation to a working snippet using only the console
 screens, in headless Chrome: the Admin creates and edits the App, the DPO goes through the setup wizard step by step (notice, website details and the web team questionnaire, languages, retention), previews (checking that nothing is
-recorded), saves, activates and deactivates, and switches the website between the widget and its own banner from the first screen (**Apps -> Manage**), the example site is started with the new App, and the DPO and Operator
+recorded), saves, activates and deactivates, sets up the Google tags mapping, and switches the website between the widget and its own banner from the first screen (**Apps -> Manage**), the example site is started with the new App, and the DPO and Operator
 dashboards are checked. The variables and test data it expects are at the top of the file.
+
+## Google Consent Mode Walk-through
+
+`google-consent-mode-walkthrough.mjs` checks, in headless Chrome against a running **test** instance, what the widget's Google adapter puts in the `dataLayer`: the Consent Mode default before anything else, the update after Accept all, a return visit, a withdrawal, Essential only, the Tag Manager template's way in (`?app_id=` on the script address), a CMS that cannot be reached, an integration that is switched off, and a page with no adapter. It serves its own three pages on the port of `SITE_URL`, which must be a listed web address of a website App with an active widget and a live `online_visitor` policy with two purposes based on consent. It sets the mapping through `PSQL`. Variables: `CMS_URL`, `SITE_URL`, `APP_ID`, `PSQL` (and `CHROME`). With the optional `GTM_CONTAINER_ID` (for example a free container) it also loads that real container behind the adapter and asks Google's own tag code which Consent Mode state it holds, before a choice and after Accept all; it needs the internet. What the container's tags do is set in Tag Manager and is not tested here.
 
 ## Widget API Refusals
 

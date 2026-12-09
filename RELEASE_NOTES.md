@@ -2,7 +2,7 @@
 
 ### v0.6.2
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql` and `db/36_app_activation.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql`, `db/36_app_activation.sql` and `db/37_widget_integrations.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-v062-from-v061)).
 
 **Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
@@ -21,6 +21,16 @@
 - Consent history and the consent export now show the capture mechanism and, for widget records, the web address.
 - Behind a reverse proxy, set `TRUSTED_PROXY`, or all visitors count as one address against the widget's limits.
 - **Fix:** editing an App on **Admin -> Apps** raised a script error and left its name and Data Fiduciary editable.
+
+
+**Google Tag Manager and Google Consent Mode for the hosted widget**
+
+Sites that load tags through Google Tag Manager can now have those tags wait for the visitor's consent, without writing code.
+- **Upgrading:** `db/37_widget_integrations.sql` is part of the v0.6.2 upgrade (it adds `widget_settings.integrations`; safe to run again; nothing changes for an existing widget until a DPO uses the new step). Deploy the new version.
+- **DPO console:** a new **Google tags** step in the widget setup (now seven steps): the DPO ticks which Google consent types each purpose controls, with nothing chosen for them, and sees what Google would be told for Accept all, Reject all and each purpose alone. The Embed code step gives the web team the instructions, the template download and the script lines. The website's first screen shows whether Google tags are set up.
+- **Web team:** import the Tag Manager template (`/widget/v1/gtm/dpdp-consent-template.tpl` on the CMS) and add its tag on Consent Initialization, with no change to the website's pages; or add `adapters/google.js` before the widget and the Tag Manager snippet. Each Google tag also needs its consent settings and a Custom Event trigger for `dpdp_consent_update`: see [Google Tag Manager and Google Consent Mode](docs/guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode).
+- **API:** `get_widget`, `save_widget` and `preview_widget` carry `integrations`; `get_snippet` returns `google_script`, `google_template_url`, `widget_url` and `adapter_url`; the widget's public `get_config` returns `integrations`. The widget script also accepts `?app_id=` on its address in place of `data-app-id`.
+- **Limits:** the widget does not scan for tags or cookies, is not a Google-certified consent management platform, and does not control tags that ignore Consent Mode. The adapter route was checked against a real Tag Manager container: tags stayed silent until the visitor agreed, then fired for the types they allowed. The template route was not: its permissions were written to Google's template format but have not been imported into a real container by us, and it needs an `https` CMS address, so it cannot be tried on `http://localhost`: import it, run its built-in tests and check a tag in Tag Manager's Preview mode before relying on it.
 
 **Policies and asking again**
 - **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.

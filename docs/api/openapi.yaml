@@ -73,7 +73,10 @@ info:
     `legal_basis_type` other than `consent` takes no choice, and
     `validate_consent` returns `consent_granted: false` with
     `reason: NOT_CONSENT_BASED`. `get_active_consent` called with an App key
-    also returns `reconsent`. Details and examples:
+    also returns `reconsent`. **Google Consent Mode:** the widget's `get_config`
+    returns `integrations` (the DPO's mapping of purposes to Google's consent
+    types), and the CMS serves an optional adapter script and a Google Tag
+    Manager template (below, tag Widget). Details and examples:
     [System Integration Guide](../guides/system-integration-guide.md).
   license:
     name: Apache-2.0
@@ -107,7 +110,7 @@ tags:
   - name: Purpose
     description: Purposes the DPO has closed (no new consent can be granted for them).
   - name: Widget
-    description: The hosted website consent widget's public path (v0.6.2). No API key.
+    description: The hosted website consent widget's public path, its Google Consent Mode mapping and the scripts it serves (v0.6.2). No API key.
 
 paths:
   /policy:
@@ -607,8 +610,9 @@ paths:
         a public identifier, not a credential. The path never accepts a user
         ID. Rate-limited per address (set `TRUSTED_PROXY` behind a proxy).
 
-        `get_config` returns the live `online_visitor` policy, branding and
-        cookies to clear. `record_consent` takes `choices`, `policy_version`,
+        `get_config` returns the live `online_visitor` policy, branding,
+        cookies to clear and `integrations` (the Google Consent Mode mapping,
+        empty when the DPO has not set it up). `record_consent` takes `choices`, `policy_version`,
         `action`, `language` and a fresh `request_id`; the header
         `X-Widget-Token` is sent after the first save. A switched-off "yes" is
         a withdrawal and is accepted even on an old `policy_version`.
@@ -647,13 +651,40 @@ paths:
       responses:
         "200":
           description: >-
-            `get_config`: `policy`, `branding`, `cleanup`, and `visitor` when a
-            token is sent. `record_consent`: `choices`, `withdrawn`,
+            `get_config`: `policy`, `branding`, `cleanup`, `integrations` (see
+            the schema) and `visitor` when a token is sent. `record_consent`: `choices`, `withdrawn`,
             `visitor_token`. `get_consent`: `choices`, `policy_version`,
             `needs_answer`.
           content:
             application/json:
-              schema: { type: object }
+              schema:
+                type: object
+                properties:
+                  integrations:
+                    description: Present on `get_config`. Empty object when no integration is set up.
+                    type: object
+                    properties:
+                      google_consent_mode:
+                        type: object
+                        properties:
+                          enabled: { type: boolean }
+                          map:
+                            description: >-
+                              Purpose id to the Google consent types it controls.
+                              An empty list means the DPO chose that purpose to
+                              send no Google signal. No default is filled in.
+                            type: object
+                            additionalProperties:
+                              type: array
+                              items:
+                                type: string
+                                enum: [ad_storage, ad_user_data, ad_personalization, analytics_storage, functionality_storage, personalization_storage, security_storage]
+                        example:
+                          enabled: true
+                          map:
+                            purpose_analytics: [analytics_storage]
+                            purpose_marketing: [ad_storage, ad_user_data, ad_personalization]
+                            purpose_newsletter: []
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "409":
@@ -663,6 +694,80 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
         "429":
           description: Too many requests from this address.
+
+  /widget/v1/consent.js:
+    servers: &widgetassets
+      - url: "{baseUrl}"
+        variables:
+          baseUrl:
+            default: http://localhost:8080
+            description: Base URL of your TSI DPDP CMS deployment (not the /api/v1 path).
+    get:
+      tags: [Widget]
+      summary: The hosted widget script
+      description: |
+        Served by the CMS, public, no key. Normally loaded with
+        `data-app-id`. A script injected by a Google Tag Manager template cannot
+        set attributes, so the App ID may instead be given as `?app_id=` on
+        the script's address.
+      operationId: widgetScript
+      security: []
+      parameters:
+        - { name: app_id, in: query, required: false, description: The App ID, when `data-app-id` cannot be set., schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: JavaScript.
+          content:
+            application/javascript:
+              schema: { type: string }
+
+  /widget/v1/adapters/google.js:
+    servers: *widgetassets
+    get:
+      tags: [Widget]
+      summary: Google Consent Mode adapter (optional)
+      description: |
+        Load it before the widget and before the Google Tag Manager snippet. It
+        sets every Google consent type to denied (`security_storage` granted)
+        with `wait_for_update: 500`, then, from the widget's `integrations`
+        mapping, sends `gtag('consent', 'update', ...)` and a `dataLayer` event
+        `dpdp_consent_update` (`{dpdp_consent: {<purpose id>: true|false}}`)
+        each time the visitor's choice is known or changes. A "yes" is sent
+        only after the CMS has recorded it; an "off" applies at once. Google
+        tags need their own consent settings and a Custom Event trigger on
+        `dpdp_consent_update`. The widget itself carries no Google code.
+      operationId: googleConsentAdapter
+      security: []
+      parameters:
+        - { name: defaults, in: query, required: false, description: "`off` when the Tag Manager template has already set the defaults.", schema: { type: string, enum: ["off"] } }
+      responses:
+        "200":
+          description: JavaScript.
+          content:
+            application/javascript:
+              schema: { type: string }
+
+  /widget/v1/gtm/dpdp-consent-template.tpl:
+    servers: *widgetassets
+    get:
+      tags: [Widget]
+      summary: Google Tag Manager template
+      description: |
+        A Tag Manager custom template to import (Templates, New, import).
+        Its tag loads the adapter and the widget, and runs on Consent
+        Initialization, with no change to the website's pages. Tag Manager
+        can load scripts only from an `https` address, so the CMS must be
+        reachable over https. Not yet imported into a real container by the
+        project: run its built-in tests and check a tag in Tag Manager's
+        Preview mode before relying on it.
+      operationId: googleTagManagerTemplate
+      security: []
+      responses:
+        "200":
+          description: Template export (`.tpl`).
+          content:
+            text/plain:
+              schema: { type: string }
 
 components:
   securitySchemes:

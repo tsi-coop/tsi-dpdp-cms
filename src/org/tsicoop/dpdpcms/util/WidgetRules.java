@@ -28,6 +28,11 @@ public final class WidgetRules {
     private static final Pattern COOKIE = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]{1,200}");
     private static final Pattern STORAGE_KEY = Pattern.compile("[^\\p{Cntrl}]{1,200}");
     private static final List<String> POSITIONS = List.of("bottom", "bottom-left", "bottom-right");
+    private static final Pattern PURPOSE_ID = Pattern.compile("[A-Za-z0-9_.:-]{1,100}");
+    /** Google Consent Mode's consent types. Kept in one place so it can follow Google's changes. */
+    public static final List<String> GOOGLE_TYPES = List.of("ad_storage", "ad_user_data", "ad_personalization",
+            "analytics_storage", "functionality_storage", "personalization_storage", "security_storage");
+    public static final String GOOGLE = "google_consent_mode";
 
     public static boolean isFunction(Object func) { return func instanceof String && KEYS.containsKey(func); }
 
@@ -102,10 +107,50 @@ public final class WidgetRules {
                 }
             }
         }
+        if (s.containsKey("integrations")) {
+            String problem = integrationsProblem(s.get("integrations"));
+            if (problem != null) return problem;
+        }
         Object days = s.get("anonymous_retention_days");
         if (days != null && (!(days instanceof Long || days instanceof Integer) || ((Number) days).longValue() < MIN_RETENTION_DAYS || ((Number) days).longValue() > MAX_RETENTION_DAYS))
             return "'anonymous_retention_days' must be blank, or " + MIN_RETENTION_DAYS + " to " + MAX_RETENTION_DAYS + " days.";
         return null;
+    }
+
+    /** The shape of the integrations setting. Whether the purposes exist is checked against the notice by the caller. */
+    public static String integrationsProblem(Object value) {
+        if (!(value instanceof JSONObject)) return "'integrations' must be an object.";
+        for (Object o : ((JSONObject) value).entrySet()) {
+            Map.Entry<?, ?> e = (Map.Entry<?, ?>) o;
+            if (!GOOGLE.equals(e.getKey())) return "Unknown integration '" + e.getKey() + "'.";
+            if (!(e.getValue() instanceof JSONObject)) return "'" + GOOGLE + "' must be an object with 'enabled' and 'map'.";
+            JSONObject g = (JSONObject) e.getValue();
+            for (Object k : g.keySet()) if (!"enabled".equals(k) && !"map".equals(k)) return "Unknown setting '" + k + "' for " + GOOGLE + ".";
+            if (!(g.get("enabled") instanceof Boolean)) return "'enabled' must be true or false.";
+            if (!(g.get("map") instanceof JSONObject) || ((JSONObject) g.get("map")).size() > MAX_CHOICES) return "'map' must map a purpose to a list of Google consent types.";
+            for (Object m : ((JSONObject) g.get("map")).entrySet()) {
+                Map.Entry<?, ?> entry = (Map.Entry<?, ?>) m;
+                if (!(entry.getKey() instanceof String) || !PURPOSE_ID.matcher((String) entry.getKey()).matches()) return "Not a purpose id: " + entry.getKey();
+                if (!(entry.getValue() instanceof JSONArray) || ((JSONArray) entry.getValue()).size() > GOOGLE_TYPES.size())
+                    return "Purpose '" + entry.getKey() + "' must map to a list of Google consent types (empty for no Google signal).";
+                Set<Object> seen = new HashSet<>();
+                for (Object type : (JSONArray) entry.getValue()) {
+                    if (!GOOGLE_TYPES.contains(type)) return "Not a Google consent type: " + type + ". Use " + String.join(", ", GOOGLE_TYPES) + ".";
+                    if (!seen.add(type)) return "Google consent type '" + type + "' is listed twice for '" + entry.getKey() + "'.";
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The mapped purposes that the notice does not have. */
+    public static List<String> unknownPurposes(Object integrations, Set<String> noticePurposes) {
+        List<String> out = new ArrayList<>();
+        if (!(integrations instanceof JSONObject) || !(((JSONObject) integrations).get(GOOGLE) instanceof JSONObject)) return out;
+        Object map = ((JSONObject) ((JSONObject) integrations).get(GOOGLE)).get("map");
+        if (map instanceof JSONObject) for (Object id : ((JSONObject) map).keySet()) if (!noticePurposes.contains(id)) out.add((String) id);
+        Collections.sort(out);
+        return out;
     }
 
     private static boolean isHttps(String v) {

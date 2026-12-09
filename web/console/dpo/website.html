@@ -204,6 +204,7 @@
                 </div>
                 <p class="text-slate-600 mt-2">The CMS serves the banner and preference centre. The web team adds one script tag. No backend and no API key. For anonymous visitors; signed-in users give consent through the website's own account pages.</p>
                 <p id="w-note" class="text-slate-500 mt-2"></p>
+                <p id="w-google" class="hidden text-slate-500 mt-1 text-sm"></p>
                 <div class="flex flex-wrap gap-2 mt-auto pt-4">
                     <a id="w-main" class="primary-bg text-white px-4 py-2 rounded-md font-medium" href="#">Set up widget</a>
                     <button type="button" id="w-off" class="hidden bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md font-medium">Deactivate widget</button>
@@ -332,7 +333,10 @@
         const addresses = Widget && Widget.web_addresses && Widget.web_addresses.length ? Widget.web_addresses.join(', ') : '';
         $('w-note').innerHTML = widgetOn() ? `Live on: ${esc(addresses)}. <a class="underline text-indigo-700" href="widget.html?app=${encodeURIComponent(APP_ID)}&step=activate">Get the embed code</a>`
             : saved ? 'Switched off. Its settings are kept; the web team need not change anything until it is switched on again.'
-            : 'Takes a few steps: the notice, the website, retention, a preview, then activate.';
+            : 'Takes a few steps: the notice, the website, Google tags if it uses them, retention, a preview, then activate.';
+        const google = Widget && Widget.integrations && Widget.integrations.google_consent_mode;
+        $('w-google').textContent = google && google.enabled ? `Google tags: ${Object.keys(google.map || {}).length} purpose(s) mapped` : 'Google tags: not set up';
+        $('w-google').classList.toggle('hidden', !saved);
         // the own banner
         const reviewed = App.reviewed;
         setState($('o-state'), ownOn() ? (reviewed ? 'Active' : 'Active, not reviewed') : App.activation === 'DEACTIVATED' ? 'Deactivated' : 'Not activated',

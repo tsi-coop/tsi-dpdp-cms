@@ -64,6 +64,12 @@
 		<dispatcher>FORWARD</dispatcher>
 	</filter-mapping>
 
+	<!-- The Google Tag Manager template that the console offers for download. -->
+	<mime-mapping>
+		<extension>tpl</extension>
+		<mime-type>text/plain</mime-type>
+	</mime-mapping>
+
 	<!-- The hosted consent widget's script, loaded by other websites. -->
 	<filter>
 		<filter-name>WIDGET_ASSET_FILTER</filter-name>

@@ -31,7 +31,7 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-/** The widget: the DPO's side, activation, and what a browser on another website may and may not do. Needs db/01..35. */
+/** The widget: the DPO's side, activation, and what a browser on another website may and may not do. Needs db/01..37. */
 class WidgetDbTest {
     private static final String SECRET = "s3cret-secret-secret-secret-0123456789";
     private static final String ORIGIN = "https://www.shop.test";
@@ -77,6 +77,66 @@ class WidgetDbTest {
     private static Consumer<Call> staff(String email) { return c -> { JSONObject t = new JSONObject(); t.put("email", email); t.put("mfa", true); c.attrs.put(InputProcessor.AUTH_TOKEN, t); }; }
     private static JSONObject body(Object... kv) { JSONObject o = new JSONObject(); for (int i = 0; i < kv.length; i += 2) o.put(kv[i], kv[i + 1]); return o; }
     private static Call consent(JSONObject b, Consumer<Call> c) { return call((q, r) -> new Consent().post(q, r), b, c); }
+    // ---- Google Consent Mode: which Google consent types each purpose controls ----
+
+    @Test
+    void aWebsiteMapsItsPurposesToGoogleConsentTypes() throws Exception {
+        Site s = new Site().live();
+        Browser b = new Browser(s);
+        String c1 = s.p("c1"), c2 = s.p("c2"), svc = s.p("svc");
+        String id = s.app.toString();
+        java.util.function.Function<JSONObject, Call> save = integrations -> widget(body("_func", "save_widget", "app_id", id, "integrations", integrations), staff(s.org.dpo));
+        java.util.function.Function<Object, JSONObject> google = map -> body("google_consent_mode", body("enabled", true, "map", map));
+
+        // nothing is set up until the DPO does it
+        assertTrue(((JSONObject) ok(200, widget(body("_func", "get_widget", "app_id", id), staff(s.org.dpo))).get("integrations")).isEmpty());
+        assertTrue(((JSONObject) ok(200, b.get("get_config")).get("integrations")).isEmpty());
+
+        // saved, returned to the DPO and given to the browser; an empty list is a deliberate "no Google signal"
+        JSONObject map = body(c1, list("analytics_storage"), c2, list("ad_storage", "ad_user_data", "ad_personalization"), svc, list());
+        JSONObject saved = ok(200, save.apply(google.apply(map)));
+        JSONObject mine = (JSONObject) ((JSONObject) saved.get("integrations")).get("google_consent_mode");
+        assertEquals(true, mine.get("enabled"));
+        assertEquals(list("analytics_storage"), ((JSONObject) mine.get("map")).get(c1));
+        assertEquals(list(), ((JSONObject) mine.get("map")).get(svc));
+        JSONObject given = (JSONObject) ((JSONObject) ok(200, b.get("get_config")).get("integrations")).get("google_consent_mode");
+        assertEquals(mine.get("map"), given.get("map"));
+        assertEquals("ACTIVE", saved.get("status"), "the widget stays active");
+
+        // saving other settings leaves the mapping alone
+        JSONObject again = ok(200, widget(body("_func", "save_widget", "app_id", id, "anonymous_retention_days", 400), staff(s.org.dpo)));
+        assertEquals(mine.get("map"), ((JSONObject) ((JSONObject) again.get("integrations")).get("google_consent_mode")).get("map"));
+
+        // refused: the shape, Google's types, purposes that are not in the live policy, the same type twice
+        assertEquals(400, save.apply(body("microsoft_uet", body("enabled", true, "map", body()))).status);
+        assertEquals(400, save.apply(body("google_consent_mode", body("enabled", "yes", "map", body()))).status);
+        assertEquals(400, save.apply(body("google_consent_mode", body("enabled", true, "map", body(c1, list("analytics"))))).status);
+        assertEquals(400, save.apply(body("google_consent_mode", body("enabled", true, "map", body(c1, list("ad_storage", "ad_storage"))))).status);
+        assertEquals(400, save.apply(body("google_consent_mode", body("enabled", true, "map", body(c1, "ad_storage")))).status);
+        assertEquals(400, save.apply(body("google_consent_mode", body("enabled", true, "map", body(c1, list("ad_storage")), "debug", true))).status);
+        Call stranger = save.apply(google.apply(body("not-in-this-policy", list("ad_storage"))));
+        assertEquals(400, stranger.status);
+        assertTrue(stranger.out.toString().contains("not-in-this-policy"), stranger.out.toString());
+        assertEquals(mine.get("map"), ((JSONObject) ((JSONObject) ok(200, widget(body("_func", "get_widget", "app_id", id), staff(s.org.dpo))).get("integrations")).get("google_consent_mode")).get("map"), "a refused save changes nothing");
+
+        // the preview shows the mapping too, and the console's snippet gives the three ways in
+        JSONObject preview = ok(200, widget(body("_func", "preview_widget", "app_id", id, "integrations", google.apply(body(c1, list("ad_storage")))), staff(s.org.dpo)));
+        assertEquals(list("ad_storage"), ((JSONObject) ((JSONObject) ((JSONObject) preview.get("integrations")).get("google_consent_mode")).get("map")).get(c1));
+        JSONObject snippet = ok(200, widget(body("_func", "get_snippet", "app_id", id), staff(s.org.dpo)));
+        assertTrue(snippet.get("google_script").toString().indexOf("adapters/google.js") < snippet.get("google_script").toString().indexOf("consent.js"), "the adapter comes first");
+        assertTrue(snippet.get("google_template_url").toString().endsWith("/widget/v1/gtm/dpdp-consent-template.tpl"));
+        assertTrue(snippet.get("widget_url").toString().contains("consent.js?app_id=" + id));
+
+        // who may change it: the DPO of this fiduciary only
+        ok(403, widget(body("_func", "save_widget", "app_id", id, "integrations", google.apply(map)), staff(new Org().dpo)));
+        ok(403, widget(body("_func", "save_widget", "app_id", id, "integrations", google.apply(map)), staff(operator("OPERATOR", s.org.id))));
+
+        // switched off, the mapping is kept and the browser is told it is off
+        JSONObject off = body("google_consent_mode", body("enabled", false, "map", map));
+        ok(200, save.apply(off));
+        assertEquals(false, ((JSONObject) ((JSONObject) ok(200, b.get("get_config")).get("integrations")).get("google_consent_mode")).get("enabled"));
+    }
+
     private static Call app(JSONObject b, Consumer<Call> c) { return call((q, r) -> new App().post(q, r), b, c); }
     private static Call widget(JSONObject b, Consumer<Call> c) { return call((q, r) -> new Widget().post(q, r), b, c); }
     private static Key key(Org o) throws Exception { UUID k = apiKey(o.id); return new Key(k, UUID.fromString(scalar("SELECT app_id::text FROM api_keys WHERE id = ?", k))); }

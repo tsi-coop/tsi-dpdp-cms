@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Example Co.: Google Tag Manager with the consent widget</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;margin:0;color:#0f172a;background:#f8fafc}
+  header{background:#0f766e;color:#fff;padding:14px 24px;display:flex;gap:16px;align-items:center;justify-content:space-between}
+  header a{color:#fff}
+  main{max-width:960px;margin:0 auto;padding:20px 24px}
+  .hero{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:20px;margin-bottom:16px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}}
+  .panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px}
+  .panel h2{font-size:15px;margin:0 0 4px}
+  .panel p{font-size:13px;color:#475569;margin:0 0 8px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td{padding:5px 6px;border-top:1px solid #e2e8f0}
+  .g{color:#047857;font-weight:700}.d{color:#64748b}
+  ul{margin:0;padding-left:18px;font-size:14px}
+  #activity li.none{color:#64748b;list-style:none;margin-left:-18px}
+  code{background:#f1f5f9;padding:1px 4px;border-radius:4px;font-size:13px}
+</style>
+
+<!-- 1. The Google adapter first: it sets every Google consent type to "denied" before any tag can run. -->
+<script src="{{CMS_URL}}/widget/v1/adapters/google.js"></script>
+<!-- 2. The consent widget: the banner and preference centre, from the CMS. -->
+<script src="{{CMS_URL}}/widget/v1/consent.js" data-app-id="{{APP_ID}}" defer></script>
+<!-- 3. The site's own Google Tag Manager snippet, unchanged. (Sites that use the Tag Manager template skip 1 and 2:
+        the template loads them from inside the container.) -->
+{{GTM_HEAD}}
+</head>
+<body>
+{{GTM_BODY}}
+<header><b>Example Co.</b><span><a href="#" data-dpdp-open>Cookie settings</a></span></header>
+<main>
+  <div class="hero">
+    <h1 style="margin:0 0 6px">Example Co. shop</h1>
+    <p style="margin:0">A pretend website. Its analytics and advertising tags live in Google Tag Manager and stay blocked until the visitor agrees.</p>
+  </div>
+  <div class="grid">
+    <div class="panel">
+      <h2>What Google has been told</h2>
+      <p>Google Consent Mode, as sent by the adapter. Updated whenever the visitor chooses.</p>
+      <table id="signals"></table>
+    </div>
+    <div class="panel">
+      <h2>What the tags have done</h2>
+      <p>Seen by this page: requests to Google Analytics, and the container's ad pixel tag.</p>
+      <ul id="activity"><li class="none">Nothing yet.</li></ul>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  var TYPES = ['analytics_storage', 'ad_storage', 'ad_user_data', 'ad_personalization', 'functionality_storage', 'personalization_storage', 'security_storage'];
+  function state() {              // the default, then each update over it, as Google's tags see it
+    var s = {};
+    (window.dataLayer || []).forEach(function (x) {
+      if (Object.prototype.toString.call(x) === '[object Arguments]' && x[0] === 'consent') Object.keys(x[2] || {}).forEach(function (k) { if (k !== 'wait_for_update') s[k] = x[2][k]; });
+    });
+    return s;
+  }
+  function draw() {
+    var s = state();
+    document.getElementById('signals').innerHTML = TYPES.map(function (t) {
+      var v = s[t] || 'not set';
+      return '<tr><td><code>' + t + '</code></td><td class="' + (v === 'granted' ? 'g' : 'd') + '">' + v + '</td></tr>';
+    }).join('');
+  }
+  var seen = [];
+  function note(text) { if (seen.indexOf(text) < 0) { seen.push(text); var ul = document.getElementById('activity'); if (seen.length === 1) ul.innerHTML = ''; var li = document.createElement('li'); li.textContent = text; ul.appendChild(li); } }
+  try {
+    new PerformanceObserver(function (list) {
+      list.getEntries().forEach(function (e) { if (/\/g\/collect|google-analytics\.com\/(g|j|collect)/.test(e.name)) note('Google Analytics request sent'); });
+    }).observe({ type: 'resource', buffered: true });
+  } catch (e) { /* older browsers: the panel shows nothing */ }
+  var log = console.log;
+  console.log = function () { try { if (/ad pixel fired/i.test(Array.prototype.join.call(arguments, ' '))) note('Ad pixel tag fired'); } catch (e) {} return log.apply(console, arguments); };
+  draw(); setInterval(draw, 300);
+  document.addEventListener('dpdp:consent', draw);
+})();
+</script>
+</body>
+</html>

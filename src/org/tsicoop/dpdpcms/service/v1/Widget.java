@@ -21,7 +21,7 @@ import java.util.*;
 
 /** The console's side of the hosted widget. The browser's side is WidgetPublic. */
 public class Widget implements Action {
-    private static final Set<String> SETTINGS = Set.of("branding", "labels", "cleanup", "anonymous_retention_days");
+    private static final Set<String> SETTINGS = Set.of("branding", "labels", "cleanup", "anonymous_retention_days", "integrations");
 
     @Override
     public boolean validate(String method, HttpServletRequest req, HttpServletResponse res) {
@@ -57,6 +57,7 @@ public class Widget implements Action {
                 case "save_widget": {
                     JSONObject given = given(input);
                     String problem = WidgetRules.settingsProblem(given);
+                    if (problem == null) problem = integrationsAgainstNotice(w, given);
                     if (problem != null) { error(req, res, 400, problem); return; }
                     List<String> before = w.active ? WidgetStore.activationProblems(w) : List.of();
                     Integer retention = w.retentionDays;
@@ -76,6 +77,7 @@ public class Widget implements Action {
                     // What a browser would be given if these settings were saved. Nothing is saved or recorded.
                     JSONObject given = given(input);
                     String problem = WidgetRules.settingsProblem(given);
+                    if (problem == null) problem = integrationsAgainstNotice(w, given);
                     if (problem != null) { error(req, res, 400, problem); return; }
                     apply(w, given);
                     WidgetStore.Notice notice = WidgetStore.visitorNotice(w.fiduciaryId);
@@ -109,6 +111,12 @@ public class Widget implements Action {
                     String base = req.getHeader("Origin") != null ? req.getHeader("Origin") : req.getScheme() + "://" + req.getServerName();
                     JSONObject out = new JSONObject();
                     out.put("script", "<script src=\"" + base.replaceAll("[\"<>\\s]", "") + "/widget/v1/consent.js\" data-app-id=\"" + appId + "\" defer></script>");
+                    String clean = base.replaceAll("[\"<>\\s]", "");
+                    // For a site that uses Google tags: the adapter goes first, so Consent Mode is denied before any tag runs.
+                    out.put("google_script", "<script src=\"" + clean + "/widget/v1/adapters/google.js\"></script>\n" + out.get("script"));
+                    out.put("google_template_url", clean + "/widget/v1/gtm/dpdp-consent-template.tpl");
+                    out.put("widget_url", clean + "/widget/v1/consent.js?app_id=" + appId);
+                    out.put("adapter_url", clean + "/widget/v1/adapters/google.js?defaults=off");
                     out.put("content_security_policy", "Allow " + base + " in script-src and connect-src.");
                     JSONArray addresses = new JSONArray();
                     addresses.addAll(w.origins);
@@ -133,11 +141,21 @@ public class Widget implements Action {
         return given;
     }
 
+    /** A mapping may name only purposes of the live online_visitor notice. */
+    private static String integrationsAgainstNotice(WidgetStore.Widget w, JSONObject given) throws Exception {
+        if (!given.containsKey("integrations")) return null;
+        WidgetStore.Notice notice = WidgetStore.visitorNotice(w.fiduciaryId);
+        Set<String> purposes = notice == null ? Set.of() : notice.purposes();
+        List<String> unknown = WidgetRules.unknownPurposes(given.get("integrations"), purposes);
+        return unknown.isEmpty() ? null : "These purposes are not in the live online_visitor policy: " + String.join(", ", unknown) + ".";
+    }
+
     /** Puts settings that have passed WidgetRules.settingsProblem onto the widget. */
     private static void apply(WidgetStore.Widget w, JSONObject given) {
         if (given.containsKey("branding")) w.branding = (JSONObject) given.get("branding");
         if (given.containsKey("labels")) w.labels = (JSONObject) given.get("labels");
         if (given.containsKey("cleanup")) w.cleanup = (JSONObject) given.get("cleanup");
+        if (given.containsKey("integrations")) w.integrations = (JSONObject) given.get("integrations");
         if (given.containsKey("anonymous_retention_days")) {
             Object days = given.get("anonymous_retention_days");
             w.retentionDays = days == null ? null : ((Number) days).intValue();
@@ -158,6 +176,7 @@ public class Widget implements Action {
         out.put("branding", w.branding);
         out.put("powered_by", BrandConfig.name());
         out.put("cleanup", new JSONObject()); // a preview has nothing to clear
+        out.put("integrations", w.integrations);
         out.put("policy", policy);
         return out;
     }
@@ -181,6 +200,7 @@ public class Widget implements Action {
         out.put("branding", w.branding);
         out.put("labels", w.labels);
         out.put("cleanup", w.cleanup);
+        out.put("integrations", w.integrations);
         out.put("anonymous_retention_days", w.retentionDays);
         out.put("declared_not_for_children_by", w.declaredBy);
         out.put("declared_not_for_children_at", w.declaredAt);

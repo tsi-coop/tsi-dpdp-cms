@@ -238,6 +238,8 @@ DPDPConsent.onChange(function (prefs) {
 
 > **Checkpoint:** on a first visit, the Network tab shows no request to the analytics vendor. After accepting, it does.
 
+> **Using Google Tag Manager?** This guide's banner is your own, so you tell Google what was chosen yourself: set Consent Mode to `denied` before the container loads, then send a `consent update` and a `dataLayer` event after the CMS records the choice. The hosted widget does this for you (see [Google Tag Manager and Google Consent Mode](system-integration-guide.md#google-tag-manager-and-google-consent-mode)).
+
 ### Step 5: Add a "Cookie settings" link (required)
 
 Withdrawing consent must be as easy as giving it. Add a permanent link, for example in the footer. Any element with `data-dpdp-open` opens the preference center:

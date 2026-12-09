@@ -259,6 +259,7 @@ public final class WidgetPublic {
         out.put("branding", c.widget.branding);
         out.put("powered_by", BrandConfig.name());
         out.put("cleanup", c.widget.cleanup);
+        out.put("integrations", c.widget.integrations);
         if (c.notice != null) {
             JSONObject policy = new JSONObject();
             policy.put("policy_id", c.notice.policyId);

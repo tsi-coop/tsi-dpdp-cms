@@ -97,6 +97,10 @@ evidence, or be unable to run it safely.
 - Add the hosted consent widget to a website with one script tag, no backend and no API key: banner,
   preference centre and script gating from the live `online_visitor` policy; the DPO sets it up and activates
   it under **Apps -> Manage -> Hosted widget** (`examples/integration/website-widget`)
+- Tell Google tags what a visitor chose (Google Consent Mode, for Google Tag Manager, Analytics and Ads): the DPO maps
+  each purpose to Google's consent types in the widget setup; the web team adds a Tag Manager template to the container
+  (no change to the website's pages) or one tag before the widget (0.6.2; see the
+  [System Integration Guide](../guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode))
 - Delete anonymous website visitors after a DPO-set period without activity (at least 365 days; off by default)
 - Ask everyone again for a new policy version, with a reason; `get_active_consent` with an App key returns
   `reconsent`
@@ -108,7 +112,7 @@ evidence, or be unable to run it safely.
 - 🔴 **Baseline**: `consent_records` is append-only by convention, not by database rule
 - 🔵 **Later**: The widget serves anonymous visitors only: no rights requests, grievances, sign-in or
   children's consent from it, and no cookie scanning
-- 🔵 **Later**: No SDKs or GTM template
+- 🔵 **Later**: No SDKs. Google Tag Manager support is built in 0.6.2 (Consent Mode adapter and a Tag Manager template) but the template is not yet imported into a real container, and it is not in the Tag Manager Community Template Gallery; no cookie scanner, IAB TCF or Google-certified CMP status
 - 🔵 **Later**: No interoperable portable consent standard; the wallet is a concept demo and the interoperability
   protocol is a separate proposal
 
@@ -261,8 +265,9 @@ Cross-cutting items that do not belong to one feature area.
 
 ### Features
 
-- Website Consent Widget: built in 0.6.2 (see the [design note](../plan/website-consent-widget.md)). GTM template and
-  cookie scanning follow later
+- Website Consent Widget: built in 0.6.2 (see the [design note](../plan/website-consent-widget.md)). Cookie scanning follows
+  later. The Google Tag Manager bridge (Consent Mode adapter and template) is built in 0.6.2, with the adapter route
+  tested against a real container (see the [System Integration Guide](../guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode))
 - Re-consent when a notice changes (P1): partly built in 0.6.2 (`reconsent`, ask everyone again). Remaining: a
   version signal on `validate_consent` and a DPO count of principals on older versions
 - Retention-policy editor with an audit-log floor (P1, after D1)

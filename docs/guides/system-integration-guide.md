@@ -105,6 +105,33 @@ curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://
 
 The widget serves visitors only. Collect the consent of signed-in users in your registration and account pages, under the policy for their persona (customer, patient and so on), with the [client API](#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
 
+#### Google Tag Manager and Google Consent Mode
+
+Many sites load analytics and advertising tags through Google Tag Manager (GTM). The widget can tell Google tags what each visitor chose, using **Google Consent Mode**, so that those tags wait for consent and stop when it is withdrawn. It is optional and switched on per website. A site that does not use it sees no change.
+
+**DPO (CMS console only).** Under **Apps -> Manage -> Set up widget**, the **Google tags** step: tick that the website uses Google tags, then for each purpose tick the Google consent types it controls (`analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`, `functionality_storage`, `personalization_storage`, `security_storage`), or tick "No Google signal". Nothing is chosen for you. A type is granted only when every purpose ticked for it is on; a type no purpose controls stays denied; security storage is granted unless you tick it. The table below the mapping shows what Google would be told for Accept all, Reject all and each purpose alone. The **Embed code** step then shows the instructions below.
+
+**Web person, route 1: the Tag Manager template (no change to the website's pages).** The site must already carry the standard Tag Manager snippet. In Tag Manager (tagmanager.google.com), on the site's container:
+1. Templates, New, import the template the console offers (`/widget/v1/gtm/dpdp-consent-template.tpl` on your CMS).
+2. Add a tag of that type with the CMS address and the App ID (both are shown in the console), and fire it on **Consent Initialization - All Pages**. It sets every type to denied, then loads the adapter and the widget.
+3. For each existing tag, under Advanced Settings, Consent Settings, require the Google consent types it needs. Google's own tags already check theirs. Other tags need "Require additional consent for tag to fire".
+4. Give each of those tags a **Custom Event** trigger for `dpdp_consent_update`, as well as any other trigger. A tag that fires only on All Pages is tried once, while consent is still denied, and is not tried again by itself.
+5. Submit and **Publish** the container (a saved but unpublished container contains no tags), then test in Preview mode, in a clean browser with ad blockers off. Google caches a published container for a few minutes.
+
+**Web person, route 2: edit the pages instead.** Put the adapter before the widget and before the Tag Manager snippet (the console's Embed code step gives these lines with the App ID filled in):
+
+```html
+<script src="https://cms.example.com/widget/v1/adapters/google.js"></script>
+<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
+<!-- the site's Google Tag Manager snippet -->
+```
+
+Do not use the template and these tags on one page.
+
+**What reaches Google.** At once, `consent default` with every type `denied` (security storage `granted`) and `wait_for_update: 500`. When the widget knows the choices, and each time they change, `consent update` with the mapped types, and the `dataLayer` event `dpdp_consent_update` with `{dpdp_consent: {<purpose id>: true|false}}`. The widget's own rules hold: a "yes" is sent only after the CMS has recorded it, an "off" applies at once, and if the CMS cannot be reached and no choice confirmed within 24 hours is held, nothing is granted.
+
+**Limits.** The CMS records what the visitor chose; the site's tags must respect it. A tag that ignores Consent Mode, and non-Google tags without their own consent setting in Tag Manager, are not controlled by this. A script that has already run cannot be un-run: Google tags stop on the next event, and a page reload removes the rest. Server-side Tag Manager receives the signals, but what it does with them is for the organisation to enforce and log. The widget is not a Google-certified consent management platform, and it does not detect children: the DPO's declaration at activation says the website is not directed at them. Keep a list of every tag in the container and the consent setting each has: the CMS does not scan for tags. The web team questionnaire asks which tags the container holds.
+
 ### The DPO activates your App first
 
 Until the DPO activates the App (**DPO console -> Apps**), every call made with its key is refused with `403` "The DPO has not activated this App yet." Activate first, then connect:

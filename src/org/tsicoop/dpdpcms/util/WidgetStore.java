@@ -17,7 +17,7 @@ public final class WidgetStore {
         public String appName, appType, appStatus;
         public final Set<String> origins = new LinkedHashSet<>();
         public boolean saved, active;
-        public JSONObject branding = new JSONObject(), labels = new JSONObject(), cleanup = new JSONObject();
+        public JSONObject branding = new JSONObject(), labels = new JSONObject(), cleanup = new JSONObject(), integrations = new JSONObject();
         public Integer retentionDays;
         public String declaredBy, declaredAt;
 
@@ -45,7 +45,7 @@ public final class WidgetStore {
         try {
             conn = pool.getConnection();
             p = conn.prepareStatement("SELECT a.fiduciary_id, a.name, a.app_type, a.status, w.status, w.branding::text, w.labels::text, " +
-                    "w.cleanup::text, w.anonymous_retention_days, w.declared_not_for_children_by, w.declared_not_for_children_at " +
+                    "w.cleanup::text, w.anonymous_retention_days, w.declared_not_for_children_by, w.declared_not_for_children_at, w.integrations::text " +
                     "FROM apps a LEFT JOIN widget_settings w ON w.app_id = a.id WHERE a.id = ?");
             p.setObject(1, appId);
             r = p.executeQuery();
@@ -64,6 +64,7 @@ public final class WidgetStore {
                 w.declaredBy = r.getString(10);
                 Timestamp at = r.getTimestamp(11);
                 w.declaredAt = at == null ? null : at.toInstant().toString();
+                w.integrations = (JSONObject) parse(r.getString(12));
             }
             try (PreparedStatement o = conn.prepareStatement("SELECT origin FROM app_origins WHERE app_id = ? ORDER BY origin")) {
                 o.setObject(1, appId);
@@ -80,11 +81,11 @@ public final class WidgetStore {
         try {
             conn = pool.getConnection();
             p = conn.prepareStatement("INSERT INTO widget_settings (app_id, status, branding, labels, cleanup, anonymous_retention_days, " +
-                    "declared_not_for_children_by, declared_not_for_children_at, updated_by) VALUES (?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?::timestamptz, ?) " +
+                    "declared_not_for_children_by, declared_not_for_children_at, updated_by, integrations) VALUES (?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?::timestamptz, ?, ?::jsonb) " +
                     "ON CONFLICT (app_id) DO UPDATE SET status = EXCLUDED.status, branding = EXCLUDED.branding, " +
                     "labels = EXCLUDED.labels, cleanup = EXCLUDED.cleanup, anonymous_retention_days = EXCLUDED.anonymous_retention_days, " +
                     "declared_not_for_children_by = EXCLUDED.declared_not_for_children_by, declared_not_for_children_at = EXCLUDED.declared_not_for_children_at, " +
-                    "updated_by = EXCLUDED.updated_by, updated_at = NOW()");
+                    "updated_by = EXCLUDED.updated_by, integrations = EXCLUDED.integrations, updated_at = NOW()");
             p.setObject(1, w.appId);
             p.setString(2, w.active ? "ACTIVE" : "INACTIVE");
             p.setString(3, w.branding.toJSONString());
@@ -94,6 +95,7 @@ public final class WidgetStore {
             p.setString(7, w.declaredBy);
             p.setString(8, w.declaredAt);
             p.setString(9, actor == null ? "UNKNOWN" : actor);
+            p.setString(10, w.integrations.toJSONString());
             p.executeUpdate();
         } finally {
             pool.cleanup(null, p, conn);

@@ -225,6 +225,22 @@
             </div>
         </details>
 
+        <details class="settings-section" open data-step="google"><summary>Google tags <span class="chevron">&#9656;</span></summary>
+            <div class="settings-section-body text-sm">
+                <p class="text-slate-600 mb-3">Skip this step unless the website loads analytics or advertising tags through Google Tag Manager, or uses Google tags directly. If it does, tell Google what each visitor chose (Google Consent Mode), so that those tags wait for consent and stop when it is withdrawn.</p>
+                <label class="flex items-start gap-2 mb-3"><input type="checkbox" id="g-on" class="mt-1">
+                    <span><b>This website uses Google tags</b> (Tag Manager, Analytics or Ads).</span></label>
+                <div id="g-body" class="hidden">
+                    <p class="mb-2">For each purpose, tick the Google consent types it controls. Nothing is chosen for you: an unticked row sends no Google signal until you decide. A type is allowed only when every purpose ticked for it is on, and a type no purpose controls stays denied.</p>
+                    <div class="overflow-x-auto"><table class="w-full text-left border border-slate-200 rounded" id="g-map" aria-label="Purposes and the Google consent types they control"></table></div>
+                    <p id="g-warn" class="hidden p-3 mt-3 rounded-md bg-amber-50 border border-amber-300 text-amber-900"></p>
+                    <h3 class="font-bold text-slate-800 mt-5 mb-1">What Google would be told</h3>
+                    <p class="text-slate-600 mb-2">Computed from the ticks above. Nothing is recorded.</p>
+                    <div class="overflow-x-auto"><table class="w-full text-left border border-slate-200 rounded" id="g-preview" aria-label="What Google would be told for each choice"></table></div>
+                </div>
+            </div>
+        </details>
+
         <details class="settings-section" open data-step="languages"><summary>Languages <span class="chevron">&#9656;</span></summary>
             <div class="settings-section-body">
                 <p class="text-sm text-slate-600 mb-2">Each language of the notice needs the widget's interface labels. English is built in; give the others here or in the policy file. A label in the policy takes precedence.</p>
@@ -280,6 +296,21 @@
                 <pre id="tags" class="p-2 bg-slate-50 rounded border border-slate-200 text-xs overflow-x-auto"></pre>
                 <p>A "Cookie settings" link anywhere on the page reopens the choices:</p>
                 <pre class="p-2 bg-slate-50 rounded border border-slate-200 text-xs">&lt;a href="#" data-dpdp-open&gt;Cookie settings&lt;/a&gt;</pre>
+                <div id="google-embed" class="hidden p-3 mt-3 rounded-md bg-indigo-50 border border-indigo-200">
+                    <h3 class="font-bold text-slate-800">Google Tag Manager</h3>
+                    <p class="mb-2"><b>The website already uses Tag Manager: nothing to change on its pages.</b> The web team works only in Tag Manager (tagmanager.google.com), on the website's container:</p>
+                    <ol class="list-decimal ml-5 space-y-1 mb-2">
+                        <li>Templates, New: import <a id="g-template" class="underline text-indigo-700" download href="#">this template</a>.</li>
+                        <li>Add a tag of that type, with the CMS address <code id="g-cms"></code> and the App ID <code id="g-appid"></code>, and fire it on <b>Consent Initialization - All Pages</b>.</li>
+                        <li>Open each existing tag, and under Advanced Settings, Consent Settings, require the Google consent types it needs. Google's own tags already check theirs.</li>
+                        <li>Give each of those tags a <b>Custom Event</b> trigger for <code>dpdp_consent_update</code>, as well as any other trigger. A tag that fires only on All Pages is tried once, while consent is still denied, and not again.</li>
+                        <li>Submit and <b>Publish</b> the container, then check it in Tag Manager's Preview mode with ad blockers off.</li>
+                    </ol>
+                    <p class="text-slate-600 mb-2">Tags that are not Google's need their own consent setting in Tag Manager. A tag that ignores Consent Mode is not controlled by this. Server-side containers need their own enforcement.</p>
+                    <p class="mb-1">If the web team would rather edit the pages than use the template, add the adapter before the widget and before the Tag Manager snippet:</p>
+                    <textarea id="g-script" readonly rows="3" class="w-full p-2 border border-gray-300 rounded-md font-mono text-xs" aria-label="Script tags with the Google adapter"></textarea>
+                    <p class="text-slate-600">Do not use both the template and these tags on one page.</p>
+                </div>
             </div>
         </details>
 
@@ -338,6 +369,17 @@
     <ul>
         <li>Clearing happens only for scripts the widget holds back (see the tags on the Activate step).</li>
         <li>HttpOnly cookies (ticked in the HttpOnly column) and cookies of other domains cannot be cleared by any script on your page.</li>
+    </ul>
+</template>
+
+<template id="help-google">
+    <p>Many websites load their analytics and advertising tags through Google Tag Manager. Google tags decide what to do from <b>Consent Mode</b>, a set of seven consent types. This step says which types each purpose of your notice controls.</p>
+    <ul>
+        <li><b>You choose.</b> Nothing is ticked for you: an unticked purpose sends Google no signal.</li>
+        <li>A type is allowed only when <b>every</b> purpose ticked for it is on. A type no purpose controls stays denied. Security storage is allowed unless you tick it for a purpose.</li>
+        <li>Ticking "analytics" for a marketing purpose is a compliance error: that tag would fire without the visitor's consent. Check the table at the bottom of the step.</li>
+        <li>The visitor's choices reach Google only after the CMS has recorded them, and everything stays denied if the CMS cannot be reached and no recent choice is held.</li>
+        <li>The embed code step then tells the web team what to do in Tag Manager.</li>
     </ul>
 </template>
 
@@ -439,7 +481,7 @@
 
     // ---- the guided steps: one section at a time, saved as the DPO moves on ----
 
-    const STEPS = [['notice', 'Notice'], ['website', 'Website details'], ['languages', 'Languages'], ['retention', 'Retention'], ['preview', 'Preview'], ['activate', 'Activate']];
+    const STEPS = [['notice', 'Notice'], ['website', 'Website details'], ['google', 'Google tags'], ['languages', 'Languages'], ['retention', 'Retention'], ['preview', 'Preview'], ['activate', 'Activate']];
     let Step = 0, Reached = 0;
 
     function showStep(i) {
@@ -496,6 +538,7 @@
     function render() {
         renderState();
         renderNotice();
+        renderGoogle();
         const languages = Array.from(new Set([...Widget.languages, ...Object.keys(Widget.labels)])).sort();
         $('languages').innerHTML = languages.map(code => {
             const given = Widget.labels[code] || {};
@@ -529,9 +572,95 @@
         $('preview-language').value = languages.includes(language) ? language : languages.includes('en') ? 'en' : languages[0] || '';
     }
 
+    // ---- Google Consent Mode: which Google consent types each purpose controls ----
+
+    const GOOGLE_TYPES = [['analytics_storage', 'Analytics'], ['ad_storage', 'Ad storage'], ['ad_user_data', 'Ad user data'], ['ad_personalization', 'Ad personalisation'],
+        ['functionality_storage', 'Functionality'], ['personalization_storage', 'Personalisation'], ['security_storage', 'Security']];
+    const googleSettings = () => (Widget.integrations || {}).google_consent_mode || null;
+    const consentPurposes = () => purposes().filter(p => p.consent_based);
+
+    function renderGoogle() {
+        const g = googleSettings(), map = (g && g.map) || {};
+        $('g-on').checked = !!(g && g.enabled);
+        $('g-body').classList.toggle('hidden', !$('g-on').checked);
+        const head = `<tr class="bg-slate-50"><th class="p-2">Purpose</th>${GOOGLE_TYPES.map(([id, name]) => `<th class="p-2 text-xs font-semibold" title="${id}">${name}</th>`).join('')}<th class="p-2 text-xs font-semibold">No Google signal</th></tr>`;
+        const rows = consentPurposes().map(p => {
+            const picked = map[p.id], none = Array.isArray(picked) && picked.length === 0;
+            return `<tr class="border-t border-slate-200"><td class="p-2"><b>${esc(p.name || p.id)}</b></td>${GOOGLE_TYPES.map(([id, name]) =>
+                `<td class="p-2 text-center"><input type="checkbox" data-g-purpose="${esc(p.id)}" data-g-type="${id}" aria-label="${esc(p.name || p.id)}: ${name}" ${Array.isArray(picked) && picked.includes(id) ? 'checked' : ''}></td>`).join('')}
+                <td class="p-2 text-center"><input type="checkbox" data-g-purpose="${esc(p.id)}" data-g-none aria-label="${esc(p.name || p.id)}: no Google signal" ${none ? 'checked' : ''}></td></tr>`;
+        }).join('');
+        $('g-map').innerHTML = head + (rows || '<tr><td class="p-2 text-slate-500" colspan="9">No purpose of the notice can be switched off.</td></tr>');
+        showGoogleResult();
+    }
+
+    /** The mapping as the page shows it: purpose id to a list of types (empty: deliberately no Google signal), or nothing for a purpose still undecided. */
+    function googleMap() {
+        const g = googleSettings(), map = {};
+        // Purposes this page does not offer (not based on consent) keep what the API gave them, as long as the notice still has them.
+        const offered = new Set(consentPurposes().map(p => p.id)), inNotice = new Set(purposes().map(p => p.id));
+        Object.entries((g && g.map) || {}).forEach(([id, types]) => { if (inNotice.has(id) && !offered.has(id)) map[id] = types; });
+        consentPurposes().forEach(p => {
+            const boxes = Array.from(document.querySelectorAll('#g-map [data-g-purpose]')).filter(b => b.dataset.gPurpose === p.id);
+            const types = boxes.filter(b => b.dataset.gType && b.checked).map(b => b.dataset.gType);
+            const none = boxes.some(b => b.hasAttribute('data-g-none') && b.checked);
+            if (types.length) map[p.id] = types; else if (none) map[p.id] = [];
+        });
+        return map;
+    }
+
+    /** What Google would be told if these purposes were on: every type is denied unless all its purposes are on (security: unless claimed). */
+    function googleSignals(map, on) {
+        const claimed = {}, ok = {};
+        Object.entries(map).forEach(([id, types]) => types.forEach(t => { claimed[t] = true; ok[t] = (ok[t] === undefined ? true : ok[t]) && on.has(id); }));
+        const out = {};
+        GOOGLE_TYPES.forEach(([t]) => { out[t] = t === 'security_storage' && !claimed[t] ? 'granted' : claimed[t] && ok[t] ? 'granted' : 'denied'; });
+        return out;
+    }
+
+    function showGoogleResult() {
+        const map = googleMap(), all = consentPurposes();
+        const scenarios = [['Reject all (essential only)', new Set()], ['Accept all', new Set(all.map(p => p.id))]]
+            .concat(all.map(p => [`Only "${p.name || p.id}"`, new Set([p.id])]));
+        $('g-preview').innerHTML = `<tr class="bg-slate-50"><th class="p-2">The visitor chooses</th>${GOOGLE_TYPES.map(([id, name]) => `<th class="p-2 text-xs font-semibold" title="${id}">${name}</th>`).join('')}</tr>` +
+            scenarios.map(([name, on]) => { const s = googleSignals(map, on);
+                return `<tr class="border-t border-slate-200"><td class="p-2">${esc(name)}</td>${GOOGLE_TYPES.map(([t]) => `<td class="p-2 text-center ${s[t] === 'granted' ? 'text-green-700 font-semibold' : 'text-slate-500'}" data-g-result="${t}">${s[t]}</td>`).join('')}</tr>`; }).join('');
+        const undecided = all.filter(p => !(p.id in map)).map(p => p.name || p.id);
+        const unused = GOOGLE_TYPES.filter(([t]) => t !== 'security_storage' && !Object.values(map).some(types => types.includes(t))).map(([, name]) => name);
+        const notes = [];
+        if (undecided.length) notes.push(`Not decided yet, so they send Google no signal: ${undecided.join(', ')}. Tick the types each controls, or tick "No Google signal".`);
+        if (unused.length && Object.keys(map).length) notes.push(`No purpose controls: ${unused.join(', ')}. Those stay denied.`);
+        $('g-warn').textContent = notes.join(' ');
+        $('g-warn').classList.toggle('hidden', !notes.length);
+    }
+
+    /** The integrations as the page shows them, or undefined when this page changes nothing. */
+    function googleToSave() {
+        const had = googleSettings(), on = $('g-on').checked, map = googleMap();
+        if (!had && !on && !Object.keys(map).length) return {};
+        return { google_consent_mode: { enabled: on, map: map } };
+    }
+
+    $('g-on').addEventListener('change', () => { $('g-body').classList.toggle('hidden', !$('g-on').checked); showGoogleResult(); });
+    $('g-map').addEventListener('change', e => {
+        const row = Array.from(document.querySelectorAll('#g-map [data-g-purpose]')).filter(b => b.dataset.gPurpose === e.target.dataset.gPurpose);
+        // "No Google signal" and a Google type exclude each other.
+        if (e.target.hasAttribute('data-g-none') && e.target.checked) row.forEach(b => { if (b.dataset.gType) b.checked = false; });
+        else if (e.target.dataset.gType && e.target.checked) row.forEach(b => { if (b.hasAttribute('data-g-none')) b.checked = false; });
+        showGoogleResult();
+    });
+
     async function renderSnippet() {
         const r = await api('widget', 'get_snippet');
         $('snippet').value = r.ok ? r.data.script : '';
+        const g = googleSettings();
+        $('google-embed').classList.toggle('hidden', !r.ok || !(g && g.enabled));
+        if (r.ok) {
+            $('g-template').href = r.data.google_template_url;
+            $('g-cms').textContent = r.data.google_template_url.replace(/\/widget\/v1\/.*$/, '');
+            $('g-appid').textContent = APP_ID;
+            $('g-script').value = r.data.google_script;
+        }
         $('csp').textContent = r.ok ? 'If the website sends a Content Security Policy: ' + r.data.content_security_policy : 'Could not make the script tag: ' + reason(r);
         $('tags').textContent = purposes().map(p => `<!-- ${(p.name || p.id).replace(/--/g, '- -')} -->\n<script type="text/plain" data-consent-category="${p.id}" src="your-script.js"><\/script>`).join('\n') || 'Publish the visitor policy first.';
     }
@@ -558,7 +687,7 @@
         });
         const days = $('retention').validity.badInput ? 'invalid' : $('retention').value.trim();
         return {
-            branding: branding, labels: labels, cleanup: cleanup,
+            branding: branding, labels: labels, cleanup: cleanup, integrations: googleToSave(),
             anonymous_retention_days: days === '' ? null : Number.isNaN(Number(days)) ? days : Number(days)
         };
     }
@@ -594,6 +723,10 @@ ${consent.length ? table(['Purpose', 'Your answer: cookie names', 'Your answer: 
 <p>Mark each optional script like this. <b>A script that is not marked runs whatever the visitor chooses.</b></p><pre style="white-space:pre-wrap">${esc($('tags').textContent)}</pre>
 <p>A "Cookie settings" link anywhere on the page reopens the choices:</p><pre>${esc('<a href="#" data-dpdp-open>Cookie settings</a>')}</pre>
 <p>${esc($('csp').textContent)}</p>
+<h2>4. Google tags</h2>
+${table(['Question', 'Your answer'], [50, 50], [
+    ['<b>Does the website load analytics or advertising tags through Google Tag Manager, or use Google tags or Google Consent Mode directly?</b><br>If yes, tell us the container ID (GTM-XXXXXXX) and which tags it holds (for example Google Analytics 4, Google Ads, Meta pixel).', '&nbsp;'],
+    ['<b>Who edits the Tag Manager container?</b><br>They will import a template and set each tag\'s consent settings. The page itself needs no change.', '&nbsp;']])}
 </body></html>`;
     }
     $('questionnaire').addEventListener('click', () => {

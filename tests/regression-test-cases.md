@@ -1267,3 +1267,24 @@ Copying visitor choices at sign-in, user tokens and the signed-in banner were re
 **Expected Result:** Before activation every call is `403`; activation needs a live `offline_visitor` policy (desk) or a chosen policy and purposes (mobile, other); a deactivated App takes no new consent while withdrawal, erasure and purge handling work; a website's widget and own-banner route are switched on and off independently; a new type takes activation away and drops a link it cannot have; the decisions are audited; the connected App stays active and not reviewed.
 **Automated:** `AppLinksDbTest`, `WidgetDbTest`, `tests/console-widget-walkthrough.mjs`
 **Last Verified:** 2026-12-07 · pass (JUnit; headless Chrome; the `403`s also over HTTP)
+
+### TC-V06-57: Google Consent Mode mapping (widget)
+**Type:** Functional / Security · **Priority:** High
+**Steps:** As DPO save a mapping of the widget's purposes to Google consent types (including an empty list for "no Google signal"), read it back, preview it, and save other settings. Try an unknown vendor, an unknown type, a type listed twice, a purpose that is not in the live `online_visitor` policy, and a bad shape. Try as another fiduciary's DPO and as Operator. Switch it off.
+**Expected Result:** The mapping is saved, returned by `get_widget` and `preview_widget`, and given to the browser by the public `get_config`; saving other settings leaves it alone; every bad mapping is `400` and changes nothing; the other fiduciary's DPO and the Operator get `403`; switched off, the browser is told `enabled: false` and the mapping is kept; `get_snippet` puts the adapter before the widget and names the template.
+**Automated:** `WidgetDbTest`
+**Last Verified:** 2026-12-09 · pass (JUnit)
+
+### TC-V06-58: What the Google adapter tells Google
+**Type:** Functional / Compliance · **Priority:** Critical
+**Steps:** On a site with the adapter before the widget, and on one that loads them as the Tag Manager template does (`?app_id=` and `defaults=off`): visit for the first time, Accept all, return, withdraw one purpose, choose Essential only, make the CMS unreachable on a first visit, switch the integration off, and load a page without the adapter.
+**Expected Result:** The first `dataLayer` entry is a Consent Mode default with every type `denied` and security storage `granted`, before the Tag Manager snippet would start; before a choice nothing else is granted; after Accept all exactly the mapped types are granted and the event `dpdp_consent_update` reports the purposes on; a return visit is applied without asking again; withdrawing a purpose denies its types at once; Essential only grants security storage alone; with the CMS unreachable and no recent copy nothing is granted; switched off, nothing is sent; with no adapter nothing of Google is set up and the widget still works; the template route sets the defaults once.
+**Automated:** `tests/google-consent-mode-walkthrough.mjs`
+**Last Verified:** 2026-12-09 · pass (headless Chrome, 26 checks; 30 with a real Tag Manager container loaded, which then held the Consent Mode state the adapter sent). Whether a tag in the container fires or is blocked is not yet checked (design note, section 9.3)
+
+### TC-V06-59: Google tags step in the console
+**Type:** UI · **Priority:** High
+**Steps:** As DPO open the widget setup: the Google tags step is third of seven. Tick that the site uses Google tags and set the mapping with the table's ticks and "No Google signal"; watch the preview table; save; open the Embed code step and the website's first screen; download the questionnaire and the template.
+**Expected Result:** Nothing is ticked for the DPO and undecided purposes are pointed out; the preview shows what Google would be told for Accept all, Reject all and each purpose; "No Google signal" and a Google type exclude each other; the mapping is saved with an empty list for "no signal"; the embed step shows the template link, the CMS address, the App ID and the page-edit lines with the adapter first; the website's card says how many purposes are mapped; the questionnaire asks about Google tags; the template downloads from the CMS.
+**Automated:** `tests/console-widget-walkthrough.mjs`
+**Last Verified:** 2026-12-09 · pass (headless Chrome, 132 checks in the walk-through)
