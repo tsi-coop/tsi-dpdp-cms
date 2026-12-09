@@ -275,10 +275,6 @@ public class App implements Action {
                         AppActivation.describe(state, appId, app.fiduciaryId, app.type);
                         if (linked && AppActivation.ACTIVE.equals(state.get("activation"))) setActivation(appId, app, AppActivation.DEACTIVATED, req, loginUserId);
                     } else if (func.equalsIgnoreCase("activate_app")) {
-                        if ("website".equals(app.type)) {
-                            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "A website is activated from its widget setup.", req.getRequestURI());
-                            return;
-                        }
                         List<String> problems = AppActivation.problems(appId, app.fiduciaryId, app.type);
                         if (!problems.isEmpty()) {
                             OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "The App cannot be activated: " + String.join(" ", problems), req.getRequestURI());

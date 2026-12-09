@@ -68,6 +68,7 @@ How it behaves:
 - A "yes" runs a script only once the CMS has recorded it. An "off" applies at once, reloading the page if the script had run, and clears the cookies and storage keys listed for the purpose in the widget settings (not `HttpOnly` or other-domain cookies). Unsent saves are retried.
 - Current choices are fetched before gated scripts run. If the CMS does not answer in about 2 seconds, a copy it confirmed within the last 24 hours is used; otherwise optional scripts stay blocked. Purposes not based on consent still run.
 - The browser keeps the widget script for an hour and may use that copy for a further day while fetching a new one. If the CMS is unreachable and the browser has no usable copy, the widget does not start and **no** gated script runs.
+- The widget and a website's own banner (its API key) are switched on and off separately: in **DPO console -> Apps -> Manage** the website's first screen offers both routes, each with its own set-up steps and its own **Deactivate**. To move to your own banner, activate the own-banner route, then deactivate the widget; to move back, activate the widget and deactivate the own-banner route.
 - Deactivating the widget or removing a web address looks like an outage to a browser that already holds a choice: it can go on using that copy for up to 24 hours.
 - Content Security Policy: allow the CMS in `script-src` and `connect-src`; add the logo's host to `img-src` if you set one. No `unsafe-inline` is needed. A `nonce` on a held-back script is carried over.
 
@@ -75,7 +76,7 @@ How it behaves:
 
 The widget shows the live policy of the persona `online_visitor`, **in full**: to keep a purpose off the banner, leave it out of that policy. There is one such policy per organisation, and it names no other persona. A website App is not linked to purposes.
 
-Set-up: the administrator makes the App a website with its web addresses; the DPO publishes the `online_visitor` policy, then opens **Apps**, chooses **Set up widget** on the App's row and follows the steps: notice, website details (look and cookies to clear; a downloadable questionnaire collects them from the web team), languages, retention, preview and activate (declaring that the site is not directed at children), then copies the script tag. The widget cannot be activated without that policy. Every language of it needs the widget's interface labels, from the policy or the setup page.
+Set-up: the administrator makes the App a website with its web addresses; the DPO publishes the `online_visitor` policy, then opens **Apps**, chooses **Manage** on the App's row, **Set up widget** under **Hosted widget**, and follows the steps: notice, website details (look and cookies to clear; a downloadable questionnaire collects them from the web team), languages, retention, preview and activate (declaring that the site is not directed at children), then copies the script tag. The widget cannot be activated without that policy. Every language of it needs the widget's interface labels, from the policy or the setup page.
 
 The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
 
@@ -110,11 +111,11 @@ Until the DPO activates the App (**DPO console -> Apps**), every call made with 
 
 | App type | What the DPO does |
 | --- | --- |
-| Website | Sets up the consent widget and activates it |
+| Website | Chooses the route: the **hosted widget** (sets it up and activates it, no API key needed) and/or the **own banner** behind your backend (activates the App, which switches its API key on). Each is switched on and off separately |
 | Walk-in desk | Reviews the `offline_visitor` policy and activates |
 | Mobile, other | Chooses the policy and purposes, then activates |
 
-If the DPO deactivates the App, `record_consent`, `record_parent_consent` and `link_user` are refused. Withdrawals, erasure requests, purge requests and confirmations, and reads keep working. Changing an App's type takes the activation away (and, for a website or walk-in desk, drops its purpose link). Apps already connected at the upgrade stay active and are shown to the DPO as not reviewed.
+If the DPO deactivates the App, `record_consent`, `record_parent_consent` and `link_user` are refused. Withdrawals, erasure requests, purge requests and confirmations, and reads keep working. A website may use the widget, its own banner, or both, and the organisation can move from one to the other whenever it chooses: activating or deactivating the widget never changes whether the API key works, and the other way round. Changing an App's type takes the activation away (and, for a website or walk-in desk, drops its purpose link). Apps already connected at the upgrade stay active and are shown to the DPO as not reviewed.
 
 ## 4. Routing
 

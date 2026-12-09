@@ -5,7 +5,7 @@ publishes multilingual notices, captures and validates consent, handles Data Pri
 breach intimation, and keeps a tamper-evident audit trail, for a single Data Fiduciary or for many
 isolated tenants.
 
-This document describes software release v0.6.1. **⚠ Gap** lines mark what is missing or partial in each
+This document describes software release v0.6.2. **⚠ Gap** lines mark what is missing or partial in each
 area, and [Work Plan](#work-plan) sorts the work into minor fixes, features and decisions. This document is
 the source of record for gaps. Ratings are a feature-level reading of what is built, not legal advice;
 counsel should confirm provisions and commencement dates.
@@ -29,7 +29,10 @@ evidence, or be unable to run it safely.
 - Complete first-run setup with a one-time setup token
 - Onboard Data Fiduciaries, verify domain ownership through DNS, and deactivate them
 - Register Apps (Data Fiduciary systems and Data Processors) and issue, deactivate and revoke API keys with
-  permission scopes
+  permission scopes; mark each App as website, walk-in desk, mobile or other and list a website's web addresses
+- A website App has two separate switches, the hosted widget and its own banner (the App's API key); either may be activated or deactivated at any time, to move from one approach to the other. **Apps -> Manage** opens a first screen offering both routes, each with its own short wizard and its own Deactivate
+- The DPO activates every App before its key works; a deactivated App takes no new consent while withdrawals,
+  erasure and purges continue. Apps connected before the upgrade stay active, marked "not reviewed"
 - Create, edit and deactivate console users with four built-in roles (Admin, DPO, Operator, Auditor); the
   Auditor is read-only
 - Bind every DPO, Operator and Auditor to their own fiduciary; refusals are audited as `ACCESS_DENIED`
@@ -54,6 +57,10 @@ evidence, or be unable to run it safely.
 
 - Create versioned, multilingual JSON policies declaring purposes, legal basis, mandatory flags and
   retention
+- Keep a list of valid personas per fiduciary; a policy names its persona, one live policy per persona, with
+  `online_visitor` and `offline_visitor` built in
+- Mark a purpose's `legal_basis_type` (consent, legitimate use or legal obligation); purposes not based on
+  consent are shown for information and take no choice
 - Publish a policy for review; it goes live when its RoPA activities are approved, and the old version is
   archived. Only one version of a policy is live at a time
 - Derive RoPA activities from a policy, check completeness, approve them singly or in bulk, retire them,
@@ -87,14 +94,20 @@ evidence, or be unable to run it safely.
 - Preview the consequences of a withdrawal, then withdraw
 - Integrate a website with the reference consent banner, preference centre and privacy page in
   `examples/integration/website-consent`
+- Add the hosted consent widget to a website with one script tag, no backend and no API key: banner,
+  preference centre and script gating from the live `online_visitor` policy; the DPO sets it up and activates
+  it under **Apps -> Manage -> Hosted widget** (`examples/integration/website-widget`)
+- Delete anonymous website visitors after a DPO-set period without activity (at least 365 days; off by default)
+- Ask everyone again for a new policy version, with a reason; `get_active_consent` with an App key returns
+  `reconsent`
+- Link an App (not a website) to a policy and chosen purposes, so it reads and records only those
 
 **⚠ Gaps**
 
 - 🔴 **Baseline**: `validate_consent` does not say that a newer policy version is active (part of re-consent)
 - 🔴 **Baseline**: `consent_records` is append-only by convention, not by database rule
-- 🔵 **Later** (prioritised on partner requests): No Website Consent Widget. The reference banner needs each
-  site to host it with its own server-side proxy; there is no restricted public site key, hosted script,
-  branding settings or embed-code generator (see [Features](#features))
+- 🔵 **Later**: The widget serves anonymous visitors only: no rights requests, grievances, sign-in or
+  children's consent from it, and no cookie scanning
 - 🔵 **Later**: No SDKs or GTM template
 - 🔵 **Later**: No interoperable portable consent standard; the wallet is a concept demo and the interoperability
   protocol is a separate proposal
@@ -248,13 +261,13 @@ Cross-cutting items that do not belong to one feature area.
 
 ### Features
 
-- Website Consent Widget (planned for 0.7, partner requests): generate a branded, embeddable cookie and
-  consent banner for a registered website, using a restricted public site key with domain allow-listing and
-  rate limits. Builds on the reference banner. Design the site key first. GTM template and cookie scanning
-  follow later. See the [design note](../plan/website-consent-widget.md)
-- Re-consent when a notice changes (P1)
+- Website Consent Widget: built in 0.6.2 (see the [design note](../plan/website-consent-widget.md)). GTM template and
+  cookie scanning follow later
+- Re-consent when a notice changes (P1): partly built in 0.6.2 (`reconsent`, ask everyone again). Remaining: a
+  version signal on `validate_consent` and a DPO count of principals on older versions
 - Retention-policy editor with an audit-log floor (P1, after D1)
-- Legitimate-use register
+- Legitimate-use register: partly built in 0.6.2 (`legal_basis_type`). Remaining: require the type in the policy
+  schema
 - Children's tracking and targeted-advertising flag; guardians of persons with disabilities
 - Localised alerts
 - Structured breach fields and separate Board milestones

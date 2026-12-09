@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSI DPDP CMS - Website</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --tsi-primary: #006A67;
+            --tsi-accent: #008D8A;
+            --background: #f4fbf9;
+            --card-bg: #FFFFFF;
+            --radius: 0.5rem;
+        }
+
+        body {
+            background-color: var(--background);
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .primary-bg { background-color: var(--tsi-primary); }
+        .primary-text { color: var(--tsi-primary); }
+
+        .sidebar {
+            width: 250px;
+            background-color: #f8fafc;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+            padding-top: 20px;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: transform 0.3s ease-in-out;
+            transform: translateX(-250px);
+        }
+
+        .sidebar.open { transform: translateX(0); }
+
+        .nav-divider { height: 1px; background-color: #e2e8f0; margin: 10px 12px; }
+        .nav-divider:last-child, .nav-divider + .nav-divider { display: none; }
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 20px;
+            margin: 5px 0;
+            border-radius: 6px;
+            color: #4a5568;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background-color: #e5f5f4;
+            color: var(--tsi-primary);
+            font-weight: 600;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .mobile-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+
+        @media (min-width: 1024px) {
+            .sidebar { transform: translateX(0); }
+            .mobile-header { display: none; }
+            body { padding-left: 250px; }
+        }
+
+        .settings-section {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            border: 1px solid #e2e8f0;
+            margin-bottom: 1.5rem;
+        }
+
+        .settings-section > summary {
+            list-style: none;
+            cursor: pointer;
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 800;
+            font-size: 1.1rem;
+            color: #1e293b;
+        }
+
+        .settings-section > summary::-webkit-details-marker { display: none; }
+
+        .settings-section > summary .chevron {
+            transition: transform 0.2s ease;
+        }
+
+        .settings-section[open] > summary .chevron {
+            transform: rotate(90deg);
+        }
+
+        /* A wizard: one section at a time, headed by its name, not collapsible. */
+        .wizard-off { display: none; }
+        .settings-section > summary { cursor: default; pointer-events: none; }
+        .settings-section > summary .chevron { display: none; }
+
+        .settings-section-body {
+            padding: 0 20px 20px 20px;
+        }
+
+        #help { margin: auto; width: min(640px, calc(100vw - 32px)); max-height: 85vh; padding: 0; border: 0; border-radius: 12px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25); }
+        #help::backdrop { background: rgba(15, 23, 42, 0.5); }
+        #help-body h3 { font-weight: 700; color: #1e293b; margin: 14px 0 4px; }
+        #help-body p { margin: 6px 0; }
+        #help-body ul, #help-body ol { margin: 6px 0 6px 20px; }
+        #help-body ul { list-style: disc; }
+        #help-body ol { list-style: decimal; }
+        #help-body code { background: #f1f5f9; border-radius: 4px; padding: 0 4px; font-size: 12px; }
+    </style>
+</head>
+
+<body class="flex lg:p-0">
+
+<!-- Mobile Header/Toggle -->
+<div class="mobile-header lg:hidden">
+    <button id="menu-toggle" class="p-2 rounded-md hover:bg-gray-100 primary-text">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    </button>
+    <span class="text-xl font-bold primary-text">Website</span>
+    <div class="text-sm text-gray-500">DPO User</div>
+</div>
+
+<!-- Sidebar Navigation -->
+<div id="sidebar" class="sidebar lg:relative flex flex-col justify-between">
+    <div>
+        <div class="px-5 pb-6 border-b border-gray-200 lg:block hidden">
+            <span class="text-xl font-bold primary-text">TSI DPDP CMS</span>
+        </div>
+        <nav class="flex flex-col space-y-1 mt-4 px-3">
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="policies.html" class="nav-link">Policies</a>
+            <a href="ropa.html" class="nav-link">ROPA</a>
+            <a href="apps.html" class="nav-link active">Apps</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="principals.html" class="nav-link">Principals</a>
+            <a href="compliance.html" class="nav-link">Compliance</a>
+            <a href="grievances.html" class="nav-link">Grievances</a>
+            <a href="rights-requests.html" class="nav-link">Rights</a>
+            <a href="breach.html" class="nav-link">Breach</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="audit.html" class="nav-link">Audit</a>
+            <a href="legal.html" class="nav-link">Legal</a>
+            <a href="reports.html" class="nav-link">Reports</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="team.html" class="nav-link">Team</a>
+            <a href="settings.html" class="nav-link">Settings</a>
+        </nav>
+    </div>
+    <div class="p-3 border-t border-gray-200">
+        <div class="mt-2 text-sm text-gray-500 p-2 rounded-md hover:bg-gray-100 cursor-pointer flex justify-between items-center">
+            <span id="username" class="font-bold text-slate-700">DPO User</span>
+            <a href="#" onclick="handleLogout()"><span class="text-xs font-semibold text-red-500">Logout</span></a>
+        </div>
+    </div>
+</div>
+
+<div id="sidebar-backdrop" class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden hidden"></div>
+
+<!-- Main Content Area -->
+<main class="flex-1 p-4 lg:p-8 overflow-y-auto max-w-5xl">
+    <div class="mb-6">
+        <a href="apps.html" class="text-sm text-indigo-600">&larr; Apps</a>
+        <h1 class="text-2xl font-black text-slate-800 tracking-tight" id="page-title">Website</h1>
+    </div>
+    <p id="load-error" class="hidden p-3 mb-4 rounded-md bg-red-50 border border-red-300 text-sm text-red-800" role="alert"></p>
+    <p id="done-note" class="hidden mb-4 p-3 rounded-md bg-green-50 border border-green-300 text-sm text-green-900" role="status"></p>
+
+    <!-- First screen: how will this website collect consent? -->
+    <div id="hub" class="hidden">
+        <h2 class="text-lg font-black text-slate-800">How will this website collect consent?</h2>
+        <p class="text-sm text-slate-600 mt-1 mb-4">Choose one route, or use both. Each is switched on and off on its own, so you can move the website from one to the other whenever the organisation chooses.</p>
+        <div class="grid gap-4 md:grid-cols-2">
+            <section class="card flex flex-col text-sm" id="card-widget" aria-labelledby="t-widget">
+                <div class="flex items-start justify-between gap-2">
+                    <h3 id="t-widget" class="text-base font-black text-slate-800">Hosted widget</h3>
+                    <span id="w-state" class="font-semibold text-slate-500">...</span>
+                </div>
+                <p class="text-slate-600 mt-2">The CMS serves the banner and preference centre. The web team adds one script tag. No backend and no API key. For anonymous visitors; signed-in users give consent through the website's own account pages.</p>
+                <p id="w-note" class="text-slate-500 mt-2"></p>
+                <div class="flex flex-wrap gap-2 mt-auto pt-4">
+                    <a id="w-main" class="primary-bg text-white px-4 py-2 rounded-md font-medium" href="#">Set up widget</a>
+                    <button type="button" id="w-off" class="hidden bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md font-medium">Deactivate widget</button>
+                </div>
+            </section>
+            <section class="card flex flex-col text-sm" id="card-own" aria-labelledby="t-own">
+                <div class="flex items-start justify-between gap-2">
+                    <h3 id="t-own" class="text-base font-black text-slate-800">Own banner (API)</h3>
+                    <span id="o-state" class="font-semibold text-slate-500">...</span>
+                </div>
+                <p class="text-slate-600 mt-2">The website has its own banner and its own backend, which calls the CMS with this App's API key to show the notice and record consent. Suits your own design, signed-in users and choices passed through your backend.</p>
+                <p id="o-note" class="text-slate-500 mt-2"></p>
+                <div class="flex flex-wrap gap-2 mt-auto pt-4">
+                    <button type="button" id="o-main" class="primary-bg text-white px-4 py-2 rounded-md font-medium">Activate own banner</button>
+                    <button type="button" id="o-off" class="hidden bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md font-medium">Deactivate own banner</button>
+                </div>
+            </section>
+        </div>
+        <p id="both" class="hidden mt-4 p-3 rounded-md bg-amber-50 border border-amber-300 text-sm text-amber-900">Both routes are on. They work independently, and a visitor can be given two banners if both appear on the same pages. Usually a website uses one of them; to move over, switch the other off once the change has been made.</p>
+    </div>
+
+    <!-- Own banner: a short wizard -->
+    <div id="own" class="hidden">
+        <h2 class="text-lg font-black text-slate-800">Own banner (API)</h2>
+        <p class="text-sm mt-1 mb-3">Status: <span id="status" class="font-black">...</span> <span id="status-note" class="text-slate-500"></span></p>
+        <ol id="wizard-steps" class="flex flex-wrap gap-2 mb-2 text-sm"></ol>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <p id="wizard-title" class="text-xs font-black uppercase tracking-widest text-indigo-600"></p>
+            <button type="button" id="help-open" class="text-sm text-indigo-700 border border-indigo-200 bg-white rounded-full px-3 py-1" aria-haspopup="dialog">? Help with this step</button>
+        </div>
+
+        <section class="card mb-4 text-sm" data-step="what">
+            <p>With this route the website keeps its own banner and its own backend. The backend calls the CMS with this App's API key to:</p>
+            <ul class="list-disc ml-5 my-2 space-y-1">
+                <li>fetch the notice to show (<code>get_active_policy</code>),</li>
+                <li>record each choice (<code>record_consent</code>) and withdrawal,</li>
+                <li>check consent before processing (<code>validate_consent</code>).</li>
+            </ul>
+            <p>The API key stays on the website's server and never goes to the browser. The development team builds this; see the Website Consent Banner Integration Guide.</p>
+            <p class="mt-2 text-slate-600">It does not need the hosted widget, and the widget does not need it.</p>
+        </section>
+
+        <section class="card mb-4 text-sm" data-step="review">
+            <h3 class="font-bold text-slate-800 mb-1">What the API key may do</h3>
+            <p id="key" class="text-slate-700"></p>
+            <h3 class="font-bold text-slate-800 mt-4 mb-1">Policies it can read and record against</h3>
+            <p class="text-slate-600 mb-2">A website's own banner is not limited to particular purposes: it can use every purpose of the live policies below.</p>
+            <div id="policies"></div>
+            <p class="text-xs text-slate-500 mt-3">This screen is read-only. To change a notice, publish a new version under <b>Policies</b>.</p>
+        </section>
+
+        <section class="card mb-4 text-sm" data-step="activate">
+            <p id="summary" class="text-slate-700"></p>
+            <div class="flex flex-wrap gap-2 mt-4">
+                <button type="button" id="activate" class="primary-bg text-white px-4 py-2 rounded-md font-medium">Activate own banner</button>
+                <button type="button" id="deactivate" class="hidden bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md font-medium">Deactivate own banner</button>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap items-center gap-3 mb-6">
+            <button type="button" id="back" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium">&larr; Back</button>
+            <button type="button" id="next" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Continue &rarr;</button>
+            <button type="button" id="done" class="bg-white text-slate-700 border border-slate-300 px-4 py-2 rounded-md text-sm font-medium">Back to this website</button>
+        </div>
+    </div>
+
+    <dialog id="help" class="rounded-lg p-0 max-w-lg w-full">
+        <div class="p-5 text-sm space-y-2">
+            <h2 id="help-title" class="text-lg font-bold text-slate-800"></h2>
+            <div id="help-body" class="space-y-2 text-slate-700"></div>
+            <form method="dialog"><button class="primary-bg text-white px-4 py-2 rounded-md font-medium mt-2">Close</button></form>
+        </div>
+    </dialog>
+    <template id="help-what">
+        <p>Choose this route when the website has its own banner design or its own backend, for example to show consent inside a signed-in account page.</p>
+        <p>If you only want a standard banner with the least work, use the hosted widget instead.</p>
+    </template>
+    <template id="help-review">
+        <p>This shows what the website's backend will be able to do once the route is on: the permissions of the App's API key, and the live policies it can read.</p>
+        <p>The platform administrator issues and revokes API keys. Nothing is chosen here.</p>
+    </template>
+    <template id="help-activate">
+        <p>Until you activate this route, the CMS refuses every call made with the App's API key.</p>
+        <p>If you deactivate it later, the key cannot record new consent. Withdrawals, erasure requests and purge confirmations still work. The hosted widget is not affected.</p>
+    </template>
+</main>
+<script>
+    const API_URL_APP = '/api/v1/admin/app', API_URL_WIDGET = '/api/v1/admin/widget';
+    if (localStorage.getItem('role') === 'OPERATOR') window.location.href = 'dashboard.html';
+    const AUTH_TOKEN = localStorage.getItem('authToken');
+    const query = new URLSearchParams(location.search);
+    const APP_ID = query.get('app') || '';
+    document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
+    const $ = id => document.getElementById(id);
+    const SCOPES = { READ: 'read', WRITE: 'record and withdraw', PURGE: 'receive and confirm purges' };
+    const STEPS = [['what', 'How it works'], ['review', 'Review'], ['activate', 'Activate']];
+    let App = null, Widget = null, Step = 0;
+
+    function esc(s) {
+        if (s == null) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+    }
+    async function post(url, func) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+            body: JSON.stringify({ "_func": func, "app_id": APP_ID })
+        });
+        let data = null; try { data = await response.json(); } catch (e) { }
+        return { ok: response.ok, data: data };
+    }
+    const why = r => (r.data && r.data.message) || 'error';
+    const ownOn = () => App.activation === 'ACTIVE';
+    const widgetOn = () => Widget && Widget.status === 'ACTIVE';
+
+    function setState(el, text, colour) { el.textContent = text; el.className = 'font-semibold ' + colour; }
+
+    function renderHub() {
+        $('page-title').textContent = `${App.name} (Website)`;
+        // the widget
+        const saved = !!(Widget && Widget.saved);
+        setState($('w-state'), widgetOn() ? 'Active' : saved ? 'Off' : 'Not set up', widgetOn() ? 'text-green-700' : 'text-slate-500');
+        $('w-main').textContent = saved ? 'Edit widget setup' : 'Set up widget';
+        $('w-main').href = 'widget.html?app=' + encodeURIComponent(APP_ID);
+        $('w-off').classList.toggle('hidden', !widgetOn());
+        const addresses = Widget && Widget.web_addresses && Widget.web_addresses.length ? Widget.web_addresses.join(', ') : '';
+        $('w-note').innerHTML = widgetOn() ? `Live on: ${esc(addresses)}. <a class="underline text-indigo-700" href="widget.html?app=${encodeURIComponent(APP_ID)}&step=activate">Get the embed code</a>`
+            : saved ? 'Switched off. Its settings are kept; the web team need not change anything until it is switched on again.'
+            : 'Takes a few steps: the notice, the website, retention, a preview, then activate.';
+        // the own banner
+        const reviewed = App.reviewed;
+        setState($('o-state'), ownOn() ? (reviewed ? 'Active' : 'Active, not reviewed') : App.activation === 'DEACTIVATED' ? 'Deactivated' : 'Not activated',
+            ownOn() ? (reviewed ? 'text-green-700' : 'text-amber-700') : App.activation === 'DEACTIVATED' ? 'text-red-700' : 'text-amber-700');
+        $('o-main').textContent = ownOn() && reviewed ? 'Review own banner' : ownOn() ? 'Review and confirm' : 'Activate own banner';
+        $('o-off').classList.toggle('hidden', !ownOn());
+        $('o-note').textContent = ownOn() ? (App.has_key ? 'The website\'s backend can use the App\'s API key.' : 'Active, but no API key has been issued yet. The platform administrator issues one.')
+            : App.activation === 'DEACTIVATED' ? 'The API key cannot record new consent. Withdrawals, erasure and purges still work.'
+            : 'The CMS refuses every call made with the App\'s API key until you activate this.';
+        $('both').classList.toggle('hidden', !(ownOn() && widgetOn()));
+    }
+
+    function showHub() { $('own').classList.add('hidden'); $('hub').classList.remove('hidden'); renderHub(); }
+    function showOwn() { $('hub').classList.add('hidden'); $('own').classList.remove('hidden'); renderOwn(); showStep(0); }
+
+    function renderOwn() {
+        $('status').textContent = ownOn() ? (App.reviewed ? 'Active' : 'Active, not reviewed') : App.activation === 'DEACTIVATED' ? 'Deactivated' : 'Not activated';
+        $('status-note').textContent = ownOn() && !App.reviewed ? 'It was connected before activation was introduced. Activate it to confirm.'
+            : ownOn() ? `Activated by ${App.activation_by || 'the DPO'} on ${new Date(App.activation_at).toLocaleDateString()}.` : '';
+        $('key').textContent = App.has_key ? `Its API key may: ${App.key_permissions.map(p => SCOPES[p] || p).join(', ')}.`
+            : 'It has no API key yet. The platform administrator issues one; you can activate this route before then.';
+        const list = [];
+        if (Widget && Widget.notice) list.push(`<div class="py-2 border-b border-slate-100"><b>${esc(Widget.notice.title || Widget.notice.policy_id)}</b> <span class="text-xs text-slate-500">(${esc(Widget.notice.policy_id)} v${esc(Widget.notice.version)}, online visitor)</span></div>`);
+        (App.policies || []).forEach(p => list.push(`<div class="py-2 border-b border-slate-100"><b>${esc(p.title || p.policy_id)}</b>
+            <span class="text-xs text-slate-500">(${esc(p.policy_id)} v${esc(p.version)}${p.personas && p.personas.length ? ', ' + esc(p.personas.join(', ')) : ''}; ${(p.purposes || []).length} purpose(s))</span></div>`));
+        $('policies').innerHTML = list.length ? list.join('') : '<p class="text-amber-700 font-semibold">There are no live policies yet. Publish one under Policies.</p>';
+        const confirmed = ownOn() && App.reviewed;
+        $('summary').textContent = ownOn() ? (confirmed ? 'The own-banner route is active.' : 'Confirm this route to remove the "not reviewed" mark.')
+            : 'Activating lets the website\'s backend use the App\'s API key to show the notice and record consent. The hosted widget is not affected.';
+        $('activate').classList.toggle('hidden', confirmed);
+        $('deactivate').classList.toggle('hidden', !ownOn());
+    }
+
+    function showStep(i) {
+        Step = i;
+        document.querySelectorAll('#own [data-step]').forEach(el => el.classList.toggle('hidden', el.dataset.step !== STEPS[i][0]));
+        $('wizard-title').textContent = `Step ${i + 1} of ${STEPS.length} - ${STEPS[i][1]}`;
+        $('wizard-steps').innerHTML = STEPS.map(([, name], n) => `<li><button type="button" data-go="${n}" ${n === i ? 'aria-current="step"' : ''}
+            class="px-3 py-1 rounded-full border ${n === i ? 'primary-bg text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${n + 1}. ${name}</button></li>`).join('');
+        $('wizard-steps').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showStep(Number(b.dataset.go))));
+        $('back').classList.toggle('hidden', i === 0);
+        $('next').classList.toggle('hidden', i === STEPS.length - 1);
+    }
+    $('next').addEventListener('click', () => showStep(Step + 1));
+    $('back').addEventListener('click', () => showStep(Step - 1));
+    $('done').addEventListener('click', showHub);
+    $('o-main').addEventListener('click', showOwn);
+    $('help-open').addEventListener('click', () => {
+        $('help-title').textContent = STEPS[Step][1];
+        $('help-body').innerHTML = $('help-' + STEPS[Step][0]).innerHTML;
+        $('help').showModal();
+    });
+
+    function say(html) { const n = $('done-note'); n.innerHTML = html; n.classList.remove('hidden'); }
+    async function reload() {
+        const [a, w] = await Promise.all([post(API_URL_APP, 'get_app_link'), post(API_URL_WIDGET, 'get_widget')]);
+        if (!a.ok) { $('load-error').textContent = 'Could not open the website: ' + why(a); $('load-error').classList.remove('hidden'); return false; }
+        App = a.data; Widget = w.ok ? w.data : null;
+        return true;
+    }
+    $('activate').addEventListener('click', async () => {
+        if (!confirm(`Activate the own-banner route for ${App.name}? Its API key can then record consent for visitors and signed-in users. The widget is not affected.`)) return;
+        const r = await post(API_URL_APP, 'activate_app');
+        if (!r.ok) return alert('Could not activate: ' + why(r));
+        await reload(); showHub(); say(`The own-banner route for <b>${esc(App.name)}</b> is now active.`);
+    });
+    $('deactivate').addEventListener('click', offOwn);
+    $('o-off').addEventListener('click', offOwn);
+    async function offOwn() {
+        if (!confirm(`Deactivate the own-banner route for ${App.name}? Its API key will not be able to record new consent. Withdrawals, erasure requests and purge confirmations still work. The widget is not affected.`)) return;
+        const r = await post(API_URL_APP, 'deactivate_app');
+        if (!r.ok) return alert('Could not deactivate: ' + why(r));
+        await reload(); showHub(); say(`The own-banner route for <b>${esc(App.name)}</b> is now deactivated.`);
+    }
+    $('w-off').addEventListener('click', async () => {
+        if (!confirm('Deactivate the widget? The website\'s pages will get no banner from it, and its optional scripts will stay blocked once visitors\' saved choices are a day old. The own-banner route is not changed.')) return;
+        const r = await post(API_URL_WIDGET, 'deactivate_widget');
+        if (!r.ok) return alert('Could not deactivate: ' + why(r));
+        await reload(); showHub(); say(`The widget for <b>${esc(App.name)}</b> is now deactivated. Its settings are kept.`);
+    });
+
+    function toggleMenu() {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    }
+    document.getElementById('menu-toggle').addEventListener('click', toggleMenu);
+    document.getElementById('sidebar-backdrop').addEventListener('click', toggleMenu);
+    window.handleLogout = () => { localStorage.clear(); window.location.href = "../index.html"; };
+
+    (async () => {
+        if (!(await reload())) return;
+        if (App.app_type !== 'website') return location.replace('app.html?app=' + encodeURIComponent(APP_ID));
+        showHub();
+        if (query.get('done') === 'widget') {
+            say(`The widget for <b>${esc(App.name)}</b> is active. Next, give the web team the script tag: <a class="underline font-semibold" href="widget.html?app=${encodeURIComponent(APP_ID)}&step=activate">Get the embed code</a>`);
+            history.replaceState(null, '', location.pathname + '?app=' + encodeURIComponent(APP_ID));
+        }
+    })();
+</script>
+</body>
+</html>

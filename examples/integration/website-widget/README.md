@@ -19,7 +19,7 @@ On a local instance (`http://localhost:8080`):
 1. **Administrator, Admin -> Apps:** create an App of type **website** with the web address `http://localhost:3555`
    (accepted outside production only).
 2. **DPO:** publish the sample policy `examples/policy/website/website_visitor_v1.json` (persona `online_visitor`), then open
-   **Apps** and choose **Set up widget** on the App's row. The **Notice** step shows that policy and its purposes: the
+   **Apps**, choose **Manage** on the App's row, and under **Hosted widget** choose **Set up widget**. The **Notice** step shows that policy and its purposes: the
    website uses it in full, so there is nothing to choose.
 3. **DPO, activate the widget:** continue through the steps. In **Website details**, under **Cookies to clear**, list `demo_analytics` for Website Analytics
    and `demo_marketing` for Advertising & Marketing Measurement, look at the **Preview**, and on **Activate** tick the

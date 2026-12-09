@@ -1,9 +1,9 @@
 # Release Notes
 
-### Unreleased
+### v0.6.2
 
 **Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql` and `db/36_app_activation.sql` before you deploy
-([steps](docs/guides/production-deployment-guide.md#upgrading-to-the-personas-release-after-v062)).
+([steps](docs/guides/production-deployment-guide.md#upgrading-to-v062-from-v061)).
 
 **Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
 `scripts/db-migrate.sh` applies migrations after taking a backup. `scripts/restore.sh --live` now stops the application, backs up the current state, removes anything added since the backup, and leaves the application stopped.
@@ -12,7 +12,7 @@
 - The banner and preference centre show "Powered by &lt;brand&gt;", using `BRAND_NAME` (default `TSI DPDP CMS`).
 - A hosted script, `/widget/v1/consent.js`, gives a website a banner, preference centre and script gating with one tag and no backend. It shows the live policy of the persona `online_visitor`, in full. Example: `examples/integration/website-widget`.
 - A new public path, `/api/v1/widget/{app_id}`, lets a browser on a website's listed address read the notice and record an anonymous visitor's choices, with no API key. It answers only for a website App whose widget has been activated.
-- **DPO console -> Apps -> Set up widget** takes the DPO through the notice, website details (look and cookies to clear, with a downloadable questionnaire for the web team), missing labels, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
+- **DPO console -> Apps -> Manage** opens a website's first screen, which offers the hosted widget and the website's own banner (its API key) as two routes, each switched on and off separately. **Set up widget** there takes the DPO through the notice, website details (look and cookies to clear, with a downloadable questionnaire for the web team), missing labels, retention, a preview that records nothing, activation and the embed code. The same settings are available at `/api/v1/admin/widget` (new permissions `widget:read` and `widget:write`).
 - **Anonymous visitor retention:** the DPO may set a number of days without activity (at least 365; blank, the default, keeps everything). A daily job then deletes those visitors and their consent records for good. Visitors under a legal hold, or tied to a grievance, open rights request or unresolved breach are kept; audit entries stay.
 - **Dashboard:** the Data Principals count no longer includes anonymous visitors, which are shown separately.
 - The widget serves visitors only. Signed-in users give consent through the website's registration and account pages.
@@ -31,7 +31,7 @@
 - **Wallet fix:** "Provide Consent" could not load a policy's purposes; it now does.
 
 **Apps and purposes**
-- **The DPO activates every App (affects all new integrations):** until then, calls with its API key are refused (`403`). A deactivated App takes no new consent; withdrawals, erasure and purge handling keep working. Apps with an active key or widget at the upgrade stay active, marked **not reviewed**. A new App that is not a website or walk-in desk needs a policy and purposes to be activated.
+- **The DPO activates every App (affects all new integrations):** until then, calls with its API key are refused (`403`). A deactivated App takes no new consent; withdrawals, erasure and purge handling keep working. Apps with an active key or widget at the upgrade stay active, marked **not reviewed**. A new App that is not a website or walk-in desk needs a policy and purposes to be activated. A website has two separate switches, its widget and its own banner (the App's API key): the DPO can activate or deactivate either at any time, so a site can move from one approach to the other, or use both. Switching the widget off does not deactivate the App, and activating the widget does not activate its key.
 - **App types and web addresses:** the administrator marks each App as website, walk-in desk (`walkin_desk`, for reception and kiosk systems using the `offline_visitor` policy), mobile or other, and lists a website's addresses.
 - **Linking:** the DPO links an App to a policy and chosen purposes (**DPO console -> Apps**). Website Apps and visitor policies are not linked. A linked App reads and records only those purposes. An App with no link behaves as before.
 - **One ID per persona (affects all integrations):** recording consent is now refused (`409`) when the ID holds a current "yes" under another active policy. Before, the earlier consent was silently switched off.

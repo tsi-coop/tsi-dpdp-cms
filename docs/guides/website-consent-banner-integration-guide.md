@@ -5,9 +5,16 @@
 
 ---
 
-> **No backend?** The CMS also hosts a widget that needs one script tag and no API key, for anonymous visitors. See
-> [Website consent widget](system-integration-guide.md#website-consent-widget). This guide covers the other route:
-> your own banner behind your own backend.
+> **Which route?** The CMS hosts a widget (v0.6.2) that needs one script tag and no API key, for anonymous visitors.
+> See [Website consent widget](system-integration-guide.md#website-consent-widget). This guide covers the other
+> route: your own banner behind your own backend.
+>
+> | Choose | When |
+> |---|---|
+> | Hosted widget | Anonymous visitors, a standard look is acceptable, you have no backend to spare. The DPO sets it up and activates it |
+> | This guide | You need your own design or flow, signed-in users in the same banner, or choices passed through your backend. The DPO activates the App's own-banner route (**Apps -> Manage -> Own banner**); no widget setup is needed |
+>
+> You can change route later. The widget and the own-banner route are switched on and off separately, so a site can move from one to the other, or run both, whenever the organisation chooses.
 
 ## What this guide gets you
 

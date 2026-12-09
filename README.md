@@ -18,7 +18,8 @@ TSI DPDP CMS serves two categories of adopters. Both deployment modes are descri
 ## What's New
 
 - **Interoperability proposal (early draft):** a separate project proposing how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. TSI DPDP CMS does not implement it yet. [Read more](#consent-manager-interoperability)
-- **[v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1) (latest release):** security patch for CVE-2026-114938 ("Java4Shell"), a Java vulnerability in Base64 decoding.
+- **[v0.6.2](RELEASE_NOTES.md) (latest release):** a hosted website consent widget (one script tag, no backend), and the DPO now **activates every App** before its API key works. Also personas, a legal basis type on each purpose, asking everyone again after a policy change, and retention of anonymous visitors. **Upgrading from v0.6.1 needs database scripts `db/29` to `db/36`** and every new integration needs DPO activation: see [what's new and how to upgrade](RELEASE_NOTES.md).
+- **[v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1):** security patch for CVE-2026-114938 ("Java4Shell"), a Java vulnerability in Base64 decoding.
 - **[v0.6](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6):** operator MFA, roles and tenant isolation, a tamper-evident audit ledger, consent capture evidence, access/correction requests and nominations, purpose lifecycle, legal holds and Board breach intimation, and guidance on opaque principal IDs. See [what's new and how to upgrade](RELEASE_NOTES.md), and the full version history there.
 - **Python port:** [Intelehealth](https://intelehealth.org/), a tech nonprofit delivering quality healthcare where there is no doctor, now maintains a Python (FastAPI) port of TSI DPDP CMS for organisations that prefer a leaner Python stack. [Read more](#partners--community-ports)
 
@@ -62,7 +63,7 @@ Follow the Guided Journey:
 
 1. System Setup: Open `/console/setup/init.html`, enter the `TSI_BOOTSTRAP_TOKEN` value from step 2 as the Setup Token, and configure your master admin credentials.
 
-2. Fiduciary Provisioning: Onboard your Fiduciaries, link Apps, and publish Multilingual Data Policies. [Watch Video](https://youtu.be/216gZPlokuM)
+2. Fiduciary Provisioning: Onboard your Fiduciaries, register Apps, and publish Multilingual Data Policies. Since v0.6.2 the DPO must also activate each App (and set up its widget, for a website) before its API key works; the video predates this step. [Watch Video](https://youtu.be/216gZPlokuM)
 
 3. ROPA Definition and Policy Creation: Define Records of Processing Activities for every data processing purpose, validate DPO accountability fields, and generate compliance reports. [Watch Video](https://youtu.be/O_yhxu2o4Mc)
 
@@ -92,14 +93,16 @@ Follow the Guided Journey:
 
 16. Partner White Labeling: See how the `BRAND_NAME` environment variable rebrands the console, rights portal, tour, and report footers for partner deployments. [Watch Video](https://youtu.be/DyU4GI_3-DY)
 
+17. Website Consent Widget (v0.6.2): As the DPO, set up and activate the hosted widget under **Apps -> Manage -> Hosted widget**, then open the sample site in [`examples/integration/website-widget`](examples/integration/website-widget/) to see the banner, preference centre and script gating. Written steps: [System Integration Guide](docs/guides/system-integration-guide.md#website-consent-widget).
+
 ## Guides
 
 Pick the guide for your role:
 
 | Your role | Guide | Covers |
 |---|---|---|
-| Compliance officers, DPOs, and the engineers configuring policy with them | [Implementation Guide](docs/guides/implementation-guide.md) | Data discovery, RoPA authoring, JSON policy compilation, DPIA, and the policy publishing/lifecycle workflow. |
-| Developers at Data Fiduciaries/Processors integrating the client API | [System Integration Guide](docs/guides/system-integration-guide.md) | Authentication, permission scopes, and the policy/consent/grievance/purge endpoints for capturing consent and validating processing in real time. |
+| Compliance officers, DPOs, and the engineers configuring policy with them | [Implementation Guide](docs/guides/implementation-guide.md) | Data discovery, RoPA authoring, JSON policy compilation, DPIA, the policy publishing/lifecycle workflow, and activating Apps (including the website widget) before they go live. |
+| Developers at Data Fiduciaries/Processors integrating the client API | [System Integration Guide](docs/guides/system-integration-guide.md) | Authentication, permission scopes, DPO activation of your App, the hosted website widget, and the policy/consent/grievance/purge endpoints for capturing consent and validating processing in real time. |
 | Developers consuming notification and purge events after the fact | [Webhook Integration Guide](docs/guides/webhook-integration-guide.md)<br><br>[Client Polling Integration Guide](docs/guides/polling-integration-guide.md) | Push delivery (HMAC-SHA256-signed webhooks for Notification/Purge/OTP, v0.4.8+) and its reliable pull-based counterpart - the reconciliation path for anything a missed webhook delivery would drop. |
 | DPOs, security reviewers and DevOps turning on the v0.6 safeguards | [Access control rollout](docs/security/access-control-rollout.md)<br><br>[Consent capture](docs/security/consent-capture.md)<br><br>[Access and correction requests](docs/security/rights-requests.md)<br><br>[Nominations and purpose lifecycle](docs/security/nominations-and-purpose-lifecycle.md)<br><br>[Erasure, retention and breach](docs/security/erasure-retention-breach.md) | How roles and tenant checks work, what consent evidence is recorded, the rights workflows, legal holds and the Board deadline, and the settings that control each. |
 | DevOps and security owners | [Key management](docs/security/KEY_MANAGEMENT.md)<br><br>[Log and record retention](docs/security/LOG_RETENTION.md) | Which secret protects what, what is lost if one goes missing, the required infrastructure controls (disk encryption, TLS, backups) and how long each record is kept. |
@@ -108,7 +111,8 @@ Pick the guide for your role:
 | DevOps / system administrators protecting the data | [Backup and Restore Guide](docs/guides/backup-and-restore-guide.md) | What to back up (database, reports, encrypted `.env` and signing keystore), scheduling, proving a backup restores, and disaster recovery, using the scripts in [`backup/`](backup/). |
 | Developers integrating a chatbot, IVR, or helpline CRM | [Chatbot and Voice Helpline Integration Guide](docs/guides/chatbot-and-voice-integration-guide.md) | Architecture diagrams, conversational and call lifecycles, and guardrails (deterministic consent, gated tool calls, unified phone-hash identity) for conversational channels. |
 | Developers and DPOs handling children's data (Section 9) | [Parental Consent Guide](docs/guides/parental-consent-guide.md) | The call sequence for recording guardian consent, what the CMS stores, the Minor Consent Audit for DPOs and auditors, and what the CMS does not verify. |
-| Web developers adding a cookie / consent banner and privacy notice to a website | [Website Consent Banner Integration Guide](docs/guides/website-consent-banner-integration-guide.md) | Standalone drop-in banner and preference center, script gating, a privacy notice page rendered from the published policy, the backend proxy that keeps API credentials off the browser, and anonymous-to-logged-in user linking. Runnable reference and sample website policy/RoPA in [`examples/integration/website-consent`](examples/integration/website-consent/), [`examples/policy/website`](examples/policy/website/) and [`examples/ropa/website`](examples/ropa/website/). |
+| Web teams that want the quickest route to a cookie / consent banner | [Website consent widget](docs/guides/system-integration-guide.md#website-consent-widget) | One script tag served by the CMS, no backend and no API key, for anonymous visitors. The DPO sets it up and activates it; runnable sample in [`examples/integration/website-widget`](examples/integration/website-widget/). |
+| Web developers adding a cookie / consent banner and privacy notice to a website with their own backend | [Website Consent Banner Integration Guide](docs/guides/website-consent-banner-integration-guide.md) | Standalone drop-in banner and preference center, script gating, a privacy notice page rendered from the published policy, the backend proxy that keeps API credentials off the browser, and anonymous-to-logged-in user linking. Runnable reference and sample website policy/RoPA in [`examples/integration/website-consent`](examples/integration/website-consent/), [`examples/policy/website`](examples/policy/website/) and [`examples/ropa/website`](examples/ropa/website/). |
 
 ## Standards
 
@@ -159,7 +163,7 @@ The TSI DPDP CMS lets administrators export system-generated configurations, aud
 
 ## Release Notes
 
-Check out [v0.6.1 release](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1). The v0.6.1 changes are described under "v0.6.1" in [RELEASE_NOTES.md](RELEASE_NOTES.md).
+The v0.6.2 changes, and the database scripts to apply when upgrading, are described under "v0.6.2" in [RELEASE_NOTES.md](RELEASE_NOTES.md). The previous release is [v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1).
 
 See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the full version history.
 

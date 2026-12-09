@@ -411,11 +411,20 @@ The version is mandatory - numbers separated by dots, at most 10 characters (for
 
 **Step B - Publish (DRAFT → ACTIVE):** After the DPO verifies the draft against the signed RoPA baseline (compliance lifecycle item 4), they click **Publish** in the console. A fiduciary can have multiple policies active simultaneously (e.g. a customer policy, a vendor policy, an employee policy). However, only one version of any given policy can be `ACTIVE` at a time; publishing a new version while the previous one is active sends the new one for review (`UNDER_REVIEW`) and the previous version stays live meanwhile. When the new version's RoPA entries are approved it goes live and the previous version is archived, so a policy is never without a live version.
 
-### 2. UI Notice Synchronization
+### 2. Activate Apps and Set Up the Website Widget
+
+Publishing a policy does not let an application use it. Before any integration goes live, the DPO completes these steps in the console ([System Integration Guide](system-integration-guide.md#the-dpo-activates-your-app-first)):
+
+1. **Personas.** Under **Settings -> Personas**, check the list. Each policy names its persona and a persona has one live policy. A website notice is a policy of the persona `online_visitor`; a walk-in desk uses `offline_visitor`.
+2. **App details.** The platform administrator sets each App's type (website, walk-in desk, mobile or other) and, for a website, its web addresses.
+3. **Activate.** Under **Apps**, the DPO activates each App. Until then every call with its key is refused. A website App has two separate switches: its hosted widget and its own banner behind the web team's backend (which switches on its API key). **Apps -> Manage** opens a first screen offering both, each with its own steps and its own Deactivate. Use either or both, and change over whenever the organisation chooses; a walk-in desk is activated by reviewing the `offline_visitor` policy; a mobile or other App by linking a policy and purposes. Apps already connected before v0.6.2 stay active, marked *not reviewed*, until reviewed.
+4. **Hand over.** Give the web team the widget's embed code, or the integrating team the App's API key.
+
+### 3. UI Notice Synchronization
 
 Once published, client applications pull the active configuration on login and render UIs dynamically. Multi-lingual text, checkboxes, privacy-policy URLs, and preference settings match the DPO's verified baseline without front-end code changes.
 
-### 3. Executing the Standardized Deletion Interface
+### 4. Executing the Standardized Deletion Interface
 
 Triggered by a user erasure request or by the retention clock crossing its boundary (e.g. 2555 days post-CESSATION):
 

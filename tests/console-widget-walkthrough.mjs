@@ -147,9 +147,12 @@ async function run() {
   section('DPO: opens the widget setup');
   check(await login(env.DPO_EMAIL), 'the DPO signs in');
   await open(CMS + '/console/dpo/apps.html');
-  await page.until(`!!document.querySelector('[data-setup="${appId}"]')`);
-  check((await text(`[data-setup="${appId}"]`)) === 'Set up widget' && !(await page.js(`!!document.querySelector('[data-edit="${appId}"]')`)), 'a website App has one action: Set up widget');
-  check(await page.until(`document.querySelector('[data-state="${appId}"]')?.textContent === 'Not activated'`), 'The Apps page shows it as not activated');
+  await page.until(`!!document.querySelector('[data-manage="${appId}"]')`);
+  check((await text(`[data-manage="${appId}"]`)) === 'Manage' && !(await page.js(`!!document.querySelector('[data-setup="${appId}"], [data-own], [data-edit="${appId}"]')`)), 'a website App has one action on the list: Manage');
+  const widgetState = () => text(`[data-widget-state="${appId}"]`);
+  const visibleSteps2 = () => page.js('[...new Set([...document.querySelectorAll("#own [data-step]:not(.hidden)")].map(e => e.dataset.step))].join()');
+  const ownState = () => text(`[data-own-state="${appId}"]`);
+  check(await page.until(`document.querySelector('[data-widget-state="${appId}"]')?.textContent === 'Not set up'`) && (await ownState()) === 'Not activated', 'its row shows one line: the widget not set up, the own banner not activated', [await widgetState(), await ownState()]);
 
   // Guided: one step at a time, starting with the notice, which is the online_visitor policy in full.
   const title = () => text('#wizard-title');
@@ -164,8 +167,14 @@ async function run() {
 
   // Without a visitor policy the DPO is told to publish one and cannot go on.
   sql(`UPDATE consent_policies SET status='ARCHIVED' WHERE id='${env.POLICY_ID}';`);
-  await click(`[data-setup="${appId}"]`);
-  await page.until('!!document.querySelector("#wizard-title")?.textContent');
+  await click(`[data-manage="${appId}"]`);
+  await page.until('location.pathname.endsWith("website.html") && !document.querySelector("#hub").classList.contains("hidden")');
+  const hubText = await text('#hub');
+  check(hubText.includes('How will this website collect consent?') && hubText.includes('Hosted widget') && hubText.includes('Own banner (API)'), 'Manage opens a first screen offering the two routes', hubText.slice(0, 120));
+  check((await text('#w-state')) === 'Not set up' && (await text('#o-state')) === 'Not activated', 'each with its own status');
+  await shot('console-website-hub');
+  await click('#w-main');
+  await page.until('location.pathname.endsWith("widget.html") && !!document.querySelector("#wizard-title")?.textContent');
   check((await text('#notice')).includes('Define the visitor policy first') && await page.js('!!document.querySelector("#notice a[href=\\"policies.html\\"]")'), 'without a visitor policy the DPO is asked to publish one', await text('#notice'));
   check(await page.js('document.querySelector("#next").classList.contains("hidden") && [...document.querySelectorAll("#wizard-steps button")].slice(1).every(b => b.disabled)'), 'and cannot go further');
   sql(`UPDATE consent_policies SET status='ACTIVE' WHERE id='${env.POLICY_ID}';`);
@@ -281,9 +290,9 @@ async function run() {
   check(dialogs[dialogs.length - 1].includes('declaration'), 'activation asks for the declaration');
   await click('#not-children');
   await click('#activate');
-  check(await page.until(`location.pathname.endsWith('apps.html') && document.querySelector('#activated')?.textContent.includes(${JSON.stringify(APP_NAME)})`), 'the widget activates and the DPO is back on the Apps list, told so', [await page.js('location.pathname'), await text('#activated')]);
-  await shot('console-apps-activated');
-  await click('#activated a');
+  check(await page.until(`location.pathname.endsWith('website.html') && document.querySelector('#done-note')?.textContent.includes(${JSON.stringify(APP_NAME)})`), 'the widget activates and the DPO is back on the website\'s first screen, told so', [await page.js('location.pathname'), await text('#done-note')]);
+  await shot('console-website-widget-active');
+  await click('#done-note a');
   check(await page.until('location.pathname.endsWith("widget.html") && document.querySelector("#wizard-title")?.textContent.startsWith("Step 6") && !!document.querySelector("#snippet").value'), 'a link there leads straight to the embed code');
   check((await text('#status')) === 'Active', 'with the widget shown as active');
   await click('[data-go="1"]');
@@ -293,15 +302,50 @@ async function run() {
   await click('[data-go="5"]');
   check(await page.js('!document.querySelector("#done").classList.contains("hidden")'), 'the last step offers Done');
   await click('#done');
-  check(await page.until('location.pathname.endsWith("apps.html")'), 'which returns to the Apps list');
+  check(await page.until('location.pathname.endsWith("website.html")'), 'which returns to the website\'s first screen');
   await open(CMS + '/console/dpo/widget.html?app=' + appId + '&step=activate');
   await page.until('!!document.querySelector("#snippet")?.value');
   const snippet = await page.js('document.querySelector("#snippet").value');
   check(snippet === `<script src="${CMS}/widget/v1/consent.js" data-app-id="${appId}" defer></script>`, 'the script tag is for this CMS and App', snippet);
   await shot('console-widget-active');
+  const hub = async () => { await open(CMS + '/console/dpo/website.html?app=' + appId); await page.until('!document.querySelector("#hub").classList.contains("hidden")'); };
+  const dbState = () => sql(`SELECT dpo_activation FROM apps WHERE id='${appId}';`);
+  await hub();
+  check((await text('#w-state')) === 'Active' && (await text('#w-main')) === 'Edit widget setup', 'the first screen shows the widget as active, with Edit widget setup', [await text('#w-state'), await text('#w-main')]);
+  check((await text('#o-state')) === 'Not activated' && await dbState() === 'NOT_ACTIVATED', 'and the own banner (the API key) is not switched on by it', await text('#o-state'));
   await open(CMS + '/console/dpo/apps.html');
-  check(await page.until(`document.querySelector('[data-state="${appId}"]')?.textContent === 'Active'`), 'The Apps page shows it as active');
-  check(await page.until(`document.querySelector('[data-setup="${appId}"]')?.textContent === 'Edit setup'`), 'and offers to edit the setup');
+  check(await page.until(`document.querySelector('[data-widget-state="${appId}"]')?.textContent === 'Active'`) && (await ownState()) === 'Not activated', 'the list row agrees', [await widgetState(), await ownState()]);
+
+  section('DPO: switches the website between the widget and its own banner');
+  await hub();
+  await click('#o-main');
+  await page.until('!document.querySelector("#own").classList.contains("hidden")');
+  check((await text('#wizard-title')).startsWith('Step 1 of 3') && (await visibleSteps2()) === 'what', 'the own banner has its own three-step wizard', await text('#wizard-title'));
+  await click('#next');
+  check((await text('#wizard-title')).startsWith('Step 2 of 3') && (await text('#policies')).length > 0, 'step 2 lists the policies it can use', await text('#policies'));
+  check(await page.js('document.querySelectorAll("#own input, #own select, #own textarea").length === 0'), 'and is read-only: nothing to choose or edit');
+  await click('#next');
+  check((await text('#wizard-title')).startsWith('Step 3 of 3') && await page.js('!document.getElementById("activate").classList.contains("hidden") && document.getElementById("deactivate").classList.contains("hidden")'), 'step 3 offers Activate only');
+  await click('#activate');
+  check(await page.until(`!document.querySelector('#hub').classList.contains('hidden') && document.querySelector('#o-state')?.textContent === 'Active'`) && await dbState() === 'ACTIVE', 'activating returns to the first screen with the own banner active', dialogs.slice(-1));
+  check((await text('#w-state')) === 'Active' && await page.js('!document.getElementById("both").classList.contains("hidden")'), 'the widget stays active, and a note says both routes are on');
+  await shot('console-website-both');
+  await click('#o-off');
+  check(await page.until(`document.querySelector('#o-state')?.textContent === 'Deactivated'`) && await dbState() === 'DEACTIVATED', 'each route can be deactivated: the own banner goes off', dialogs.slice(-1));
+  check((await text('#w-state')) === 'Active', 'while the widget stays active');
+  await click('#o-main');
+  await click('#next'); await click('#next'); await click('#activate');
+  await page.until(`document.querySelector('#o-state')?.textContent === 'Active' && !document.querySelector('#hub').classList.contains('hidden')`);
+  await click('#w-off');
+  check(await page.until(`document.querySelector('#w-state')?.textContent === 'Off'`) && await dbState() === 'ACTIVE', 'and the widget goes off, leaving the own banner active (the website has moved over)', dialogs.slice(-1));
+  check(sql(`SELECT status FROM widget_settings WHERE app_id='${appId}';`) === 'INACTIVE' && sql(`SELECT branding->>'accent_color' FROM widget_settings WHERE app_id='${appId}';`) === '#0f766e', 'its settings are kept');
+  await click('#w-main');
+  await page.until('location.pathname.endsWith("widget.html")');
+  await open(CMS + '/console/dpo/widget.html?app=' + appId + '&step=activate');
+  await page.until('!document.getElementById("activate-block").classList.contains("hidden")');
+  await click('#not-children');
+  await click('#activate');
+  check(await page.until(`location.pathname.endsWith('website.html') && document.querySelector('#w-state')?.textContent === 'Active'`) && await dbState() === 'ACTIVE', 'and the widget can be switched back on, with the own banner unchanged');
 
   section('DPO: gives a walk-in desk the go-ahead');
   const addApp = (name, type) => sql(`INSERT INTO apps (id, fiduciary_id, name, app_type) VALUES (gen_random_uuid(), '${env.FIDUCIARY_ID}', '${name}', '${type}') RETURNING id;`).split('\n')[0];

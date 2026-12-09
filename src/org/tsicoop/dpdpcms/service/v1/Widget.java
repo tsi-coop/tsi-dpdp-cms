@@ -91,7 +91,7 @@ public class Widget implements Action {
                     w.declaredBy = actor;
                     w.declaredAt = Instant.now().toString();
                     WidgetStore.save(w, actor);
-                    AppActivation.set(appId, AppActivation.ACTIVE, actor); // publishing the widget is the DPO's go-ahead for the website
+                    // The widget and the App's API key (a website's own banner and backend) are switched on and off separately.
                     audit(w, loginUserId, "WIDGET_ACTIVATED", "declared_not_directed_at_children=true");
                     OutputProcessor.send(res, 200, describe(w));
                     break;
@@ -100,7 +100,6 @@ public class Widget implements Action {
                     if (w.active) {
                         w.active = false;
                         WidgetStore.save(w, actor);
-                        AppActivation.set(appId, AppActivation.DEACTIVATED, actor);
                         audit(w, loginUserId, "WIDGET_DEACTIVATED", "");
                     }
                     OutputProcessor.send(res, 200, describe(w));

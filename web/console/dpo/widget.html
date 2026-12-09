@@ -186,7 +186,7 @@
 <!-- Main Content Area -->
 <main class="flex-1 p-4 lg:p-8 overflow-y-auto max-w-5xl">
     <div class="mb-6">
-        <a href="apps.html" class="text-sm text-indigo-600">&larr; Apps</a>
+        <a id="back-link" href="apps.html" class="text-sm text-indigo-600">&larr; Website</a>
         <h1 class="text-2xl font-black text-slate-800 tracking-tight" id="page-title">Widget Setup</h1>
         <p class="text-sm text-slate-600 mt-1">The hosted consent widget: a banner and preference centre the website adds with one script tag.</p>
         <p class="text-sm mt-2">Status: <span id="status" class="font-black">...</span> <span id="addresses" class="text-slate-500"></span></p>
@@ -266,6 +266,7 @@
                     <button type="button" id="activate" class="primary-bg text-white px-4 py-2 rounded-md font-medium">Activate widget</button>
                 </div>
                 <button type="button" id="deactivate" class="hidden bg-red-50 text-red-700 border border-red-200 px-4 py-2 rounded-md font-medium">Deactivate widget</button>
+                <p class="text-slate-500 mt-3">The widget is separate from the website's own banner. Switching the widget on or off does not change whether the website's API key may record consent; that is set on the <a id="website-link" class="underline" href="apps.html">website's page</a>.</p>
             </div>
         </details>
 
@@ -285,7 +286,7 @@
         <div class="flex flex-wrap items-center gap-3 mb-6">
             <button type="button" id="back" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium">&larr; Back</button>
             <button type="button" id="next" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Save and continue &rarr;</button>
-            <button type="button" id="done" class="hidden primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Done: back to Apps</button>
+            <button type="button" id="done" class="hidden primary-bg text-white px-4 py-2 rounded-md text-sm font-medium">Done: back to the website</button>
             <span id="save-state" class="text-sm text-slate-600" role="status"></span>
         </div>
     </div>
@@ -371,7 +372,7 @@
         <li>They must also mark each optional script as shown in the tags. <b>A script that is not marked runs whatever the visitor chooses.</b></li>
         <li>They can add a "Cookie settings" link. Without one the widget shows its own button.</li>
     </ol>
-    <p>You can deactivate here at any time. A browser that already holds a choice may go on using it for up to 24 hours.</p>
+    <p>You can deactivate here at any time, for example to move the website to its own banner (activate that on the website's page). A browser that already holds a choice may go on using it for up to 24 hours.</p>
 </template>
 
 <script>
@@ -379,6 +380,7 @@
     const AUTH_TOKEN = localStorage.getItem('authToken');
     document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
     const APP_ID = new URLSearchParams(location.search).get('app');
+    document.getElementById('back-link').href = document.getElementById('website-link').href = 'website.html?app=' + encodeURIComponent(APP_ID || '');
     // The English wording built into the widget, shown beside each label that has to be translated.
     const ENGLISH = {
         'widget_labels.close': 'Close', 'widget_labels.details': 'Details', 'widget_labels.legal_basis': 'Legal basis',
@@ -461,7 +463,7 @@
 
     $('back').addEventListener('click', () => showStep(Step - 1));
     // Changes left unsaved by jumping between steps are saved on the way out, not lost.
-    $('done').addEventListener('click', async () => { if (!Dirty || await saveSettings()) location.href = 'apps.html'; });
+    $('done').addEventListener('click', async () => { if (!Dirty || await saveSettings()) location.href = 'website.html?app=' + encodeURIComponent(APP_ID); });
     $('help-open').addEventListener('click', () => {
         const [key, name] = STEPS[Step];
         $('help-title').textContent = name;
@@ -625,10 +627,10 @@ ${consent.length ? table(['Purpose', 'Your answer: cookie names', 'Your answer: 
         if (!$('not-children').checked) return alert('Tick the declaration to activate the widget.');
         const r = await api('widget', 'activate_widget', { not_directed_at_children: true });
         if (!r.ok) return alert(reason(r));
-        location.href = 'apps.html?activated=' + encodeURIComponent(APP_ID); // done: the list confirms it and links back to the embed code
+        location.href = 'website.html?app=' + encodeURIComponent(APP_ID) + '&done=widget'; // done: the website's page confirms it and links back to the embed code
     });
     $('deactivate').addEventListener('click', async () => {
-        if (!confirm('Deactivate the widget? The website\'s pages will get no banner, and its optional scripts will stay blocked once visitors\' saved choices are a day old.')) return;
+        if (!confirm('Deactivate the widget? The website\'s pages will get no banner from it, and its optional scripts will stay blocked once visitors\' saved choices are a day old. The website\'s own-banner route (its API key) is not changed.')) return;
         const r = await api('widget', 'deactivate_widget');
         if (!r.ok) return alert(reason(r));
         Widget = r.data; renderState(); say('Widget deactivated.');

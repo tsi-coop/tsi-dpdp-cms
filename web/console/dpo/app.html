@@ -422,7 +422,7 @@
     (async () => {
         const r = await api('get_app_link');
         if (!r.ok || r.data.app_type === 'website') {
-            if (r.ok) return location.replace('widget.html?app=' + encodeURIComponent(APP_ID));
+            if (r.ok) return location.replace('website.html?app=' + encodeURIComponent(APP_ID));
             $('load-error').textContent = 'Could not open the App: ' + why(r);
             return $('load-error').classList.remove('hidden');
         }

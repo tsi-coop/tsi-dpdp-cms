@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.tsicoop.dpdpcms.ces.CESService;
 import org.tsicoop.dpdpcms.framework.*;
+import org.tsicoop.dpdpcms.util.AppActivation;
 import org.tsicoop.dpdpcms.util.CaptureMechanism;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.VisitorRetention;
@@ -216,6 +217,49 @@ class WidgetDbTest {
     }
 
     // ---- the DPO's side ----
+
+    // ---- a website uses the widget, its own banner, or both: each is switched on and off on its own ----
+
+    @Test
+    void aWebsiteSwitchesBetweenTheWidgetAndItsOwnBannerAtWill() throws Exception {
+        Site s = new Site();
+        sql("UPDATE apps SET dpo_activation = 'NOT_ACTIVATED' WHERE id = ?", s.app);
+        String key = s.key.key.toString();
+        JSONObject on = body("_func", "activate_app", "app_id", s.app.toString()), off = body("_func", "deactivate_app", "app_id", s.app.toString());
+        JSONObject widgetOn = body("_func", "activate_widget", "app_id", s.app.toString(), "not_directed_at_children", true), widgetOff = body("_func", "deactivate_widget", "app_id", s.app.toString());
+        Browser b = new Browser(s);
+
+        // nothing is on yet
+        assertTrue(AppActivation.refusal(AppActivation.stateForKey(key), "record_consent") != null);
+        assertTrue(b.get("get_config").status != 200);
+
+        // own banner only: a website can be activated without any widget setup
+        ok(403, app(on, staff(new Org().dpo)));
+        ok(403, app(on, staff(operator("OPERATOR", s.org.id))));
+        ok(200, app(on, staff(s.org.dpo)));
+        assertEquals("ACTIVE", AppActivation.stateForKey(key));
+        assertTrue(b.get("get_config").status != 200, "the widget stays off");
+
+        // add the widget: the key is untouched
+        ok(200, widget(widgetOn, staff(s.org.dpo)));
+        assertEquals("ACTIVE", AppActivation.stateForKey(key));
+        assertEquals(200, b.get("get_config").status);
+
+        // switch the own banner off: the widget goes on working
+        ok(200, app(off, staff(s.org.dpo)));
+        assertTrue(AppActivation.refusal(AppActivation.stateForKey(key), "record_consent") != null);
+        assertEquals(200, b.get("get_config").status);
+
+        // widget only: activating it does not give the key a go-ahead; switching it off keeps a go-ahead already given
+        ok(200, widget(widgetOff, staff(s.org.dpo)));
+        assertEquals("DEACTIVATED", AppActivation.stateForKey(key));
+        ok(200, widget(widgetOn, staff(s.org.dpo)));
+        assertEquals("DEACTIVATED", AppActivation.stateForKey(key), "the widget does not reactivate the key");
+        ok(200, app(on, staff(s.org.dpo)));
+        ok(200, widget(widgetOff, staff(s.org.dpo)));
+        assertEquals("ACTIVE", AppActivation.stateForKey(key), "moving to the own banner leaves its key active");
+        assertTrue(b.get("get_config").status != 200);
+    }
 
     @Test
     void theDpoSetsUpAndActivatesTheWidgetOfTheirOwnWebsiteOnly() throws Exception {

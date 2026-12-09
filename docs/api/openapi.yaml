@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: TSI DPDP CMS Client API
-  version: "1.1.0"
+  version: "1.2.0"
   description: |
     The client API for Data Fiduciaries and Data Processors integrating consent
     capture, processing validation, the rights/dashboard, grievances,
@@ -60,6 +60,21 @@ info:
     `jurisdiction`; two functions whose own 400 error message
     names the wrong field). Where source and guide disagree, source wins
     and the guide should be treated as needing a follow-up correction.
+
+    **v0.6.2 additions (API 1.2.0):** the hosted website widget's public path
+    `/api/v1/widget/{app_id}` (below; no key, website Apps only). The DPO must
+    **activate an App** before its key works: until then every client call
+    returns `403` ("The DPO has not activated this App yet."); once an App is
+    deactivated, `record_consent`, `record_parent_consent` and `link_user` are
+    refused while reads, withdrawals, erasure and purge functions still work.
+    `record_consent` returns `409` when the ID holds a current "yes" under
+    another active policy; `link_user` returns `409` when the anonymous ID and
+    the account hold consent under different policies. A purpose with
+    `legal_basis_type` other than `consent` takes no choice, and
+    `validate_consent` returns `consent_granted: false` with
+    `reason: NOT_CONSENT_BASED`. `get_active_consent` called with an App key
+    also returns `reconsent`. Details and examples:
+    [System Integration Guide](../guides/system-integration-guide.md).
   license:
     name: Apache-2.0
     url: https://www.apache.org/licenses/LICENSE-2.0
@@ -91,6 +106,8 @@ tags:
     description: Access and correction requests (DPDP s.11, s.12) and nominations (s.14).
   - name: Purpose
     description: Purposes the DPO has closed (no new consent can be granted for them).
+  - name: Widget
+    description: The hosted website consent widget's public path (v0.6.2). No API key.
 
 paths:
   /policy:
@@ -572,6 +589,81 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 
+  /widget/{app_id}:
+    servers:
+      - url: "{baseUrl}/api/v1"
+        variables:
+          baseUrl:
+            default: http://localhost:8080
+            description: Base URL of your TSI DPDP CMS deployment.
+    post:
+      tags: [Widget]
+      summary: Hosted widget (get_config / record_consent / get_consent)
+      description: |
+        Called by the hosted widget script (`/widget/v1/consent.js`) from a
+        visitor's browser; it needs **no API key**. It answers only for a
+        website App whose widget the DPO has activated, and only to a page on
+        one of the App's listed web addresses (`Origin` header). The App ID is
+        a public identifier, not a credential. The path never accepts a user
+        ID. Rate-limited per address (set `TRUSTED_PROXY` behind a proxy).
+
+        `get_config` returns the live `online_visitor` policy, branding and
+        cookies to clear. `record_consent` takes `choices`, `policy_version`,
+        `action`, `language` and a fresh `request_id`; the header
+        `X-Widget-Token` is sent after the first save. A switched-off "yes" is
+        a withdrawal and is accepted even on an old `policy_version`.
+        `get_consent` returns the visitor's choices.
+
+        Responses: `401` drop the token and start again; `403` not available
+        for this address, purpose or function; `409` old policy version;
+        `429` slow down. See the System Integration Guide, section
+        *Website consent widget*.
+      operationId: widgetOperation
+      security: []
+      parameters:
+        - { name: app_id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: X-Widget-Token, in: header, required: false, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                _func: { type: string, enum: [get_config, record_consent, get_consent] }
+                language: { type: string }
+                choices:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      purpose_id: { type: string }
+                      granted: { type: boolean }
+                    required: [purpose_id, granted]
+                policy_version: { type: string }
+                action: { type: string, enum: [accept_all, essential_only, preferences] }
+                request_id: { type: string, minLength: 16, maxLength: 64 }
+              required: [_func]
+      responses:
+        "200":
+          description: >-
+            `get_config`: `policy`, `branding`, `cleanup`, and `visitor` when a
+            token is sent. `record_consent`: `choices`, `withdrawn`,
+            `visitor_token`. `get_consent`: `choices`, `policy_version`,
+            `needs_answer`.
+          content:
+            application/json:
+              schema: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: The `policy_version` is not the live one.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429":
+          description: Too many requests from this address.
+
 components:
   securitySchemes:
     apiKeyAuth:
@@ -631,7 +723,8 @@ components:
       description: >-
         The authenticated caller does not have permission for this
         function (e.g. a Principal JWT calling a PURGE-scoped function, or
-        a `_func` not in the client API's whitelist at all).
+        a `_func` not in the client API's whitelist at all), or the DPO has
+        not activated the calling App yet (v0.6.2).
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

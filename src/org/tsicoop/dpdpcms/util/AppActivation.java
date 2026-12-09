@@ -14,7 +14,8 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * The DPO's go-ahead for an App. Until it is given, the App's API key gets nothing. After it is withdrawn the key takes no
+ * The DPO's go-ahead for an App. Until it is given, the App's API key gets nothing. For a website this is the own-banner
+ * (backend) route only: the hosted widget has its own switch, and either may be on or off at any time. After it is withdrawn the key takes no
  * new consent, but everything that serves a person's rights (withdrawal, erasure, purge confirmation, reads) goes on working.
  */
 public final class AppActivation {
@@ -73,9 +74,10 @@ public final class AppActivation {
         }
     }
 
-    /** What stops an App that is not a website being activated. A website is activated from its widget setup. */
+    /** What stops an App being activated. A website needs nothing: it takes no purpose link. */
     public static List<String> problems(UUID appId, UUID fid, String appType) throws SQLException {
         List<String> out = new ArrayList<>();
+        if ("website".equals(appType)) return out;
         if ("walkin_desk".equals(appType)) {
             if (WidgetStore.livePolicy(fid, PersonaRules.OFFLINE_VISITOR) == null)
                 out.add("There is no active policy for the persona 'offline_visitor'. Publish one under Policies.");
@@ -126,7 +128,7 @@ public final class AppActivation {
             pool.cleanup(null, null, conn);
         }
         JSONArray problems = new JSONArray();
-        if (!"website".equals(appType)) problems.addAll(problems(appId, fid, appType));
+        problems.addAll(problems(appId, fid, appType));
         out.put("problems", problems);
         if ("walkin_desk".equals(appType)) {
             WidgetStore.Notice n = WidgetStore.livePolicy(fid, PersonaRules.OFFLINE_VISITOR);
