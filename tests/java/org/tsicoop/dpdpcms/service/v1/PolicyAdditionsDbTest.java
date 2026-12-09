@@ -212,6 +212,51 @@ class PolicyAdditionsDbTest {
         assertEquals(Map.of(), needs(activeConsent(s.app, u)));
     }
 
+    private static JSONObject validate(Site s, String user) throws Exception {
+        Call v = consent(body("_func", "validate_consent", "user_id", user, "fiduciary_id", s.id.toString(), "required_purpose_id", s.at("a")), apiKeyCred(s.app.key));
+        return v.json();
+    }
+    private static String reconsentEvents(UUID f) throws Exception {
+        return scalar("SELECT COUNT(*)::text FROM webhook_deliveries WHERE fiduciary_id = ? AND event_type = 'policy_reconsent_required'", f);
+    }
+
+    @Test
+    void validationSaysWhenTheNoticeHasChangedAndOneEventGoesToTheFiduciary() throws Exception {
+        Site s = new Site();
+        sql("INSERT INTO webhook_configs (fiduciary_id, category, webhook_url, secret_enc, enabled) VALUES (?, 'NOTIFICATION', 'http://127.0.0.1:9/hook', " + DbEncryption.ENCRYPT + ", TRUE)",
+                s.id, "hook-secret", DbEncryption.key());
+        String u = user();
+        ok(201, record(s.app, u, s.p, s.at("a"), true));
+        JSONObject now = validate(s, u);
+        assertEquals(Boolean.TRUE, now.get("consent_granted"));
+        assertEquals(Boolean.FALSE, now.get("reconsent_needed"));
+        assertEquals("1.0", now.get("active_policy_version"));
+
+        s.version("2.0", "DRAFT", "a changed notice");
+        ok(200, s.submit("2.0"));
+        s.activate();
+        PolicyCache.removeAll(s.p);
+        JSONObject after = validate(s, u);
+        assertEquals(Boolean.TRUE, after.get("consent_granted"), "only a signal: the answer stands");
+        assertEquals(Boolean.TRUE, after.get("reconsent_needed"));
+        assertEquals("CHANGED", after.get("reconsent_why"));
+        assertEquals("2.0", after.get("active_policy_version"));
+        assertEquals("1", reconsentEvents(s.id), "one event for the version, not one per principal");
+        String data = scalar("SELECT body FROM webhook_deliveries WHERE fiduciary_id = ? AND event_type = 'policy_reconsent_required'", s.id);
+        assertTrue(data.contains("\"previous_version\":\"1.0\"") && data.contains(s.at("a")), data);
+        assertFalse(data.contains(u), "no principal is named in it");
+
+        ok(201, record(s.app, u, s.p, s.at("a"), true));
+        assertEquals(Boolean.FALSE, validate(s, u).get("reconsent_needed"));
+
+        s.version("3.0", "DRAFT", "a changed notice");                    // nothing changes for anyone: no event
+        ok(200, s.submit("3.0"));
+        s.activate();
+        PolicyCache.removeAll(s.p);
+        assertEquals("1", reconsentEvents(s.id));
+        assertEquals(Boolean.FALSE, validate(s, u).get("reconsent_needed"));
+    }
+
     @Test
     void aCallerCannotSayWhichVersionAChoiceWasGivenUnder() throws Exception {
         Site s = new Site();

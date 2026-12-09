@@ -22,6 +22,9 @@ public final class ReconsentRules {
         public Version(JSONObject content, Instant wentLive, boolean askEveryoneAgain, String reason) {
             this.content = content; this.wentLive = wentLive; this.askEveryoneAgain = askEveryoneAgain; this.reason = reason;
         }
+        public java.time.Instant wentLive() { return wentLive; }
+        public boolean askEveryoneAgain() { return askEveryoneAgain; }
+        public String reason() { return reason; }
     }
 
     /**

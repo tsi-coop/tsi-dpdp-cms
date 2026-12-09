@@ -876,6 +876,14 @@ public class Ropa implements Action {
                 if (activated > 0) {
                     new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE,
                             fiduciaryId, "POLICY_ACTIVATED_BY_DPO", "policy:" + policyId);
+                    // One signed event to the fiduciary when the new version asks anyone to answer again; the fiduciary's own
+                    // systems decide how to reach its principals (the CMS holds no contact details for them).
+                    try {
+                        JSONObject again = org.tsicoop.dpdpcms.util.ReconsentStore.onActivation(fiduciaryId, policyId);
+                        if (again != null) org.tsicoop.dpdpcms.framework.WebhookDispatcher.dispatch(fiduciaryId.toString(), "NOTIFICATION", "policy_reconsent_required", again);
+                    } catch (Exception ex) {
+                        System.err.println("Re-consent event not sent for " + policyId + ": " + ex.getMessage());
+                    }
                 }
             }
         } catch (Exception e) {

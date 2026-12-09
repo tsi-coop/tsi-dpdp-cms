@@ -204,6 +204,10 @@ Each purpose in a policy may say what it rests on: `"legal_basis_type": "consent
 
 ### Knowing when to ask again
 
+![Re-consent process](../images/reconsent-process.png)
+
+The diagram shows the whole flow: the DPO activates a version, the CMS sends one webhook, and your application asks again, using `get_active_consent` (and `validate_consent` before processing). Source: [`reconsent-process.svg`](../images/reconsent-process.svg).
+
 With an App key, `get_active_consent` adds `reconsent` to the record:
 
 ```json
@@ -216,6 +220,16 @@ With an App key, `get_active_consent` adds `reconsent` to the record:
 Ask only about the purposes listed, and only when the list is not empty. `why` is `NOT_ANSWERED` (no choice yet), `CHANGED` (the purpose differs, in some language, from the version answered) or `ASK_EVERYONE_AGAIN` (the DPO asked for it; `ask_again_reason` says why). Recording a choice for a purpose answers it. Until then, do not start processing for a purpose that is new or changed; one listed as `ASK_EVERYONE_AGAIN` is unchanged and may continue. `validate_consent` does not apply this for you.
 
 * A `404` means there is no record: every consent purpose needs an answer.
+
+`validate_consent` carries the same signal for the purpose you ask about, when the principal has a consent record:
+
+```json
+{ "success": true, "consent_granted": true, "reconsent_needed": true, "reconsent_why": "CHANGED", "active_policy_version": "2.0" }
+```
+
+It is only a signal. `consent_granted` still reports the answer the principal gave, so processing is not blocked; showing the consent form again is your application's job. `reconsent_why` and `ask_again_reason` appear only when `reconsent_needed` is `true`.
+
+**One webhook per new version.** When a policy version that asks anyone to answer again goes live, the CMS sends your `NOTIFICATION` webhook a single `policy_reconsent_required` event (see the [Webhook Integration Guide](webhook-integration-guide.md)). It names the policy, the version and the purposes, never a principal: the CMS holds no contact details, so you decide how to reach your principals.
 * Pass `policy_id` if your users can hold consent under more than one policy. `reconsent` is left out when the record returned is not for one of a linked App's policies.
 
 ### Apps linked to purposes

@@ -70,9 +70,6 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: No re-consent support when a notice changes: no `reconsent_needed` signal and no view of principals on an
-  older version. Includes notifying principals once the new version is active, marking a version as needing
-  re-consent, and optional enforcement, off by default
 - 🔴 **Baseline**: Legitimate uses (s.7) have no first-class register; processing is handled as consent-based
 - 🔴 **Baseline**: No flag or block for tracking, behavioural monitoring or targeted advertising aimed at children
 - 🔴 **Baseline**: The policy schema does not require the withdrawal route or complaint-to-Board statement
@@ -103,12 +100,12 @@ evidence, or be unable to run it safely.
   [System Integration Guide](../guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode))
 - Delete anonymous website visitors after a DPO-set period without activity (at least 365 days; off by default)
 - Ask everyone again for a new policy version, with a reason; `get_active_consent` with an App key returns
-  `reconsent`
+  `reconsent`, `validate_consent` returns `reconsent_needed`, and the fiduciary's webhook gets one
+  `policy_reconsent_required` event per version (the fiduciary asks its principals again)
 - Link an App (not a website) to a policy and chosen purposes, so it reads and records only those
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: `validate_consent` does not say that a newer policy version is active (part of re-consent)
 - 🔴 **Baseline**: `consent_records` is append-only by convention, not by database rule
 - 🔵 **Later**: The widget serves anonymous visitors only: no rights requests, grievances, sign-in or
   children's consent from it, and no cookie scanning
@@ -265,11 +262,12 @@ Cross-cutting items that do not belong to one feature area.
 
 ### Features
 
-- Website Consent Widget: built in 0.6.2 (see the [design note](../plan/website-consent-widget.md)). Cookie scanning follows
+- Website Consent Widget: built in 0.6.2 (see the [System Integration Guide](../guides/system-integration-guide.md#website-consent-widget)). Cookie scanning follows
   later. The Google Tag Manager bridge (Consent Mode adapter and template) is built in 0.6.2, with the adapter route
   tested against a real container (see the [System Integration Guide](../guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode))
-- Re-consent when a notice changes (P1): partly built in 0.6.2 (`reconsent`, ask everyone again). Remaining: a
-  version signal on `validate_consent` and a DPO count of principals on older versions
+- Re-consent when a notice changes (P1): built in 0.6.2 as signals (`reconsent`, `reconsent_needed`, one webhook event
+  per version, ask everyone again). Asking principals again, and enforcement, are the fiduciary's. Not built: a DPO
+  count of principals on older versions
 - Retention-policy editor with an audit-log floor (P1, after D1)
 - Legitimate-use register: partly built in 0.6.2 (`legal_basis_type`). Remaining: require the type in the policy
   schema

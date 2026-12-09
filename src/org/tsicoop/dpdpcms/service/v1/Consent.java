@@ -728,6 +728,25 @@ public class Consent implements Action {
                             result.put("message", "This purpose does not rest on consent, so consent for it is never reported as granted.");
                         }
 
+                        // Tells the caller that the notice has changed since this answer, so it should ask again. Only a signal: the
+                        // answer above stands until the principal gives a new one.
+                        try {
+                            JSONObject again = ReconsentStore.forRecord(UUID.fromString(fiduciaryId), capturedPolicyId, granularConsents,
+                                    capturedPolicyVersion, java.util.Collections.singletonList(requiredPurposeId), getClosedPurposes(UUID.fromString(fiduciaryId)));
+                            if (again != null) {
+                                JSONArray needs = (JSONArray) again.get("needs_answer");
+                                boolean needed = !needs.isEmpty();
+                                result.put("reconsent_needed", needed);
+                                result.put("active_policy_version", again.get("active_policy_version"));
+                                if (needed) {
+                                    result.put("reconsent_why", ((JSONObject) needs.get(0)).get("why"));
+                                    if (again.get("ask_again_reason") != null) result.put("ask_again_reason", again.get("ask_again_reason"));
+                                }
+                            }
+                        } catch (SQLException e) {
+                            System.err.println("validate_consent: re-consent check skipped: " + e.getMessage());
+                        }
+
                         if (Boolean.TRUE.equals(granted)) {
                             result.put("success", true);
                             result.put("consent_granted", true);

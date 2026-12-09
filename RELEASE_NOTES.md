@@ -36,7 +36,7 @@ Sites that load tags through Google Tag Manager can now have those tags wait for
 - **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.
 - **Sample policies** now carry the type. If you load a new version of one, stop gating processing on `validate_consent` for its legitimate-use and legal-obligation purposes.
 - **Ask everyone again:** when submitting a version the DPO can ask everyone again, with a reason.
-- **What needs an answer:** `get_active_consent` called with an App key now returns `reconsent`.
+- **What needs an answer:** `get_active_consent` called with an App key now returns `reconsent`. `validate_consent` returns `reconsent_needed` (with `reconsent_why`) for the purpose asked about: a signal only, `consent_granted` is unchanged. When a version that asks anyone to answer again goes live, the fiduciary's `NOTIFICATION` webhook receives one `policy_reconsent_required` event (no principal is named); asking principals again is the fiduciary's job.
 - **Widget labels:** policies may carry `widget_labels` per language, ahead of the hosted widget.
 - **Wallet fix:** "Provide Consent" could not load a policy's purposes; it now does.
 

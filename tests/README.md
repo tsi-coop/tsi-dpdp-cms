@@ -361,6 +361,11 @@ mvn test
 ```
 
 - Pure unit tests (`PolicyCacheTest`, `AuditChainTest`) need nothing else.
+- `lifecycle-reconsent-check.sh` is a quick end-to-end check over HTTP of the consent lifecycle with re-consent (give, validate,
+  a changed version goes live, `reconsent_needed`, answer again, withdraw, erase, and the compliance run that raises the
+  purge requests). It needs a TEST instance, an App key with
+  READ, WRITE and PURGE scopes, an ACTIVE policy and `psql` access to the instance's database; it takes about three minutes
+  (it waits for the 30 s policy cache and for the scheduler, which polls every 2 minutes). The header of the script lists the settings.
 - `AuditLedgerDbTest` and `OperatorMfaDbTest` need Postgres with `db/*.sql` applied and are **skipped**
   unless these are set: `POSTGRES_HOST` (e.g. `jdbc:postgresql://localhost:5432`), `POSTGRES_DB`,
   `POSTGRES_USER`, `POSTGRES_PASSWD`, `TSI_DPDP_CMS_ENV=local`, `TSI_LOOKUP_SALT`, and

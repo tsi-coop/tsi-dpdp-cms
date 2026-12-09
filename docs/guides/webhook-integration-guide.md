@@ -96,6 +96,7 @@ signing secret, configured independently.
 | Category | `event_type` | Fires when |
 |---|---|---|
 | `NOTIFICATION` | `notification_created` | Any notification is created (consent, withdrawal, erasure, purge, grievance, breach, expiry; see notification types below) |
+| `NOTIFICATION` | `policy_reconsent_required` | A policy version goes live that asks principals to answer again: a purpose was added or changed, or the DPO chose "ask everyone again". Sent once per version, not per principal |
 | `PURGE` | `purge_request_created` | A purge request is created |
 | `PURGE` | `purge_request_status_updated` | A purge request's status changes (e.g. completed, cancelled, legal hold applied) |
 | `OTP` | `principal_otp_requested` | An OTP is generated for Rights Management App login (only fires when OTP mode is Email or Mobile, not Dummy) |
@@ -174,6 +175,27 @@ Every event is wrapped in the same outer shape:
 
 `messages` reflects the DPO-configured message bundle for that fiduciary and
 notification type, and may be `null` if none is configured.
+
+### Example: `policy_reconsent_required`
+
+Sent on the `NOTIFICATION` webhook, once, when the version goes live. It names no principal. Use `get_active_consent` or `validate_consent` (`reconsent_needed`) to learn who still needs to answer, and ask them yourself.
+
+```json
+{
+  "event_type": "policy_reconsent_required",
+  "fiduciary_id": "8f2c1a90-1234-4a11-9e00-abcdef123456",
+  "timestamp": "2026-08-15T09:12:03.512Z",
+  "data": {
+    "policy_id": "pol-web",
+    "policy_version": "2.0",
+    "previous_version": "1.0",
+    "ask_everyone_again": false,
+    "purposes": [ { "purpose_id": "purpose_analytics", "why": "CHANGED" } ]
+  }
+}
+```
+
+`ask_again_reason` is added when the DPO gave one. `why` is `NOT_ANSWERED` (a new purpose), `CHANGED` or `ASK_EVERYONE_AGAIN`.
 
 ### Example: `purge_request_created`
 

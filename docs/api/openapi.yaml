@@ -73,7 +73,11 @@ info:
     `legal_basis_type` other than `consent` takes no choice, and
     `validate_consent` returns `consent_granted: false` with
     `reason: NOT_CONSENT_BASED`. `get_active_consent` called with an App key
-    also returns `reconsent`. **Google Consent Mode:** the widget's `get_config`
+    also returns `reconsent`, and `validate_consent` returns `reconsent_needed`
+    for the purpose asked about (a signal only). When a version that asks
+    anyone to answer again goes live, the fiduciary's NOTIFICATION webhook
+    receives one `policy_reconsent_required` event (see the Webhook Integration
+    Guide). **Google Consent Mode:** the widget's `get_config`
     returns `integrations` (the DPO's mapping of purposes to Google's consent
     types), and the CMS serves an optional adapter script and a Google Tag
     Manager template (below, tag Widget). Details and examples:
@@ -1250,6 +1254,20 @@ components:
         success: { type: boolean }
         consent_granted: { type: boolean }
         message: { type: string }
+        reconsent_needed:
+          type: boolean
+          description: >-
+            Present when the principal has a consent record. `true` when the
+            policy's active version has changed this purpose, or asks everyone
+            again, since the version the principal answered. A signal only:
+            `consent_granted` is unchanged, and showing the consent form again
+            is the caller's job.
+        reconsent_why:
+          type: string
+          enum: [NOT_ANSWERED, CHANGED, ASK_EVERYONE_AGAIN]
+          description: Present when `reconsent_needed` is true.
+        ask_again_reason: { type: string, description: "The DPO's reason, when the version asks everyone again." }
+        active_policy_version: { type: string, description: "The policy's live version, with `reconsent_needed`." }
         reason:
           type: string
           enum: [GUARDIAN_VERIFICATION_PENDING]
