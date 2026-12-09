@@ -63,7 +63,7 @@ Follow the Guided Journey:
 
 1. System Setup: Open `/console/setup/init.html`, enter the `TSI_BOOTSTRAP_TOKEN` value from step 2 as the Setup Token, and configure your master admin credentials.
 
-2. Fiduciary Provisioning: Onboard your Fiduciaries, register Apps, and publish Multilingual Data Policies. Since v0.6.2 the DPO must also activate each App (and set up its widget, for a website) before its API key works; the video predates this step. [Watch Video](https://youtu.be/216gZPlokuM)
+2. Fiduciary Provisioning: Onboard your Fiduciaries, register Apps, and publish Multilingual Data Policies. Since v0.6.2 the DPO must also activate each App before its API key works (a website can instead, or as well, use the hosted widget, set up under Apps -> Manage); the video predates this step. [Watch Video](https://youtu.be/216gZPlokuM)
 
 3. ROPA Definition and Policy Creation: Define Records of Processing Activities for every data processing purpose, validate DPO accountability fields, and generate compliance reports. [Watch Video](https://youtu.be/O_yhxu2o4Mc)
 

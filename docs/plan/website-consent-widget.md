@@ -3,6 +3,8 @@
 Status: design with implementation plan, 5 December 2026. Requested by partners. Step 1 targets 0.6.x, the rest
 0.7. **Steps 1 to 8 are built** (each step in section 14 says how it differs); step 9, the release, is not done.
 
+**Changed on 9 December 2026.** A website has two separate switches, the widget and its own banner (the App's API key, gated by DPO activation). **Apps -> Manage** (`dpo/website.html`) is the first screen offering both; activating the widget no longer activates the App, and deactivating it no longer deactivates the App. Where this note says the widget page is opened from App Purposes or that widget activation switches the App on, read it as this.
+
 **Changed on 7 December 2026.** This supersedes the text below wherever they differ:
 
 - `online_visitor` and `offline_visitor` are built-in personas, each with at most one live policy of its own (`db/35`
@@ -829,8 +831,8 @@ API by hand.
 
 **Built** (5 December 2026). No database script. Differences and additions:
 
-- The page is `web/console/dpo/widget.html`, opened from a website App on **App Purposes**, which now shows each
-  widget's status. Settings are saved together; links and pairs are still edited on App Purposes and shown here.
+- The page is `web/console/dpo/widget.html`, opened from **Apps -> Manage** (see the 9 December change at the top; it was first opened from **App Purposes**, which shows each
+  widget's status). Settings are saved together; links and pairs are still edited on App Purposes and shown here.
 - Preview: a new function, `preview_widget` (`widget:read`), returns what a browser would be given for unsaved
   settings. The page shows it with `consent.js` in `data-preview` mode, in a sandboxed frame with no origin. In that
   mode the script makes no call to the CMS and keeps nothing; on a page that has an origin the tag does nothing.

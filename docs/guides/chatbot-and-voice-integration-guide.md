@@ -15,7 +15,7 @@ It doesn't cover endpoint-level request and response detail, authentication, or 
 
 ## 2. Chatbot Integration
 
-The chatbot backend acts as an authenticated client application to TSI DPDP CMS (using an App's `X-API-Key` / `X-API-Secret`, held on the backend only, never in the chat widget). The chatbot never stores consent locally; it queries the CMS before processing data or executing tools.
+The chatbot backend acts as an authenticated client application to TSI DPDP CMS (using an App's `X-API-Key` / `X-API-Secret`, held on the backend only, never in the chat widget). The DPO must activate the App in the console before its key works; until then calls get `403`. The chatbot never stores consent locally; it queries the CMS before processing data or executing tools.
 
 ![Chatbot Integration Architecture](../images/chatbot-integration-architecture.png)
 

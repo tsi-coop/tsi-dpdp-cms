@@ -42,7 +42,7 @@ reconciliation path for anything a webhook delivery would otherwise drop.
 
 This gets both polls working with `curl`. The sections after it are the full reference.
 
-**Step 1: Get an API key and secret.** An ADMIN creates one for your App in the console (**API Keys**). Choose the scopes you need: `READ` for `list_notifications`, `WRITE` for `mark_notification_read`, `PURGE` for the purge calls. The console shows the secret once, so copy it then. Put the values in your shell:
+**Step 1: Get an API key and secret.** An ADMIN creates one for your App in the console (**API Keys**). Choose the scopes you need: `READ` for `list_notifications`, `WRITE` for `mark_notification_read`, `PURGE` for the purge calls. The console shows the secret once, so copy it then. Until the DPO activates the App (**Apps**), calls with the key are refused with `403` ([System Integration Guide](system-integration-guide.md#the-dpo-activates-your-app-first)). Put the values in your shell:
 
 ```bash
 export BASE_URL=http://localhost:8080

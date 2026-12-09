@@ -310,7 +310,7 @@ CMS_URL=http://localhost:8080 SITE_URL=http://localhost:3555 APP_ID=<uuid> node 
 
 `console-widget-walkthrough.mjs` takes a new website from App creation to a working snippet using only the console
 screens, in headless Chrome: the Admin creates and edits the App, the DPO goes through the setup wizard step by step (notice, website details and the web team questionnaire, languages, retention), previews (checking that nothing is
-recorded), saves, activates and deactivates, the example site is started with the new App, and the DPO and Operator
+recorded), saves, activates and deactivates, and switches the website between the widget and its own banner from the first screen (**Apps -> Manage**), the example site is started with the new App, and the DPO and Operator
 dashboards are checked. The variables and test data it expects are at the top of the file.
 
 ## Widget API Refusals

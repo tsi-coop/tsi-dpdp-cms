@@ -75,7 +75,7 @@ if __name__ == "__main__":
     if not CMS and not APP_ID:
         CMS, APP_ID = embed_from_index()       # no env needed: use the embed code pasted into index.html
     if not re.fullmatch(r"https?://[^\s\"'<>;]+", CMS) or not re.fullmatch(r"[0-9a-fA-F-]{36}", APP_ID):
-        sys.exit("No embed code found. Paste the embed code from the console (DPO -> Apps -> Set up widget -> Activate -> Embed code)\n"
+        sys.exit("No embed code found. Paste the embed code from the console (DPO -> Apps -> Manage -> Set up widget -> Activate -> Embed code)\n"
                  "over the <script> line in index.html and privacy.html, then run this again. Or set CMS_URL and APP_ID.")
     print(f"Example website on http://localhost:{PORT}  (CMS: {CMS}, App: {APP_ID})")
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

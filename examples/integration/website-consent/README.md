@@ -28,6 +28,8 @@ widget hosted by the CMS (anonymous visitors only so far).
 
 ```bash
 # Needs a published policy and an App API key with READ + WRITE scopes.
+# The DPO must first activate the App's own banner (Apps -> Manage -> Own banner);
+# until then the CMS answers 403 to this key.
 CMS_BASE_URL=http://localhost:8080 \
 CMS_API_KEY=<uuid> CMS_API_SECRET=<secret> \
 POLICY_ID=<published policy id> \
