@@ -4,7 +4,7 @@ An open-source consent management system compliant with India's DPDP Act, 2023.
 
 ## Who It Is For
 
-TSI DPDP CMS serves two categories of adopters. Both deployment modes are described in Section 1 (Introduction and positioning) of the [System Design document](https://github.com/tsi-coop/tsi-dpdp-cms/blob/main/docs/design/TSI%20DPDP%20Consent%20Management%20System%20-%20System%20Design5.pdf).
+TSI DPDP CMS serves two categories of adopters.
 
 - **Data Fiduciaries**, who can self-host the solution to manage consents of their data principals
 - **Platform Providers**, who can deploy the solution in multi-tenant (aggregator) mode to offer consent management as a service to one or more data fiduciaries, each as an isolated tenant
