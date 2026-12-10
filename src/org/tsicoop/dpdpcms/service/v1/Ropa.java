@@ -3,6 +3,7 @@ package org.tsicoop.dpdpcms.service.v1;
 import org.tsicoop.dpdpcms.framework.*;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.AppVersion;
+import org.tsicoop.dpdpcms.util.LegalBasis;
 import org.tsicoop.dpdpcms.util.PolicyCache;
 import org.tsicoop.dpdpcms.util.PolicyVersion;
 import org.tsicoop.dpdpcms.util.RopaDeriver;
@@ -272,6 +273,13 @@ public class Ropa implements Action {
         if (rejectIfNotOwnFiduciary(fiduciaryId, req, res)) return;
 
         JSONArray entries = listEntriesWithConsentCount(fiduciaryId);
+        // The same legal-basis filter as the list: "not_consent" exports the legitimate-use register.
+        String basis = (String) input.get("legal_basis");
+        if (basis != null && !basis.isEmpty()) {
+            entries.removeIf(o -> "not_consent".equals(basis)
+                    ? "consent".equals(((JSONObject) o).get("legal_basis"))
+                    : !basis.equals(((JSONObject) o).get("legal_basis")));
+        }
 
         res.setContentType("text/csv; charset=UTF-8");
         res.setHeader("Content-Disposition", "attachment; filename=\"ropa_export.csv\"");
@@ -280,7 +288,7 @@ public class Ropa implements Action {
         StringWriter sw = new StringWriter();
         CsvWriter csv = new CsvWriter(sw, ',');
         csv.writeRecord(new String[]{
-            "ID", "Activity Name", "Purpose", "Legal Basis", "Data Categories",
+            "ID", "Activity Name", "Purpose", "Legal Basis", "S.7 Clause", "Basis Justification", "Data Categories",
             "Data Subject Categories", "Retention Period Days", "Retention Start Event",
             "Processors", "Cross Border Transfers", "Security Measures",
             "Status", "Version", "Created At", "Active Consent Count", "Withdrawn Consent Count"
@@ -290,6 +298,7 @@ public class Ropa implements Action {
             JSONObject e = (JSONObject) obj;
             csv.writeRecord(new String[]{
                 s(e, "id"), s(e, "activity_name"), s(e, "purpose"), s(e, "legal_basis"),
+                s(e, "s7_clause"), s(e, "basis_justification"),
                 s(e, "data_categories"), s(e, "data_subject_categories"),
                 e.get("retention_period_days") != null ? e.get("retention_period_days").toString() : "",
                 s(e, "retention_start_event"), s(e, "processors"), s(e, "cross_border_transfers"),
@@ -395,6 +404,8 @@ public class Ropa implements Action {
         appendIfPresent(sql, params, input, "activity_name",           false);
         appendIfPresent(sql, params, input, "purpose",                  false);
         appendIfPresent(sql, params, input, "legal_basis",              false);
+        appendIfPresent(sql, params, input, "s7_clause",                false);
+        appendIfPresent(sql, params, input, "basis_justification",      false);
         appendIfPresent(sql, params, input, "data_categories",          true);
         appendIfPresent(sql, params, input, "data_subject_categories",  true);
         appendIfPresent(sql, params, input, "processors",               true);
@@ -502,7 +513,7 @@ public class Ropa implements Action {
         String sql = "SELECT id, fiduciary_id, app_id, activity_name, purpose, legal_basis, " +
                 "data_categories, data_subject_categories, retention_period_days, retention_start_event, " +
                 "processors, cross_border_transfers, security_measures, dpo_id, linked_policy_ids, " +
-                "source_purpose_id, status, version, created_at, updated_at FROM ropa_entries WHERE id = ?";
+                "source_purpose_id, status, version, created_at, updated_at, s7_clause, basis_justification FROM ropa_entries WHERE id = ?";
 
         PoolDB pool = new PoolDB();
         Connection conn = null;
@@ -525,7 +536,7 @@ public class Ropa implements Action {
                 "SELECT r.id, r.fiduciary_id, r.app_id, r.activity_name, r.purpose, r.legal_basis, " +
                 "r.data_categories, r.data_subject_categories, r.retention_period_days, r.retention_start_event, " +
                 "r.processors, r.cross_border_transfers, r.security_measures, r.dpo_id, r.linked_policy_ids, " +
-                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, " +
+                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, r.s7_clause, r.basis_justification, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = TRUE) AS consent_count, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = FALSE) AS inactive_consent_count " +
                 "FROM ropa_entries r " +
@@ -544,7 +555,9 @@ public class Ropa implements Action {
             sql.append(" AND r.status = ?");
             params.add(statusFilter);
         }
-        if (legalBasisFilter != null && !legalBasisFilter.isEmpty()) {
+        if ("not_consent".equals(legalBasisFilter)) {
+            sql.append(" AND r.legal_basis <> 'consent'"); // the legitimate-use register
+        } else if (legalBasisFilter != null && !legalBasisFilter.isEmpty()) {
             sql.append(" AND r.legal_basis = ?");
             params.add(legalBasisFilter);
         }
@@ -630,6 +643,8 @@ public class Ropa implements Action {
         e.put("version",                rs.getLong("version"));
         e.put("created_at",             rs.getTimestamp("created_at").toInstant().toString());
         e.put("updated_at",             rs.getTimestamp("updated_at").toInstant().toString());
+        e.put("s7_clause",              rs.getString("s7_clause"));
+        e.put("basis_justification",    rs.getString("basis_justification"));
         return e;
     }
 
@@ -661,7 +676,7 @@ public class Ropa implements Action {
         String sql = "SELECT r.id, r.fiduciary_id, r.app_id, r.activity_name, r.purpose, r.legal_basis, " +
                 "r.data_categories, r.data_subject_categories, r.retention_period_days, r.retention_start_event, " +
                 "r.processors, r.cross_border_transfers, r.security_measures, r.dpo_id, r.linked_policy_ids, " +
-                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, " +
+                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, r.s7_clause, r.basis_justification, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = TRUE) AS consent_count, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = FALSE) AS inactive_consent_count " +
                 "FROM ropa_entries r " +
@@ -796,6 +811,32 @@ public class Ropa implements Action {
         return ids;
     }
 
+    /** The purposes whose legal basis changes when {@code newest} replaces the live version; empty when nothing is live yet. */
+    private static List<String> basisChanges(Connection conn, String policyId, UUID fiduciaryId, String newest) {
+        Savepoint sp = null; // a failed read must not abort the activation's transaction
+        try { sp = conn.setSavepoint(); } catch (SQLException ignored) {}
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT status, policy_content FROM consent_policies WHERE id = ? AND fiduciary_id = ? " +
+                "AND ((status = 'ACTIVE') OR (status = 'UNDER_REVIEW' AND version = ?)) ORDER BY created_at DESC")) {
+            ps.setString(1, policyId); ps.setObject(2, fiduciaryId); ps.setString(3, newest);
+            JSONObject live = null, next = null;
+            try (ResultSet r = ps.executeQuery()) {
+                while (r.next()) {
+                    JSONObject content = (JSONObject) new JSONParser().parse(r.getString("policy_content"));
+                    if ("ACTIVE".equals(r.getString("status"))) { if (live == null) live = content; }
+                    else next = content;
+                }
+            }
+            List<String> out = new ArrayList<>();
+            if (live != null && next != null) for (String c : LegalBasis.changes(live, next)) out.add("version " + newest + ", " + c);
+            return out;
+        } catch (Exception e) {
+            if (sp != null) try { conn.rollback(sp); } catch (SQLException ignored) {}
+            System.err.println("Legal basis changes not read for " + policyId + ": " + e.getMessage());
+            return new ArrayList<>();
+        }
+    }
+
     /** @return why a complete policy was not made live, or null */
     String activatePolicyIfComplete(String policyId, UUID fiduciaryId) {
         String countSql = "SELECT COUNT(*) FROM ropa_entries " +
@@ -818,6 +859,7 @@ public class Ropa implements Action {
                 // A new version supersedes the one that is live: archive it as the new one goes live, together.
                 conn.setAutoCommit(false);
                 int archived, activated;
+                List<String> basisChanges = new ArrayList<>();
                 try {
                     // Only the newest version under review goes live; the live one and any older version still under review are superseded.
                     String newest = null;
@@ -834,6 +876,7 @@ public class Ropa implements Action {
                                 fiduciaryId, "POLICY_ACTIVATION_REFUSED", "policy:" + policyId + ", " + refusal.message);
                         return refusal.message;
                     }
+                    if (newest != null) basisChanges = basisChanges(conn, policyId, fiduciaryId, newest);
                     if (newest == null) { archived = 0; activated = 0; }
                     else {
                         // "Ask everyone again" chosen for a version that this one overtakes before it went live still applies.
@@ -876,6 +919,11 @@ public class Ropa implements Action {
                 if (activated > 0) {
                     new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE,
                             fiduciaryId, "POLICY_ACTIVATED_BY_DPO", "policy:" + policyId);
+                    // One event for each purpose whose legal basis (type or s.7 clause) differs from the version it replaces.
+                    for (String change : basisChanges) {
+                        new Audit().logEventAsync("DPO", fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE,
+                                fiduciaryId, "LEGAL_BASIS_CHANGED", "policy:" + policyId + ", " + change);
+                    }
                     // One signed event to the fiduciary when the new version asks anyone to answer again; the fiduciary's own
                     // systems decide how to reach its principals (the CMS holds no contact details for them).
                     try {

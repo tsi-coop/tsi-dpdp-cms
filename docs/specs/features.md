@@ -61,6 +61,10 @@ evidence, or be unable to run it safely.
   `online_visitor` and `offline_visitor` built in
 - Mark a purpose's `legal_basis_type` (consent, legitimate use or legal obligation); purposes not based on
   consent are shown for information and take no choice
+- A purpose not based on consent names its DPDP Act s.7 clause (`legitimate_use_clause`, 7(a) to 7(i)) and says why
+  (`legitimate_use_justification`). A new version is refused if a purpose has no type or a non-consent purpose has no
+  clause; a missing justification is a warning. The RoPA registry carries both, its "Not consent (s.7 register)" filter
+  and CSV are the legitimate-use register, and a change of basis at go-live is audited (`LEGAL_BASIS_CHANGED`)
 - Publish a policy for review; it goes live when its RoPA activities are approved, and the old version is
   archived. Only one version of a policy is live at a time
 - Derive RoPA activities from a policy, check completeness, approve them singly or in bulk, retire them,
@@ -70,7 +74,6 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: Legitimate uses (s.7) have no first-class register; processing is handled as consent-based
 - 🔴 **Baseline**: No flag or block for tracking, behavioural monitoring or targeted advertising aimed at children
 - 🔴 **Baseline**: The policy schema does not require the withdrawal route or complaint-to-Board statement
 - 🔴 **Baseline** (check): Whether principals are shown the DPO contact is not confirmed
@@ -269,8 +272,6 @@ Cross-cutting items that do not belong to one feature area.
   per version, ask everyone again). Asking principals again, and enforcement, are the fiduciary's. Not built: a DPO
   count of principals on older versions
 - Retention-policy editor with an audit-log floor (P1, after D1)
-- Legitimate-use register: partly built in 0.6.2 (`legal_basis_type`). Remaining: require the type in the policy
-  schema
 - Children's tracking and targeted-advertising flag; guardians of persons with disabilities
 - Localised alerts
 - Structured breach fields and separate Board milestones

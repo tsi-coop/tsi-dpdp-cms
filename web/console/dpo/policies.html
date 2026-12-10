@@ -817,6 +817,8 @@
                         statusFilter.value = 'ALL';
                         loadPolicies();
                         await showRopaReviewPanel(savedPolicyId);
+                        // Warnings do not stop the version (e.g. a legitimate use with no justification); show them once it is under review.
+                        if (Array.isArray(data.warnings) && data.warnings.length) alert('Sent for review, with warnings:\n\n• ' + data.warnings.join('\n• '));
                     } else {
                         alert("Publication Error: " + (pubData.message || pubData.error || "Failed to derive ROPA entries."));
                     }

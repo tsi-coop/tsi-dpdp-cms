@@ -2,6 +2,7 @@
    RECORD OF PROCESSING ACTIVITIES (ROPA)
    Prepared under the Digital Personal Data Protection Act, 2023 (India)
    and applicable international data protection frameworks
+   Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
 ================================================================================
 
 ORGANISATION DETAILS
@@ -187,7 +188,8 @@ Personal Data Processed:
 Sensitive Personal Data: None
 
 Legal Basis (DPDP Act 2023):
-  - Section 7 – Legitimate use for platform operation and QoE measurement
+  - Section 6 – Consent, mandatory for the service (purpose_video_streaming).
+    "Platform operation" is not a legitimate use under Section 7.
 
 Legal Basis (GDPR Art 6 – EU visitors):
   - Art. 6(1)(f) – Legitimate interests (platform operation, performance)
@@ -381,8 +383,9 @@ Sensitive Personal Data: None
 Legal Basis (DPDP Act 2023):
   - Section 6 – Consent via explicit opt-in checkbox (pre-ticked boxes not
     used); separate consent per communication type
-  - Transactional emails: Section 7(a) – performance of contract
-    (e.g., subscription receipts, password reset)
+  - Transactional messages (e.g., subscription receipts, password reset)
+    are sent under the consent given for the account and subscription.
+    The DPDP Act has no performance-of-contract ground.
 
 Data Processors:
   - Mailchimp (Intuit Inc.) – email delivery and list management
@@ -424,7 +427,8 @@ Personal Data Processed:
 Sensitive Personal Data: None
 
 Legal Basis (DPDP Act 2023):
-  - Section 7 – Legitimate use for platform operation and security
+  - Section 6 – Consent, mandatory for the service (purpose_analytics).
+    Analytics is not a legitimate use under Section 7.
 
 Legal Basis (GDPR – EU users):
   - Art. 6(1)(f) – Legitimate interests; covered under essential analytics
@@ -515,7 +519,8 @@ Personal Data Processed:
 Sensitive Personal Data: Financial data (treated as sensitive under DPDP Act)
 
 Legal Basis (DPDP Act 2023):
-  - Section 7(a) – Processing necessary for performance of contract
+  - Section 6 – Consent, given when subscribing to Thirai24 Plus
+    (purpose_payments). 7(a) is arguable; confirm with counsel.
 
 Data Processors:
   - Razorpay Software Pvt. Ltd. – payment gateway (PCI-DSS Level 1)
@@ -636,10 +641,10 @@ Sensitive Personal Data: None intentionally collected; IP geolocation may
   reveal approximate location
 
 Legal Basis (DPDP Act 2023):
-  - Section 7(e) – Processing necessary for compliance with law (IT Act 2000,
-    POCSO Act obligations regarding CSAM)
-  - Section 7(g) – Legitimate interest for fraud prevention and platform
-    safety
+  - Section 6 – Consent, mandatory for the service (purpose_fraud_safety).
+    The earlier 7(e) (court orders) and 7(g) (epidemics) do not fit. Where
+    a law requires reporting to the State (IT Act 2000, POCSO Act for CSAM),
+    7(d) may apply for that reporting; confirm with counsel.
 
 Data Processors:
   - AWS WAF & Shield – DDoS and bot mitigation

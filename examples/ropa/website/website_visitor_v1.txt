@@ -24,7 +24,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : website_visitor_v1
-  Legal Basis   : MIXED
+  Legal Basis   : CONSENT (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Essential Website Operation & Security
     - Responding to Your Enquiries
@@ -34,13 +34,24 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_site_essential           Legitimate Use
-  purpose_contact_enquiry          Consent
-  purpose_newsletter               Consent
-  purpose_analytics                Consent
-  purpose_marketing                Consent
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_site_essential
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_contact_enquiry
+    Basis         : CONSENT
+
+  purpose_newsletter
+    Basis         : CONSENT
+
+  purpose_analytics
+    Basis         : CONSENT
+
+  purpose_marketing
+    Basis         : CONSENT
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

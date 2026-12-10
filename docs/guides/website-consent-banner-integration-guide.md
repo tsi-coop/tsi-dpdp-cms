@@ -71,7 +71,7 @@ It defines these purposes:
 
 | Purpose id | Basis | Mandatory | Typical use |
 |---|---|---|---|
-| `purpose_site_essential` | Legitimate Use | yes | Essential cookies, logs, security |
+| `purpose_site_essential` | Consent | yes | Essential cookies, logs, security |
 | `purpose_contact_enquiry` | Consent | no | Contact / support form |
 | `purpose_newsletter` | Consent | no | Newsletter subscription |
 | `purpose_analytics` | Consent | no | Analytics cookies |
@@ -140,9 +140,9 @@ Two rules matter:
 
 - The purpose ids on your pages (in Step 4) must match the published policy **exactly**.
 - Use `purpose_site_essential` only for processing that is genuinely necessary. The banner offers no switch for it, so never put analytics or ads under it.
-- Say what each purpose rests on with `legal_basis_type`: `consent` (the default), `legitimate_use` or `legal_obligation`. A purpose not based on consent, like `purpose_site_essential` in the sample, is shown for information: the banner records no choice for it, runs its tagged scripts, and `validate_consent` never reports it as consented, so do not gate it on that call.
+- Say what each purpose rests on with `legal_basis_type`: `consent`, `legitimate_use` or `legal_obligation` (required on every purpose of a new version; a purpose not based on consent also names its DPDP Act s.7 clause). A purpose not based on consent is shown for information: the banner records no choice for it, runs its tagged scripts, and `validate_consent` never reports it as consented, so do not gate it on that call. The sample has none: "website security and operation" is not an s.7 ground, so `purpose_site_essential` is consent, mandatory for the service. The banner shows it as always on, with no switch, and records it as granted, even on Reject all.
 
-> These are illustrative templates, not legal advice. The legal bases (notably Legitimate Use for essential cookies), retention periods, processors and Hindi text need review by your DPO or counsel before use.
+> These are illustrative templates, not legal advice. The legal bases (notably consent, mandatory, for essential cookies), retention periods, processors and Hindi text need review by your DPO or counsel before use.
 
 > **Checkpoint:** your policy is Active, and you have a list of the purpose ids your scripts will use.
 

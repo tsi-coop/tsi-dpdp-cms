@@ -21,7 +21,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : niramaya_employee_v1
-  Legal Basis   : CONTRACTUAL NECESSITY / STATUTORY OBLIGATION / LEGITIMATE USE
+  Legal Basis   : LEGITIMATE USE, s.7(i) (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Payroll, Taxation & Compliance
     - Health Insurance & Benefits
@@ -29,11 +29,27 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_payroll_tax              Contractual Necessity / Statutory Obligation
-  purpose_employee_benefits        Contractual Necessity
-  purpose_performance_training     Legitimate Use / Employment
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_payroll_tax
+    Basis         : LEGITIMATE USE
+    s.7 clause    : 7(i)
+    Justification : Paying salary is part of employment; PF, ESI and TDS
+                    filings are also required by law.
+
+  purpose_employee_benefits
+    Basis         : LEGITIMATE USE
+    s.7 clause    : 7(i)
+    Justification : Group health cover is a benefit sought by the
+                    employee; enrolment needs dependant details.
+
+  purpose_performance_training
+    Basis         : LEGITIMATE USE
+    s.7 clause    : 7(i)
+    Justification : Appraisals and training records are needed to manage
+                    employment.
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

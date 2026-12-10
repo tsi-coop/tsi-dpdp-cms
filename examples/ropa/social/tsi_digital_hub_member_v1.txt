@@ -22,7 +22,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : tsi_digital_hub_member_v1
-  Legal Basis   : MIXED
+  Legal Basis   : CONSENT (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Account Registration & Management
     - Website Analytics & Performance
@@ -32,13 +32,24 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                                       Legal Basis
-  --------------------------------------------- -------------------------------------------
-  purpose_account_management                    Contractual Necessity
-  purpose_website_analytics                     Consent
-  purpose_community_engagement                  Consent
-  purpose_solution_service_training_showcase    Consent
-  purpose_maturity_capability_assessment        Consent
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_account_management
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_website_analytics
+    Basis         : CONSENT
+
+  purpose_community_engagement
+    Basis         : CONSENT
+
+  purpose_solution_service_training_showcase
+    Basis         : CONSENT
+
+  purpose_maturity_capability_assessment
+    Basis         : CONSENT
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

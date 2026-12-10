@@ -23,7 +23,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : vidya_learner_v1
-  Legal Basis   : MIXED
+  Legal Basis   : CONSENT (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Student Account & Profile
     - Learning Progress & Assessment
@@ -33,13 +33,24 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_account_management       Contractual Necessity
-  purpose_learning_tracking        Contractual Necessity
-  purpose_ai_recommendations       Consent
-  purpose_scholarship_alerts       Consent
-  purpose_fee_payment              Contractual Necessity
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_account_management
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_learning_tracking
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_ai_recommendations
+    Basis         : CONSENT
+
+  purpose_scholarship_alerts
+    Basis         : CONSENT
+
+  purpose_fee_payment
+    Basis         : CONSENT (mandatory for service)
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

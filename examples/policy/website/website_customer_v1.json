@@ -9,8 +9,8 @@
         "id": "customer_account",
         "name": "Your Account",
         "description": "Keeping you signed in, showing your orders and protecting your account.",
-        "legal_basis": "Legitimate Use - Website Security & Operation (DPDP Act, Section 7)",
-        "legal_basis_type": "legitimate_use",
+        "legal_basis": "Consent (DPDP Act, s.6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": [
           "account_details",
           "ip_address",

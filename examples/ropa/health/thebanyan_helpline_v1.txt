@@ -34,7 +34,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : thebanyan_helpline_v1
-  Legal Basis   : MIXED
+  Legal Basis   : CONSENT (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Support, Referral & Follow-up
     - Reporting Someone Who Needs Help
@@ -42,13 +42,23 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_helpline_support         Consent (IVR: press 1)
-  purpose_community_report         Consent of reporter (IVR: press 2) /
-                                   Legitimate Use for the person in distress
-  purpose_crisis_escalation        Consent (verbal confirmation by caller),
-                                   else Legitimate Use / Medical Emergency
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_helpline_support
+    Basis         : CONSENT
+
+  purpose_community_report
+    Basis         : CONSENT
+    Note          : The person reported never consents. Counsel:
+                    consider a separate 7(f) purpose for them.
+
+  purpose_crisis_escalation
+    Basis         : CONSENT
+    Note          : The text already relies on 7(f) when the caller
+                    cannot confirm. Counsel: consider splitting into a
+                    consent purpose and a 7(f) purpose.
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

@@ -381,8 +381,11 @@ mvn test
   `db/30`. It moves the `retention_baseline` date, so use a throwaway database.
 - `AppLinksDbTest` (App types and links, what a linked App may read and record, reused IDs, purge routing, bulk
   close) needs the same database variables and `db/31`. It moves the `retention_baseline` date.
-- `PolicyAdditionsDbTest` (legal basis types, "ask everyone again" through activation, what `get_active_consent` says
-  needs an answer, non-consent purposes in `validate_consent` and the wallet) needs the same database variables and `db/32`.
+- `PolicyAdditionsDbTest` (legal basis types and s.7 clauses, the `LEGAL_BASIS_CHANGED` audit event and the RoPA's clause
+  and justification, "ask everyone again" through activation, what `get_active_consent` says needs an answer, non-consent
+  purposes in `validate_consent` and the wallet) needs the same database variables, `db/32` and `db/38`.
+- `ExamplePoliciesTest` checks that every policy under `examples/policy` passes the checks a new version meets on upload,
+  with no legal-basis warnings. It needs no database.
 - `WidgetDbTest` (widget set-up and activation, what the public widget API takes and refuses, withdrawals, retries,
   concurrent saves, limits, children,
   anonymous visitor retention, the preview and dashboard counts) needs the same database variables

@@ -22,7 +22,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : niramaya_patient_v1
-  Legal Basis   : MIXED
+  Legal Basis   : CONSENT (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Patient Registration & Appointments
     - Electronic Health Records (EHR)
@@ -31,12 +31,21 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_patient_management       Contractual Necessity
-  purpose_medical_records          Legitimate Use / Healthcare Provision
-  purpose_billing_payments         Contractual Necessity
-  purpose_wellness_updates         Consent
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_patient_management
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_medical_records
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_billing_payments
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_wellness_updates
+    Basis         : CONSENT
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

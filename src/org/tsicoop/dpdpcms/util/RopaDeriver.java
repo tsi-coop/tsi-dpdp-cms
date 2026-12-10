@@ -101,11 +101,28 @@ public class RopaDeriver {
                         filteredProcessors, filteredCrossBorder, retentionDays, retentionStartEvent);
                 if (lastId != null) snapshotInitialHistory(lastId);
             }
+            if (lastId != null) setBasisDetails(lastId, LegalBasis.clause(purpose), LegalBasis.justification(purpose));
         }
         return lastId;
     }
 
     // --- Upsert helpers ---
+
+    /** The s.7 clause and justification of the purpose, both null for a consent purpose. */
+    private static void setBasisDetails(UUID entryId, String clause, String justification) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null; PreparedStatement pstmt = null;
+        try {
+            conn = pool.getConnection();
+            pstmt = conn.prepareStatement("UPDATE ropa_entries SET s7_clause = ?, basis_justification = ? WHERE id = ?");
+            pstmt.setString(1, clause);
+            pstmt.setString(2, justification);
+            pstmt.setObject(3, entryId);
+            pstmt.executeUpdate();
+        } finally {
+            pool.cleanup(null, pstmt, conn);
+        }
+    }
 
     private static JSONObject findExisting(UUID fiduciaryId, String purposeId) throws SQLException {
         String sql = "SELECT id, version, status, linked_policy_ids FROM ropa_entries " +

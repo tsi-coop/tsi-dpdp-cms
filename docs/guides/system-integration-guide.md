@@ -196,7 +196,7 @@ A policy names the people it covers in `data_subject_categories`. Each fiduciary
 
 ### Legal basis of a purpose
 
-Each purpose in a policy may say what it rests on: `"legal_basis_type": "consent"`, `"legitimate_use"` or `"legal_obligation"`. Missing means consent. The free-text `legal_basis` is only for people to read. For a purpose not based on consent:
+Each purpose in a policy says what it rests on: `"legal_basis_type": "consent"`, `"legitimate_use"` or `"legal_obligation"`. A new policy version must set it on every purpose; in versions approved before this rule, missing means consent. A purpose not based on consent also names its DPDP Act s.7 clause in `legitimate_use_clause` (`7(a)` to `7(i)`) and says why in `legitimate_use_justification`. The free-text `legal_basis` is only for people to read. For a purpose not based on consent:
 
 * show it for information, with no switch;
 * do not send a choice for it (a linked App and the wallet are refused with it);

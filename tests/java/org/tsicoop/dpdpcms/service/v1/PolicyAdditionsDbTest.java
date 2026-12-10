@@ -106,9 +106,9 @@ class PolicyAdditionsDbTest {
     private static String block(String persona, String prefix, String aText) {
         String keep = ",\"retention_duration_value\":365,\"retention_duration_unit\":\"DAYS\",\"retention_start_event\":\"COLLECTION\"}";
         return "{\"en\":{\"title\":\"T\",\"data_subject_categories\":[\"" + persona + "\"],\"data_processing_purposes\":[" +
-                "{\"id\":\"" + prefix + "-a\",\"name\":\"A\",\"description\":\"" + aText + "\"" + keep + "," +
-                "{\"id\":\"" + prefix + "-b\",\"name\":\"B\",\"description\":\"b\"" + keep + "," +
-                "{\"id\":\"" + prefix + "-law\",\"name\":\"L\",\"legal_basis_type\":\"legal_obligation\"" + keep + "]}}";
+                "{\"id\":\"" + prefix + "-a\",\"name\":\"A\",\"legal_basis_type\":\"consent\",\"description\":\"" + aText + "\"" + keep + "," +
+                "{\"id\":\"" + prefix + "-b\",\"name\":\"B\",\"legal_basis_type\":\"consent\",\"description\":\"b\"" + keep + "," +
+                "{\"id\":\"" + prefix + "-law\",\"name\":\"L\",\"legal_basis_type\":\"legal_obligation\",\"legitimate_use_clause\":\"7(d)\"" + keep + "]}}";
     }
     private static final class Site {
         final UUID id; final String dpo, p; final Key app;
@@ -151,6 +151,37 @@ class PolicyAdditionsDbTest {
         Call r = s.submit("2.0");
         ok(400, r);
         assertTrue(r.out.toString().contains("legal_basis_type"), r.out.toString());
+    }
+
+    @Test
+    void aPurposeWithNoTypeOrAnS7PurposeWithNoClauseCannotBeSubmitted() throws Exception {
+        Site s = new Site();
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '2.0', ?, NOW(), 'DRAFT', 'IN', ?::jsonb, NOW(), NOW())",
+                s.p, s.id, block("customer", s.p, "a").replace(",\"legal_basis_type\":\"consent\"", ""));
+        Call untyped = s.submit("2.0");
+        ok(400, untyped);
+        assertTrue(untyped.out.toString().contains("no legal_basis_type"), untyped.out.toString());
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '3.0', ?, NOW(), 'DRAFT', 'IN', ?::jsonb, NOW(), NOW())",
+                s.p, s.id, block("customer", s.p, "a").replace(",\"legitimate_use_clause\":\"7(d)\"", ""));
+        Call unclaused = s.submit("3.0");
+        ok(400, unclaused);
+        assertTrue(unclaused.out.toString().contains("no legitimate_use_clause"), unclaused.out.toString());
+    }
+
+    @Test
+    void aChangeOfLegalBasisIsAuditedWhenTheVersionGoesLiveAndReachesTheRopa() throws Exception {
+        Site s = new Site();
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '2.0', ?, NOW(), 'DRAFT', 'IN', ?::jsonb, clock_timestamp(), NOW())",
+                s.p, s.id, block("customer", s.p, "a").replace("-b\",\"name\":\"B\",\"legal_basis_type\":\"consent\"",
+                        "-b\",\"name\":\"B\",\"legal_basis_type\":\"legitimate_use\",\"legitimate_use_clause\":\"7(i)\",\"legitimate_use_justification\":\"Employment.\""));
+        ok(200, s.submit("2.0"));
+        assertEquals("legitimate_use|7(i)|Employment.", scalar("SELECT legal_basis || '|' || s7_clause || '|' || basis_justification FROM ropa_entries WHERE fiduciary_id = ? AND source_purpose_id = ?", s.id, s.at("b")));
+        assertEquals("legal_obligation|7(d)|-", scalar("SELECT legal_basis || '|' || s7_clause || '|' || COALESCE(basis_justification, '-') FROM ropa_entries WHERE fiduciary_id = ? AND source_purpose_id = ?", s.id, s.at("law")));
+        s.activate();
+        new Audit().logEvents();
+        assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'LEGAL_BASIS_CHANGED' AND context_details LIKE ?", s.id,
+                "%" + s.at("b") + ": consent -> legitimate_use 7(i)%"));
+        assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'LEGAL_BASIS_CHANGED'", s.id), "unchanged purposes are not logged");
     }
 
     @Test

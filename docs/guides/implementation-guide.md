@@ -205,7 +205,51 @@ before publishing the ROPA entry.
 ========================================================================
 ```
 
-> **Reconciliation status (current reference files):** The compiled `varam_borrower_v1.json` includes all four purposes and per-purpose retention that matches this baseline. The activity-level `Legal Basis` field and per-purpose legal bases have been reconciled in the current reference files - the RoPA now carries a `LEGAL BASIS BY PURPOSE` section, and the JSON assigns the correct statutory/contractual/consent bases per purpose. The DPO's verification step (lifecycle item 4) should confirm that the published JSON matches the signed RoPA before the ROPA entry is published.
+> **Reconciliation status (current reference files):** The compiled `varam_borrower_v1.json` includes all four purposes and per-purpose retention that matches this baseline. The activity-level `Legal Basis` field and per-purpose legal bases have been reconciled in the current reference files - the RoPA now carries a `LEGAL BASIS BY PURPOSE` section, and the JSON assigns a `legal_basis_type` (and, where it is not consent, an s.7 clause and justification) to every purpose. The DPO's verification step (lifecycle item 4) should confirm that the published JSON matches the signed RoPA before the ROPA entry is published.
+
+### Step 3: Legal basis for each purpose (consent or s.7)
+
+Under the DPDP Act, a purpose is processed either on consent (s.6) or on one of the legitimate uses in s.7. There is no other ground: labels such as "Contractual Necessity" or "legitimate interest" come from other laws. The DPO decides the basis of every purpose in the blueprint, counsel confirms it, and the engineer copies it into the policy JSON.
+
+> **Not legally reviewed.** The questions and examples below help implementers prepare. They are not legal advice, and the clause labels are short forms of s.7. A fiduciary must have its own counsel confirm each basis before relying on it.
+
+**Choosing the basis.** Ask in order and stop at the first yes:
+
+| Question | Basis | `legal_basis_type` | Clause |
+|---|---|---|---|
+| Is it required by a law, a court order or a State function? | Legal obligation | `legal_obligation` | 7(b), 7(c), 7(d) or 7(e) |
+| Is it for employment, or to protect the employer from loss or liability? | Legitimate use | `legitimate_use` | 7(i) |
+| Is it a medical emergency, an epidemic or a disaster? | Legitimate use | `legitimate_use` | 7(f), 7(g) or 7(h) |
+| Did the person give the data themselves for this exact purpose, and not object? | Legitimate use (narrow: always ask counsel) | `legitimate_use` | 7(a) |
+| None of these | Consent. "We need it to provide the service" is not a ground on its own: use consent with `is_mandatory_for_service: true` | `consent` | none |
+
+**In the blueprint (`.txt`).** Record the decision for each purpose in the `LEGAL BASIS BY PURPOSE` section, with a line for counsel's review:
+
+```
+LEGAL BASIS BY PURPOSE
+------------------------------------------------------------------------
+  purpose_kyc_identity
+    Basis         : LEGAL OBLIGATION
+    s.7 clause    : 7(d)
+    Justification : KYC records and reporting to FIU-IND under the PMLA and the RBI KYC Directions.
+
+  purpose_credit_scoring
+    Basis         : CONSENT (mandatory for the loan)
+
+  Counsel review : [NAME, DATE]
+```
+
+**In the policy JSON.** Each purpose carries `legal_basis_type`; a purpose that is not consent-based also carries `legitimate_use_clause` and `legitimate_use_justification` (see the example in [section 3](#step-2-schema-translation-compiling-varam_borrower_v1json)).
+
+**What the CMS does with it.**
+
+1. **Upload and send for review:** the version is refused if a purpose has no type, a non-consent purpose has no clause or an unknown one, a consent purpose gives a clause, or the type or clause differs between languages. A missing justification is shown as a warning and does not stop the version.
+2. **RoPA draft:** each activity carries the basis, the clause and the justification. The DPO checks them against the blueprint before approving.
+3. **Go-live:** one `LEGAL_BASIS_CHANGED` audit event for each purpose whose type or clause differs from the version it replaces.
+4. **Day to day:** the consent widget shows non-consent purposes "for your information", with no choice; `validate_consent` answers `NOT_CONSENT_BASED` for them, which an integrating system must read as "allowed on another basis", not "no consent". Withdrawal and asking again do not touch them; retention follows the policy.
+5. **Register:** in **DPO console -> RoPA**, the legal-basis filter **Not consent (s.7 register)** lists every such activity, with a flag where the justification is missing. **Export CSV** with that filter is the register (it adds "S.7 Clause" and "Basis Justification" columns).
+
+Approved versions are not checked again: a purpose with no type there still rests on consent, until the next version sets it.
 
 ---
 
@@ -238,7 +282,10 @@ The engineering team converts the DPO's text blueprint into a structured JSON fi
         "id": "purpose_kyc_identity",
         "name": "KYC & Identity Verification",
         "description": "To verify your identity and prevent fraud using government-issued identifiers. This is a mandatory regulatory requirement for financial services.",
-        "legal_basis": "Statutory Obligation (PMLA & DPDP Act)",
+        "legal_basis": "Legal obligation (PMLA; DPDP Act, s.7(d))",
+        "legal_basis_type": "legal_obligation",
+        "legitimate_use_clause": "7(d)",
+        "legitimate_use_justification": "KYC records and reporting to FIU-IND under the PMLA and the RBI KYC Directions.",
         "data_categories_involved": ["full_name", "pan_card", "masked_aadhaar", "photo", "voter_id"],
         "recipients_or_third_parties": ["CERSAI"],
         "retention_policy": "Statutory retention of 7 years (2555 days) after account closure, per RBI/PMLA norms.",
@@ -252,7 +299,8 @@ The engineering team converts the DPO's text blueprint into a structured JSON fi
         "id": "purpose_credit_scoring",
         "name": "Credit Assessment & Scoring",
         "description": "To evaluate your creditworthiness and determine loan eligibility based on financial history.",
-        "legal_basis": "Contractual Necessity (DPDP Act, Section 7(b))",
+        "legal_basis": "Consent (DPDP Act, s.6), needed for the loan",
+        "legal_basis_type": "consent",
         "data_categories_involved": ["income_details", "bank_statements", "existing_loan_info", "employment_status"],
         "recipients_or_third_parties": ["CIBIL"],
         "retention_policy": "Retained for 7 years (2555 days) after account closure for audit and regulatory record-keeping.",
@@ -266,7 +314,8 @@ The engineering team converts the DPO's text blueprint into a structured JSON fi
         "id": "purpose_loan_servicing",
         "name": "Loan Disbursement & Collections",
         "description": "To transfer funds to your bank account and manage the repayment cycle, including field visits if required.",
-        "legal_basis": "Contractual Necessity",
+        "legal_basis": "Consent (DPDP Act, s.6), needed for the loan",
+        "legal_basis_type": "consent",
         "data_categories_involved": ["bank_account_no", "ifsc_code", "current_location", "contact_number"],
         "recipients_or_third_parties": [],
         "retention_policy": "Retained for 7 years (2555 days) after loan closure for financial record-keeping.",
@@ -280,7 +329,8 @@ The engineering team converts the DPO's text blueprint into a structured JSON fi
         "id": "purpose_marketing_offers",
         "name": "Promotional Offers & New Products",
         "description": "To inform you about new loan products, insurance top-ups, and financial literacy programs.",
-        "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
+        "legal_basis": "Consent (DPDP Act, s.6)",
+        "legal_basis_type": "consent",
         "data_categories_involved": ["mobile_number", "email_address"],
         "recipients_or_third_parties": ["Twilio"],
         "retention_policy": "Deleted on consent withdrawal; 2-year (730-day) backstop from collection. Not tied to loan cessation.",
@@ -338,9 +388,9 @@ The engineering team converts the DPO's text blueprint into a structured JSON fi
 }
 ```
 
-> **Legal basis note:** The `"Contractual Necessity (DPDP Act, Section 7(b))"` label used for credit scoring and loan servicing above should be reviewed with counsel - the DPDP Act recognizes only consent (S.6) and a closed list of legitimate uses (S.7), with no contractual-necessity ground, and S.7(b) concerns State processing rather than lending contracts.
+> **Legal basis note:** `legal_basis_type` drives behaviour; `legal_basis` is only the text people read. Every purpose of a new version needs a type, and a `legitimate_use` or `legal_obligation` purpose needs its `legitimate_use_clause` (one of `7(a)` to `7(i)`), or the version cannot be sent for review. `legitimate_use_justification` is strongly expected; without it the upload shows a warning. Credit scoring and loan servicing are consent purposes marked mandatory for the service: the DPDP Act has no contractual-necessity ground, and s.7(b) concerns the State. See [Legal basis for each purpose](#step-3-legal-basis-for-each-purpose-consent-or-s7). The bases in this guide and in `examples/` have **not been legally reviewed**.
 
-> **Reconciliation status (current reference files):** All 15 data categories map to a purpose, and per-purpose retention matches the RoPA baseline. The legal basis fields have been reconciled in the reference files - the JSON in `examples/policy/finance/varam_borrower_v1.json` assigns the correct statutory/contractual/consent basis per purpose, and the corresponding RoPA carries a `LEGAL BASIS BY PURPOSE` table.
+> **Reconciliation status (current reference files):** All 15 data categories map to a purpose, and per-purpose retention matches the RoPA baseline. The legal basis fields have been reconciled in the reference files - the JSON in `examples/policy/finance/varam_borrower_v1.json` gives every purpose a `legal_basis_type` (with an s.7 clause and justification where it is not consent), and the corresponding RoPA carries the same decisions in its `LEGAL BASIS BY PURPOSE` section.
 
 ---
 
@@ -464,7 +514,7 @@ Beyond the JSON client API (covered in the [System Integration Guide](system-int
 
 ### RoPA Register Export
 
-`POST /api/v1/console/ropa` with `_func: export_ropa` and a `fiduciary_id` streams the calling Fiduciary's full Record of Processing Activities register as a CSV attachment (`ropa_export.csv`) - activity name, purpose, legal basis, data categories, data subject categories, retention period/event, processors, cross-border transfers, security measures, status, version, and live/withdrawn consent counts per entry. This is a synchronous, on-demand download - no job queue involved.
+`POST /api/v1/console/ropa` with `_func: export_ropa` and a `fiduciary_id` streams the calling Fiduciary's full Record of Processing Activities register as a CSV attachment (`ropa_export.csv`) - activity name, purpose, legal basis, s.7 clause, basis justification, data categories, data subject categories, retention period/event, processors, cross-border transfers, security measures, status, version, and live/withdrawn consent counts per entry. This is a synchronous, on-demand download - no job queue involved. An optional `legal_basis` narrows it to one basis; `"legal_basis": "not_consent"` exports the legitimate-use register (every activity not based on consent).
 
 ### Background Export Jobs (Reports Console)
 

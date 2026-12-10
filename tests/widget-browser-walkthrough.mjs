@@ -118,7 +118,7 @@ async function walk() {
   section('first visit');
   await reload();
   check(await until(inShadow(`return !!r.querySelector('.bar')`)), 'the banner is shown');
-  check(await until(`!!(window.demoRan && window.demoRan.essential)`), 'the script of a purpose not based on consent runs');
+  check(await until(`!!(window.demoRan && window.demoRan.essential)`), 'the script of an always-on purpose (mandatory, or not based on consent) runs');
   check(!(await ran('analytics')) && !(await ran('marketing')), 'optional scripts do not run');
   check(await js(inShadow(`return getComputedStyle(r.querySelector('.bar')).position === 'fixed'`)), 'the widget is styled under the page\'s Content Security Policy');
   check(await js(inShadow(`const a = r.querySelector('#accept'), b = r.querySelector('#essential'); const s = n => { const c = getComputedStyle(n); return [c.backgroundColor, c.color, c.fontSize, c.padding, c.borderColor].join('|'); }; return s(a) === s(b)`)), 'accept and essential-only look the same');
@@ -180,7 +180,7 @@ async function walk() {
   await block(true);
   await js(`(() => { const s = JSON.parse(localStorage.getItem('${KEY}')); s.confirmedAt = Date.now() - 25 * 3600 * 1000; localStorage.setItem('${KEY}', JSON.stringify(s)); })()`);
   await reload();
-  check(await until(`!!(window.demoRan && window.demoRan.essential)`), 'what needs no consent still runs');
+  check(await until(`!!(window.demoRan && window.demoRan.essential)`), 'an always-on purpose still runs');
   await sleep(1500);
   check(!(await ran('marketing')), 'a copy older than 24 hours runs no optional script');
   await block(false);

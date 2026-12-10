@@ -23,7 +23,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : thebanyan_patient_v1
-  Legal Basis   : MIXED
+  Legal Basis   : MIXED (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Crisis Intervention & Emergency Care (ECRC)
     - Demographics & Household Profiling
@@ -32,12 +32,24 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_crisis_emergency         Legitimate Use / Medical Emergency
-  purpose_demographics_household   Consent
-  purpose_transactional_welfare    Consent / Performance of Statutory Duty
-  purpose_longitudinal_research    Consent (with strict Anonymization)
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_crisis_emergency
+    Basis         : LEGITIMATE USE
+    s.7 clause    : 7(f)
+    Justification : Emergency rescue and acute psychiatric care where
+                    life or health is under immediate threat.
+
+  purpose_demographics_household
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_transactional_welfare
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_longitudinal_research
+    Basis         : CONSENT
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

@@ -156,6 +156,7 @@
             </select>
             <select id="basis-filter" onchange="loadEntries()" class="field-input max-w-[200px]">
                 <option value="">All Legal Bases</option>
+                <option value="not_consent">Not consent (s.7 register)</option>
                 <option value="consent">Consent</option>
                 <option value="legal_obligation">Legal Obligation</option>
                 <option value="vital_interest">Vital Interest</option>
@@ -205,6 +206,10 @@
                         <div>
                             <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Retention</p>
                             <p id="v-retention" class="text-sm font-semibold text-slate-700 mt-1">-</p>
+                        </div>
+                        <div id="v-justification-wrap" class="col-span-2 hidden">
+                            <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Why this basis applies (s.7)</p>
+                            <p id="v-justification" class="text-sm text-slate-600 mt-1">-</p>
                         </div>
                         <div class="col-span-2">
                             <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Purpose</p>
@@ -756,7 +761,7 @@
                 ${puNote}
             </td>
             <td class="px-4 py-4 text-xs font-mono text-indigo-600 whitespace-nowrap">${policy}</td>
-            <td class="px-4 py-4 text-xs text-slate-500 whitespace-nowrap capitalize">${(e.legal_basis||'').replace(/_/g,' ')}</td>
+            <td class="px-4 py-4 text-xs text-slate-500 whitespace-nowrap">${basisCell(e)}</td>
             <td class="px-4 py-4 whitespace-nowrap">${statusBadge(e.status)}</td>
             <td class="px-4 py-4 text-xs text-slate-500 whitespace-nowrap">${retention}</td>
             <td class="px-4 py-4 text-xs text-slate-500 text-center">v${e.version}</td>
@@ -764,6 +769,17 @@
         `;
         tr.querySelectorAll('[data-approve]').forEach(b => b.addEventListener('click', () => approveEntry(b.dataset.approve, b.dataset.name)));
         return tr;
+    }
+
+    // Legal basis with its s.7 clause; a basis other than consent with no justification is flagged (a warning, not a block).
+    function basisLabel(e) {
+        const b = (e.legal_basis || '').replace(/_/g, ' ');
+        return b ? b.charAt(0).toUpperCase() + b.slice(1) + (e.s7_clause ? ' · s.' + e.s7_clause : '') : '-';
+    }
+    function basisCell(e) {
+        const nonConsent = e.legal_basis && e.legal_basis !== 'consent';
+        const missing = nonConsent && !e.basis_justification;
+        return esc(basisLabel(e)) + (missing ? '<div class="text-[10px] font-bold text-amber-700 mt-0.5" title="The policy gives no legitimate_use_justification for this purpose">NO JUSTIFICATION</div>' : '');
     }
 
     function parseArr(val) {
@@ -793,7 +809,10 @@
             vab.onclick = async () => { const ok = await approveEntry(e.id, e.activity_name); if (ok) closeViewModal(); };
             document.getElementById('view-modal-title').textContent   = e.activity_name || 'Entry';
             document.getElementById('view-modal-subtitle').textContent = `ID: ${e.id} • Status: ${e.status} • v${e.version}`;
-            document.getElementById('v-legal-basis').textContent   = (e.legal_basis || '-').replace(/_/g,' ');
+            document.getElementById('v-legal-basis').textContent   = basisLabel(e);
+            const nonConsent = e.legal_basis && e.legal_basis !== 'consent';
+            document.getElementById('v-justification-wrap').classList.toggle('hidden', !nonConsent);
+            document.getElementById('v-justification').textContent  = e.basis_justification || 'Not given in the policy (legitimate_use_justification).';
             document.getElementById('v-purpose').textContent        = e.purpose || '-';
             document.getElementById('v-retention').textContent      = e.retention_period_days ? `${e.retention_period_days} days (${e.retention_start_event || '-'})` : '-';
             document.getElementById('v-security').textContent       = e.security_measures || '-';
@@ -883,7 +902,7 @@
         const res = await fetch(API, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
-            body: JSON.stringify({ _func: 'export_ropa', fiduciary_id: FIDUCIARY_ID })
+            body: JSON.stringify({ _func: 'export_ropa', fiduciary_id: FIDUCIARY_ID, legal_basis: document.getElementById('basis-filter').value })
         });
         if (!res.ok) { alert('Export failed.'); return; }
         const blob = await res.blob();
@@ -975,11 +994,13 @@
                   <div class="entry-title">${e.activity_name}</div>
                   <div style="font-size:0.78rem;color:#64748b;margin-top:3px">v${e.version} &nbsp;·&nbsp; DPO: ${e.dpo_id||'-'}</div>
                 </div>
-                <div><span class="badge badge-active">ACTIVE</span> &nbsp;<span class="badge badge-consent">${(e.legal_basis||'').toUpperCase()}</span></div>
+                <div><span class="badge badge-active">ACTIVE</span> &nbsp;<span class="badge badge-consent">${esc(basisLabel(e).toUpperCase())}</span></div>
               </div>
 
               <div class="section-title">Purpose</div>
               <p style="font-size:0.88rem;margin:0;line-height:1.6">${e.purpose||'-'}</p>
+              ${e.legal_basis && e.legal_basis !== 'consent' ? `<div class="section-title">Why this basis applies (s.7)</div>
+              <p style="font-size:0.88rem;margin:0;line-height:1.6">${esc(e.basis_justification || 'Not given in the policy.')}</p>` : ''}
 
               <div class="section-title">Data Subject Categories</div>
               ${chips(subjects)}

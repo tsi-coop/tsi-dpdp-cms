@@ -205,7 +205,7 @@ class PurposeLifecycleDbTest {
         UUID f = fiduciary();
         String dpo = operator("DPO", f);
         String pid = "rv-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"Service\"},{\"id\":\"a2\",\"name\":\"Marketing\"}]},\"hi\":{\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"S\"},{\"id\":\"a2\",\"name\":\"M\"}]}}";
+        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"},{\"id\":\"a2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}]},\"hi\":{\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"S\",\"legal_basis_type\":\"consent\"},{\"id\":\"a2\",\"name\":\"M\",\"legal_basis_type\":\"consent\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
 
         // not closed yet: refused
@@ -258,7 +258,7 @@ class PurposeLifecycleDbTest {
         UUID f = fiduciary();
         String dpo = operator("DPO", f);
         String pid = "ov-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"b1\",\"name\":\"Service\"},{\"id\":\"b2\",\"name\":\"Marketing\"}]}}";
+        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"b1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"},{\"id\":\"b2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
         assertEquals(200, purpose(body("_func", "close_purpose", "purpose_id", "b2", "reason", "Marketing is discontinued."), staff(dpo)).status);
 
@@ -276,7 +276,7 @@ class PurposeLifecycleDbTest {
         assertEquals("2", scalar("SELECT COUNT(*) FROM consent_policies WHERE id = ?", pid), "no version 1.2 was created");
 
         // two versions under review (the state that used to leave two live): only the newest goes live, the rest are superseded
-        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.2', ?, NOW(), 'UNDER_REVIEW', 'IN', ?::jsonb, NOW() + interval '1 second', NOW())", pid, f, content.replace(",{\"id\":\"b2\",\"name\":\"Marketing\"}", ""));
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.2', ?, NOW(), 'UNDER_REVIEW', 'IN', ?::jsonb, NOW() + interval '1 second', NOW())", pid, f, content.replace(",{\"id\":\"b2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}", ""));
         sql("UPDATE ropa_entries SET status = 'active' WHERE fiduciary_id = ?", f); // the DPO has approved the activities
         new Ropa().activatePolicyIfComplete(pid, f);
         assertEquals("ACTIVE", scalar("SELECT status FROM consent_policies WHERE id = ? AND version = '1.2'", pid));
@@ -292,7 +292,7 @@ class PurposeLifecycleDbTest {
     void theDatabaseRefusesASecondLiveVersionOfAPolicy() throws Exception {
         UUID f = fiduciary();
         String pid = "ix-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_processing_purposes\":[{\"id\":\"c1\",\"name\":\"Service\"}]}}";
+        String content = "{\"en\":{\"data_processing_purposes\":[{\"id\":\"c1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW(), 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
         // a draft is fine; making it live next to the live one is not
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.1', ?, NOW(), 'DRAFT', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);

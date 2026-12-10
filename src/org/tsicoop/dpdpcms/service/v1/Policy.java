@@ -200,7 +200,7 @@ public class Policy implements Action {
                     }
 
                     output = savePolicyToDb(policyIdStr, versionStr, fiduciaryId, effectiveDate, jurisdiction, policyContent, "DRAFT");
-                    addPersonaWarnings(output, fiduciaryId, policyContent);
+                    addDraftWarnings(output, fiduciaryId, policyContent);
                     OutputProcessor.send(res, HttpServletResponse.SC_CREATED, output);
                     break;
 
@@ -238,7 +238,7 @@ public class Policy implements Action {
                     }
 
                     output = updatePolicyInDb(policyIdStr, versionStr, fiduciaryId, policyContent);
-                    addPersonaWarnings(output, UUID.fromString((String) existingPolicy.get().get("fiduciary_id")), policyContent);
+                    addDraftWarnings(output, UUID.fromString((String) existingPolicy.get().get("fiduciary_id")), policyContent);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     break;
 
@@ -543,9 +543,10 @@ public class Policy implements Action {
         OutputProcessor.send(res, added ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK, out);
     }
 
-    /** Tells the author about personas that will stop the draft from being submitted. */
-    private void addPersonaWarnings(JSONObject output, UUID fiduciaryId, JSONObject policyContent) throws SQLException {
-        List<String> warnings = PersonaStore.draftWarnings(fiduciaryId, policyContent);
+    /** Warnings that do not stop a draft: persona overlaps, and purposes resting on s.7 that do not say why. */
+    private void addDraftWarnings(JSONObject output, UUID fiduciaryId, JSONObject policyContent) throws SQLException {
+        List<String> warnings = new java.util.ArrayList<>(PersonaStore.draftWarnings(fiduciaryId, policyContent));
+        warnings.addAll(LegalBasis.warnings(policyContent));
         if (warnings.isEmpty()) return;
         JSONArray list = new JSONArray();
         list.addAll(warnings);

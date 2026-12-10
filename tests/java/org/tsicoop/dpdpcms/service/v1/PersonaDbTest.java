@@ -77,7 +77,7 @@ class PersonaDbTest {
     private static String content(String policyId, String... personas) {
         StringBuilder p = new StringBuilder();
         for (String s : personas) p.append(p.length() == 0 ? "" : ",").append('"').append(s).append('"');
-        return "{\"en\":{\"data_subject_categories\":[" + p + "],\"data_processing_purposes\":[{\"id\":\"" + policyId + "-x\",\"name\":\"Service\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\",\"retention_start_event\":\"CESSATION\"}]}}";
+        return "{\"en\":{\"data_subject_categories\":[" + p + "],\"data_processing_purposes\":[{\"id\":\"" + policyId + "-x\",\"name\":\"Service\",\"legal_basis_type\":\"consent\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\",\"retention_start_event\":\"CESSATION\"}]}}";
     }
     private static void insert(Org o, String policyId, String version, String status, String content) throws Exception {
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, ?, ?, NOW() - interval '1 day', ?, 'IN', ?::jsonb, NOW(), NOW())", policyId, version, o.id, status, content);

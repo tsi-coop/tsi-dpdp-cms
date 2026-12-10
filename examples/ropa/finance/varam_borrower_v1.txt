@@ -22,7 +22,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : varam_borrower_v1
-  Legal Basis   : MIXED
+  Legal Basis   : MIXED (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - KYC & Identity Verification
     - Credit Assessment & Scoring
@@ -31,12 +31,24 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_kyc_identity             Statutory Obligation (PMLA & DPDP Act)
-  purpose_credit_scoring           Contractual Necessity
-  purpose_loan_servicing           Contractual Necessity
-  purpose_marketing_offers         Consent
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_kyc_identity
+    Basis         : LEGAL OBLIGATION
+    s.7 clause    : 7(d)
+    Justification : KYC records and reporting to FIU-IND under the PMLA
+                    and RBI KYC Directions.
+
+  purpose_credit_scoring
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_loan_servicing
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_marketing_offers
+    Basis         : CONSENT
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

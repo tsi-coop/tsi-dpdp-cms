@@ -24,7 +24,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : stratus_visitor_v1
-  Legal Basis   : MIXED
+  Legal Basis   : MIXED (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Visitor Identity Verification & Registration
     - Biometric Access Control
@@ -36,15 +36,38 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_account_billing          Contractual Necessity
-  purpose_biometric_access         Legitimate Use (Critical Infrastructure Security)
-  purpose_cctv_surveillance        Legitimate Use (Facility Security)
-  purpose_health_safety            Statutory Obligation
-  purpose_marketing_comms          Consent
-  purpose_support_ticketing        Contractual Necessity
-  purpose_visitor_registration     Statutory Obligation
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_account_billing
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_biometric_access
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_cctv_surveillance
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_health_safety
+    Basis         : LEGAL OBLIGATION
+    s.7 clause    : 7(d)
+    Justification : Safety induction and health declarations required
+                    under the Factories Act / Shops & Establishments
+                    Act.
+
+  purpose_marketing_comms
+    Basis         : CONSENT
+
+  purpose_support_ticketing
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_visitor_registration
+    Basis         : LEGAL OBLIGATION
+    s.7 clause    : 7(d)
+    Justification : Statutory visitor registers for a critical-
+                    infrastructure facility, open to inspection by
+                    authorities.
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

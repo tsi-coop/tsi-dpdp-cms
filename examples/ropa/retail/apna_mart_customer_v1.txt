@@ -22,7 +22,7 @@ COMPLIANCE LIFECYCLE
 PROCESSING ACTIVITY
 ------------------------------------------------------------------------
   Activity Name : apna_mart_customer_v1
-  Legal Basis   : MIXED
+  Legal Basis   : MIXED (see LEGAL BASIS BY PURPOSE)
   Purpose       :
     - Account & Loyalty Management
     - Order Fulfillment & Delivery
@@ -30,11 +30,21 @@ PROCESSING ACTIVITY
 
 LEGAL BASIS BY PURPOSE
 ------------------------------------------------------------------------
-  Purpose                          Legal Basis
-  -------------------------------- -------------------------------------------
-  purpose_account_loyalty          Contractual Necessity
-  purpose_order_fulfillment        Contractual Necessity
-  purpose_personalized_offers      Consent
+  Illustrative example, NOT legally reviewed. Confirm each basis with counsel.
+
+  purpose_account_loyalty
+    Basis         : CONSENT (mandatory for service)
+
+  purpose_order_fulfillment
+    Basis         : LEGITIMATE USE
+    s.7 clause    : 7(a)
+    Justification : The customer gives their details to complete this
+                    purchase and delivery, and has not objected.
+
+  purpose_personalized_offers
+    Basis         : CONSENT
+
+  Counsel review : [NAME, DATE]
 
 DATA SUBJECT CATEGORIES
 ------------------------------------------------------------------------

@@ -11,6 +11,8 @@
         "description": "To manage emergency street rescues, clinical admissions into Emergency Care and Recovery Centres (ECRCs), and acute psychiatric stabilization for women in severe distress.",
         "legal_basis": "Legitimate Use / Medical Emergency (DPDP Act, 2023)",
         "legal_basis_type": "legitimate_use",
+        "legitimate_use_clause": "7(f)",
+        "legitimate_use_justification": "Emergency rescue and acute psychiatric care where life or health is under immediate threat.",
         "data_categories_involved": [
           "full_name",
           "mobile_number",
@@ -136,6 +138,7 @@
         "description": "கடுமையான துயரத்தில் உள்ள பெண்களுக்கான அவசர தெரு மீட்புகள், அவசர சிகிச்சை மற்றும் மீட்பு மையங்களில் (ECRCs) மருத்துவ சேர்க்கைகள் மற்றும் தீவிர மனநல நிலைப்படுத்துதல் ஆகியவற்றை நிர்வகிக்க.",
         "legal_basis": "நியாயமான பயன்பாடு / மருத்துவ அவசரநிலை (DPDP சட்டம், 2023)",
         "legal_basis_type": "legitimate_use",
+        "legitimate_use_clause": "7(f)",
         "data_categories_involved": [
           "full_name",
           "mobile_number",
@@ -261,6 +264,7 @@
         "description": "गंभीर संकट में महिलाओं के लिए आपातकालीन सड़क बचाव, आपातकालीन देखभाल और रिकवरी केंद्रों (ECRCs) में नैदानिक प्रवेश और तीव्र मनोरोग स्थिरीकरण का प्रबंधन करना।",
         "legal_basis": "वैध उपयोग / चिकित्सा आपातकाल (DPDP अधिनियम, 2023)",
         "legal_basis_type": "legitimate_use",
+        "legitimate_use_clause": "7(f)",
         "data_categories_involved": [
           "full_name",
           "mobile_number",

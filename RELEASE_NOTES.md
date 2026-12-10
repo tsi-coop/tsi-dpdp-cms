@@ -2,7 +2,7 @@
 
 ### v0.6.2
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql`, `db/36_app_activation.sql` and `db/37_widget_integrations.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql`, `db/36_app_activation.sql`, `db/37_widget_integrations.sql` and `db/38_legal_basis_clause.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-v062-from-v061)).
 
 **Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
@@ -31,6 +31,16 @@ Sites that load tags through Google Tag Manager can now have those tags wait for
 - **Web team:** import the Tag Manager template (`/widget/v1/gtm/dpdp-consent-template.tpl` on the CMS) and add its tag on Consent Initialization, with no change to the website's pages; or add `adapters/google.js` before the widget and the Tag Manager snippet. Each Google tag also needs its consent settings and a Custom Event trigger for `dpdp_consent_update`: see [Google Tag Manager and Google Consent Mode](docs/guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode).
 - **API:** `get_widget`, `save_widget` and `preview_widget` carry `integrations`; `get_snippet` returns `google_script`, `google_template_url`, `widget_url` and `adapter_url`; the widget's public `get_config` returns `integrations`. The widget script also accepts `?app_id=` on its address in place of `data-app-id`.
 - **Limits:** the widget does not scan for tags or cookies, is not a Google-certified consent management platform, and does not control tags that ignore Consent Mode. The adapter route was checked against a real Tag Manager container: tags stayed silent until the visitor agreed, then fired for the types they allowed. The template route was not: its permissions were written to Google's template format but have not been imported into a real container by us, and it needs an `https` CMS address, so it cannot be tried on `http://localhost`: import it, run its built-in tests and check a tag in Tag Manager's Preview mode before relying on it.
+
+**Legitimate uses (DPDP Act s.7) in policies and the RoPA**
+
+Purposes processed without consent now say which clause of s.7 they rely on and why, and the RoPA registry doubles as the legitimate-use register.
+- **Upgrading:** `db/38_legal_basis_clause.sql` adds `ropa_entries.s7_clause` and `ropa_entries.basis_justification` (safe to run again). Activities derived before it fill in when their policy is next published.
+- **Policy JSON:** two new purpose fields, `legitimate_use_clause` (one of `7(a)` to `7(i)`) and `legitimate_use_justification` (free text).
+- **New versions are checked more strictly.** A version cannot be sent for review if a purpose has no `legal_basis_type`, if a `legitimate_use` or `legal_obligation` purpose has no clause or an unknown one, if a consent purpose gives a clause, or if the type or clause differs between languages. A missing justification is a warning, shown after upload; it does not stop the version. Versions already approved are not checked again: their untyped purposes still rest on consent. A draft saved before this release is checked when it is sent for review.
+- **RoPA registry:** shows the clause next to the legal basis and the justification in the details, flags a non-consent activity with no justification, and has a **Not consent (s.7 register)** filter. The CSV export adds "S.7 Clause" and "Basis Justification" columns and follows the legal-basis filter, so the filtered export is the register. The PDF export shows the clause and justification.
+- **Audit:** when a version goes live, one `LEGAL_BASIS_CHANGED` event is written for each purpose whose type or clause differs from the version it replaces.
+- **Upload:** warnings returned when a policy is uploaded (legal basis and persona) are now shown; before, they were dropped.
 
 **Policies and asking again**
 - **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.
