@@ -247,7 +247,8 @@ LEGAL BASIS BY PURPOSE
 2. **RoPA draft:** each activity carries the basis, the clause and the justification. The DPO checks them against the blueprint before approving.
 3. **Go-live:** one `LEGAL_BASIS_CHANGED` audit event for each purpose whose type or clause differs from the version it replaces.
 4. **Day to day:** the consent widget shows non-consent purposes "for your information", with no choice; `validate_consent` answers `NOT_CONSENT_BASED` for them, which an integrating system must read as "allowed on another basis", not "no consent". Withdrawal and asking again do not touch them; retention follows the policy.
-5. **Register:** in **DPO console -> RoPA**, the legal-basis filter **Not consent (s.7 register)** lists every such activity, with a flag where the justification is missing. **Export CSV** with that filter is the register (it adds "S.7 Clause" and "Basis Justification" columns).
+5. **Erasure:** an erasure request raises purge requests for every consented purpose and every `7(a)` purpose, since the right to erasure covers data the person gave voluntarily (DPDP s.12(1)). Purposes on the other clauses (7(b) to 7(i), and `legal_obligation`) are left alone. So the choice of 7(a) has a consequence: the Apps linked to that purpose will be asked to erase it, and must say why if they keep it (see [Executing the Standardized Deletion Interface](#4-executing-the-standardized-deletion-interface)).
+6. **Register:** in **DPO console -> RoPA**, the legal-basis filter **Not consent (s.7 register)** lists every such activity, with a flag where the justification is missing. **Export CSV** with that filter is the register (it adds "S.7 Clause" and "Basis Justification" columns).
 
 Approved versions are not checked again: a purpose with no type there still rests on consent, until the next version sets it.
 
@@ -497,7 +498,16 @@ Triggered by a user erasure request or by the retention clock crossing its bound
               [Generates Immutable Compliance Log]
 ```
 
-1. **Verification check** - the Data Steward confirms no active loans or outstanding financial obligations override the erasure request.
+**Which purposes an erasure reaches.** When a principal asks for erasure, the CMS raises a purge request (`PURGE_INITIATED`, trigger `ErasureRequest`) for each App that validated, collected or is linked to:
+
+- every purpose the principal consented to, including ones withdrawn earlier;
+- every purpose resting on `7(a)`, data the principal gave voluntarily (for example the delivery address given to place an order). The right to erasure covers it (DPDP s.12(1)), though the principal never made a choice for it.
+
+Purposes on other s.7 clauses or on a legal obligation get no purge request: the basis that allows the processing does not end with the request. A purpose with no linked App is recorded for the DPO, so it is not missed.
+
+A purge request asks; it does not delete. Under s.8(7) data may be kept while it is still needed for its purpose or where a law requires it (an undelivered order, a refund, tax records of the sale). The steward decides, per request:
+
+1. **Verification check** - the Data Steward confirms no active loans, open orders or outstanding financial obligations override the erasure request. Data that must be kept is not deleted: the App reports it with `update_purge_status`, status `LEGAL_HOLD_APPLIED` and `details` naming the obligation (the DPO sees it; the request stays open), or the DPO places a legal hold, which defers the purge. See [Confirming Purge Status](system-integration-guide.md#9-confirming-purge-status).
 2. **Interface invocation** - the steward runs the erasure interface, which executes the internal purge:
 
 ```sql

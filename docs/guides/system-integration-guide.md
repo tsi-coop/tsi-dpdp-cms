@@ -200,7 +200,8 @@ Each purpose in a policy says what it rests on: `"legal_basis_type": "consent"`,
 
 * show it for information, with no switch;
 * do not send a choice for it (a linked App and the wallet are refused with it);
-* do not gate the processing on `validate_consent`, which returns `consent_granted: false` with `reason: NOT_CONSENT_BASED`.
+* do not gate the processing on `validate_consent`, which returns `consent_granted: false` with `reason: NOT_CONSENT_BASED`;
+* after an erasure request, expect a purge request for a `7(a)` purpose (data the principal gave voluntarily), but not for the other clauses. See [section 8](#8-erasure-requests-and-the-purge-lifecycle).
 
 ### Knowing when to ask again
 
@@ -411,7 +412,21 @@ A granted purpose that the DPO has closed is refused by `record_consent` with `4
 1. Deactivates the principal's current consent record and inserts a new one marking the erasure request.
 2. Resets an internal flag that queues the principal for the nightly Consent Expiry Service (CES) batch job.
 
-The actual `purge_requests` rows - and the `purge_request_created` webhook, and the entries that show up when you poll `list_purge_requests` - are created later, when that nightly batch runs (up to ~24h later, not immediately). For each purpose the principal had consented to, and each purpose resting on data the principal gave voluntarily (`legitimate_use_clause` `7(a)`, which the right to erasure also covers, DPDP s.12(1)), CES looks up the Apps that validated, collected or are linked to that purpose and creates a purge request targeting each one. If your App must keep some of that data (still needed for the order, or kept by law), report it on the purge request rather than deleting it; a purpose no App ever validated still gets a purge request recorded (with no App attached) so the DPO isn't blind to it, but no App is notified since none is linked.
+The actual `purge_requests` rows - and the `purge_request_created` webhook, and the entries that show up when you poll `list_purge_requests` - are created later, when that nightly batch runs (up to ~24h later, not immediately). Each has `status: PURGE_INITIATED`, `trigger_event: ErasureRequest` and the `purpose_id` it is for.
+
+**Which purposes get a purge request.** CES takes:
+
+| Purpose | Purge request on erasure? |
+|---|---|
+| Rests on consent, granted now or withdrawn earlier | Yes |
+| Rests on `legitimate_use_clause` `7(a)`: data the principal gave voluntarily | Yes: the right to erasure covers it (DPDP s.12(1)), though the principal never made a choice for it |
+| Any other s.7 clause (7(b) to 7(i)) or `legal_obligation` | No: the basis that allows the processing does not end with the request |
+
+For each of those purposes CES finds the Apps that validated, collected or are linked to it, and creates one purge request per App. A purpose with no App still gets a purge request recorded (with no App attached) so the DPO isn't blind to it, but no App is notified.
+
+**Example.** A retail App is linked to `purpose_account_loyalty` (consent), `purpose_personalized_offers` (consent, withdrawn last month) and `purpose_order_fulfillment` (7(a): the address and payment details given to place an order). After the customer's erasure request the App receives three purge requests, one per purpose. The account and offers data can usually go. For the order data, the App erases what it no longer needs and keeps what it must, such as an order not yet delivered or tax records of the sale.
+
+**Keeping data you must keep.** A purge request asks; it does not oblige you to break another law. Under s.8(7) data may be kept while it is still needed for its purpose or where a law requires it. Do not delete that data and do not ignore the request: report it with `update_purge_status`, status `LEGAL_HOLD_APPLIED`, and `details` saying what is kept and why (see [section 9](#9-confirming-purge-status)). Purge everything else and confirm as usual.
 
 Design accordingly: don't build an integration that expects `erasure_request` to trigger an immediate downstream purge call. From here, the flow is identical to what's already documented in the [Webhook Integration Guide](webhook-integration-guide.md) and [Client Polling Integration Guide](polling-integration-guide.md) - `PURGE_INITIATED` → your App fetches or receives the request → you purge in your own system → `update_purge_status`.
 
@@ -428,7 +443,18 @@ Design accordingly: don't build an integration that expects `erasure_request` to
 
 `id`, `status`, and `details` are all required. Meaningful `status` values (matching what the DPO Console itself offers): `PURGE_IN_PROGRESS`, `PURGE_COMPLETED`, `PURGE_FAILED`, `PURGE_CANCELLED`, `LEGAL_HOLD_APPLIED`.
 
-`LEGAL_HOLD_APPLIED` from your App is a **report** that you must keep the data because of a legal obligation of your own (for example tax records): send `details` saying which (at least 10 characters). The DPO is told and sees your explanation; the purge request is **not** suspended and its status does not change, so keep reporting its status as usual. Only the DPO can place a legal hold.
+`LEGAL_HOLD_APPLIED` from your App is a **report** that you must keep the data because of a legal obligation of your own (for example tax records): send `details` saying which (at least 10 characters). For example, for a 7(a) order purpose after an erasure:
+
+```json
+{
+  "_func": "update_purge_status",
+  "id": "9c1e57d2-0b6a-4f0e-8d55-3a2f1c7e6b90",
+  "status": "LEGAL_HOLD_APPLIED",
+  "details": "Invoices for order 4412 kept 8 years under the CGST Act; delivery address erased."
+}
+```
+
+The DPO is told and sees your explanation; the purge request is **not** suspended and its status does not change, so keep reporting its status as usual: confirm `PURGE_COMPLETED` once you have erased what you may. Only the DPO can place a legal hold.
 
 `PURGE_CANCELLED` means the erasure request was withdrawn before the purge ran (for example the Data Principal changed their mind). It is normally set by the DPO from the console, not by an integration. If your App receives a `purge_request_status_updated` event (or sees the status when polling) with `PURGE_CANCELLED` for a request it has not yet purged, it must not purge. A cancelled request no longer matches the `PURGE_INITIATED` filter, so apps polling `list_purge_requests` for `PURGE_INITIATED` simply stop seeing it. Do not set `PURGE_CANCELLED` on a request that is already `PURGE_COMPLETED`: the data is gone, and the record should show that.
 

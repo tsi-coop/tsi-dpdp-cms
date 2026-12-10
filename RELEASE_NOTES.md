@@ -40,11 +40,13 @@ Purposes processed without consent now say which clause of s.7 they rely on and 
 - **New versions are checked more strictly.** A version cannot be sent for review if a purpose has no `legal_basis_type`, if a `legitimate_use` or `legal_obligation` purpose has no clause or an unknown one, if a consent purpose gives a clause, or if the type or clause differs between languages. A missing justification is a warning, shown after upload; it does not stop the version. Versions already approved are not checked again: their untyped purposes still rest on consent. A draft saved before this release is checked when it is sent for review.
 - **RoPA registry:** shows the clause next to the legal basis and the justification in the details, flags a non-consent activity with no justification, and has a **Not consent (s.7 register)** filter. The CSV export adds "S.7 Clause" and "Basis Justification" columns and follows the legal-basis filter, so the filtered export is the register. The PDF export shows the clause and justification.
 - **Audit:** when a version goes live, one `LEGAL_BASIS_CHANGED` event is written for each purpose whose type or clause differs from the version it replaces.
-- **Upload:** warnings returned when a policy is uploaded (legal basis and persona) are now shown; before, they were dropped.
+- **Upload:** warnings returned when a policy is uploaded (legal basis, persona and children) are now shown; before, they were dropped.
+- **Sample policies and RoPA blueprints** (`examples/`) now give every purpose its type, clause and justification, in every language, and the blueprints list the basis of each purpose. Eight purposes that claimed a legitimate use or legal obligation with no s.7 clause that fits now rest on consent, mandatory where the service needs them: Thirai24 video streaming, analytics and fraud detection; Stratus biometric access and CCTV; Niramaya health records; the website's essential cookies and customer account. Payroll and benefits in the employee samples now rest on 7(i). The examples are illustrations and have not been legally reviewed (`examples/README.md`); the Hindi, Tamil, Telugu and Kannada texts added for the legal basis need a native speaker's review.
 
 **Erasure covers data given voluntarily (DPDP Act s.12(1))**
 
-- An erasure request now also raises purge requests for purposes resting on `legitimate_use_clause` `7(a)` (data the principal gave voluntarily), for the Apps linked to them. Before, it covered only consented purposes. Other s.7 clauses are unchanged. A purge request is a request: an App that must keep the data (still needed, or kept by law) reports it as usual, and the DPO can place a legal hold.
+- An erasure request now also raises purge requests for purposes resting on `legitimate_use_clause` `7(a)` (data the principal gave voluntarily), for the Apps linked to them. Before, it covered only consented purposes. Other s.7 clauses are unchanged. No migration is needed.
+- **Integrators:** an App linked to a 7(a) purpose (for example order fulfilment) now receives purge requests for it after an erasure. A purge request is a request: an App that must keep the data (still needed, or kept by law, such as tax records) reports it on the request as usual, and the DPO can place a legal hold.
 
 **No tracking or targeted advertising for children (DPDP Act s.9(3))**
 
@@ -52,11 +54,13 @@ Purposes processed without consent now say which clause of s.7 they rely on and 
 - **Policy JSON:** a purpose may be marked `"child_restricted": true`: it involves tracking, behavioural monitoring or targeted advertising. Missing means false, so nothing changes until a DPO marks a purpose in a new version. A marked purpose must rest on consent and be marked the same in every language, or the version cannot be sent for review; marking a mandatory purpose gives a warning (a child could then never use the service).
 - **Consent:** for a child (stored as a minor, sent with `is_minor: true`, or with a `verification_log_id`), `record_consent` and the wallet refuse a "yes" for a marked purpose, even with a guardian's consent, and audit `CHILD_RESTRICTED_REFUSED`. `validate_consent` answers `consent_granted: false` with `reason: RESTRICTED_FOR_CHILD` for a child, even for a "yes" recorded earlier. Adults are unaffected. No extra database read on `validate_consent`.
 - **RoPA registry:** a "Not for children" flag, a "Restricted for children" filter, and a "Restricted For Children" column in the CSV.
+- **Widget:** unchanged; it already takes no "yes" from someone recorded as a child.
+- **Sample policies:** seven tracking and advertising purposes are marked (Thirai24 personalisation and advertising, Vidya AI recommendations, Apna Mart personalised offers, website marketing and recommendations).
 - **Not yet:** the exemptions the Rules make from s.9(3); the CMS does not verify age, and protects only children the application declares.
 
 **Policies and asking again**
-- **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.
-- **Sample policies** now carry the type. If you load a new version of one, stop gating processing on `validate_consent` for its legitimate-use and legal-obligation purposes.
+- **Legal basis type:** a purpose carries `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`), the same in every language. New versions must give it (see *Legitimate uses* above); in a version approved before this release a missing type still means consent. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.
+- **Sample policies** now carry the type. If you load a new version of one, stop gating processing on `validate_consent` for its legitimate-use and legal-obligation purposes, and start gating it for the purposes that moved to consent.
 - **Ask everyone again:** when submitting a version the DPO can ask everyone again, with a reason.
 - **What needs an answer:** `get_active_consent` called with an App key now returns `reconsent`. `validate_consent` returns `reconsent_needed` (with `reconsent_why`) for the purpose asked about: a signal only, `consent_granted` is unchanged. When a version that asks anyone to answer again goes live, the fiduciary's `NOTIFICATION` webhook receives one `policy_reconsent_required` event (no principal is named); asking principals again is the fiduciary's job.
 - **Widget labels:** policies may carry `widget_labels` per language, ahead of the hosted widget.
@@ -85,6 +89,10 @@ Purposes processed without consent now say which clause of s.7 they rely on and 
 - **Approving the last activity** of a version no longer makes it live if that would give a persona a second policy; the console says why.
 - **`link_user`** is refused (`409`) when the anonymous ID and the account hold consent under different policies. Before, the account's consent was switched off.
 - **Sample policies:** `examples/policy/website` has a visitor policy for the persona `online_visitor`. Other samples use their own personas, such as `beneficiary`; add them to the list before submitting.
+
+**Testing**
+- `LifecycleSanityDbTest` runs one principal through the whole life of the Apna Mart sample policy with the same calls the console and an App make: upload, review, RoPA publication, going live, App link, consent (with the child and s.7 refusals), validation, withdrawal, erasure, and the purge requests the DPO sees.
+- `ExamplePoliciesTest` checks that every sample policy passes the upload checks with no warnings. `LegalBasisTest` and `ChildRestrictionTest` cover the new rules; the database tests cover the refusals, the `LEGAL_BASIS_CHANGED` audit and the RoPA columns.
 
 ---
 

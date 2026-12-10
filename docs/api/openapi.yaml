@@ -72,7 +72,10 @@ info:
     the account hold consent under different policies. A purpose with
     `legal_basis_type` other than `consent` takes no choice, and
     `validate_consent` returns `consent_granted: false` with
-    `reason: NOT_CONSENT_BASED`. `get_active_consent` called with an App key
+    `reason: NOT_CONSENT_BASED`. An erasure request raises purge requests for
+    every consent purpose and also for every purpose with
+    `legitimate_use_clause` `7(a)` (data the principal gave voluntarily, DPDP
+    s.12(1)); other s.7 clauses get none. `get_active_consent` called with an App key
     also returns `reconsent`, and `validate_consent` returns `reconsent_needed`
     for the purpose asked about (a signal only). When a version that asks
     anyone to answer again goes live, the fiduciary's NOTIFICATION webhook
@@ -988,7 +991,29 @@ components:
         id: { type: string, example: "purpose_kyc_identity" }
         name: { type: string }
         description: { type: string }
-        legal_basis: { type: string }
+        legal_basis: { type: string, description: Free text for people to read; the server reads legal_basis_type. }
+        legal_basis_type:
+          type: string
+          enum: [consent, legitimate_use, legal_obligation]
+          description: >-
+            What the purpose rests on, the same in every language. Required on
+            every purpose of a new version; missing in an older approved
+            version means consent.
+        legitimate_use_clause:
+          type: string
+          enum: ["7(a)", "7(b)", "7(c)", "7(d)", "7(e)", "7(f)", "7(g)", "7(h)", "7(i)"]
+          description: >-
+            Required for a purpose not resting on consent; refused on a consent
+            purpose. A 7(a) purpose (data the principal gave voluntarily) is
+            included in the purge requests an erasure raises (DPDP s.12(1)).
+        legitimate_use_justification: { type: string, description: Why the clause applies. Optional; a warning if missing. }
+        child_restricted:
+          type: boolean
+          default: false
+          description: >-
+            Tracking, behavioural monitoring or targeted advertising (DPDP
+            s.9(3)). Must rest on consent. A child's "yes" for it is refused,
+            and validate_consent answers RESTRICTED_FOR_CHILD for a child.
         data_categories_involved:
           type: array
           items: { type: string }
@@ -1322,6 +1347,15 @@ components:
         System Integration Guide, section 8, for the full lifecycle. Same
         `reason`-is-ignored caveat as withdraw_consent; erasure is always
         total, so there is no `purpose_ids` equivalent.
+
+        The purge requests cover every purpose resting on consent (granted
+        now or withdrawn earlier) and every purpose with
+        `legitimate_use_clause` `7(a)`, data the principal gave voluntarily,
+        which the right to erasure also covers (DPDP s.12(1)). Purposes on
+        other s.7 clauses (7(b) to 7(i)) or `legal_obligation` get none. One
+        request is created per App that validated, collected or is linked to
+        the purpose. Data that must still be kept (s.8(7)) is reported with
+        `update_purge_status` `LEGAL_HOLD_APPLIED`, not deleted.
       properties:
         _func: { type: string, enum: [erasure_request] }
         user_id: { type: string }
@@ -1796,7 +1830,7 @@ components:
         status:
           type: string
           description: Not server-validated; meaningful values are PURGE_INITIATED, PURGE_IN_PROGRESS, PURGE_COMPLETED, PURGE_FAILED, PURGE_CANCELLED, LEGAL_HOLD_APPLIED.
-        trigger_event: { type: string, example: "CONSENT_REVOKED", description: Free text; no enum enforced. }
+        trigger_event: { type: string, example: "ErasureRequest", description: "Free text; no enum enforced. Purges raised by an erasure request carry ErasureRequest." }
         search: { type: string, description: Matched via ILIKE against user_id OR details. }
         page: { type: integer, default: 1, minimum: 1 }
         limit: { type: integer, default: 20, minimum: 1 }
@@ -1821,7 +1855,9 @@ components:
             PURGE_COMPLETED or PURGE_FAILED; PURGE_CANCELLED is the DPO's
             (403). LEGAL_HOLD_APPLIED from an API key reports a legal
             obligation to keep the data (needs `details`; the status is
-            not changed).
+            not changed). Use it, for example, when an erasure reaches a
+            7(a) purpose whose data you must still keep (an undelivered
+            order, tax records), then erase the rest and confirm.
           enum: [PURGE_IN_PROGRESS, PURGE_COMPLETED, PURGE_FAILED, PURGE_CANCELLED, LEGAL_HOLD_APPLIED]
         details: { type: string, description: "Not server-enforced as required, but strongly recommended - see description above." }
         records_affected:
@@ -1843,11 +1879,11 @@ components:
       properties:
         id: { type: string, format: uuid }
         user_id: { type: string }
-        purpose_id: { type: string }
+        purpose_id: { type: string, description: "The purpose whose data is to be purged. After an erasure request this may be a purpose with legitimate_use_clause 7(a), which takes no consent choice." }
         fiduciary_id: { type: string, format: uuid }
-        app_id: { type: string, format: uuid, nullable: true, description: Null for an orphan request - no App ever called validate_consent for this purpose. }
+        app_id: { type: string, format: uuid, nullable: true, description: Null for an orphan request - no App validated, collected or is linked to this purpose. }
         app_name: { type: string, description: '"No Linked Processor" literal when app_id is null.' }
-        trigger_event: { type: string, example: "CONSENT_REVOKED" }
+        trigger_event: { type: string, example: "ErasureRequest", description: "What raised it, e.g. ErasureRequest or RetentionPolicyExpiry." }
         status: { type: string, enum: [PURGE_INITIATED, PURGE_IN_PROGRESS, PURGE_COMPLETED, PURGE_FAILED, PURGE_CANCELLED, LEGAL_HOLD_APPLIED] }
         details: { type: string, nullable: true }
         initiated_at: { type: string, format: date-time }
