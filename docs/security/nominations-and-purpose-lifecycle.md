@@ -85,7 +85,7 @@ Other versions of the same policy no longer count as a publishing conflict. Migr
 
 ## Decisions
 
-The plan proposed open-ended consent with a named quarterly purpose review (DD-01, DD-05). This was not adopted, in 0.6.2. Consent keeps expiring at the end of each purpose's retention period, and the person is told 5 days before. The Act asks for no fixed review. The DPO closes a purpose with the lifecycle above when it is no longer needed (s.8(7)). See [Accepted Differences](../specs/features.md#accepted-differences).
+The plan proposed open-ended consent with a named quarterly purpose review (DD-01, DD-05). This was not adopted, in 0.6.2. Consent keeps expiring at the end of each purpose's retention period, and the person is told 5 days before. The Act asks for no fixed review. The DPO closes a purpose with the lifecycle above when it is no longer needed (s.8(7)).
 
 ## Not done
 
