@@ -48,6 +48,14 @@ Purposes processed without consent now say which clause of s.7 they rely on and 
 - An erasure request now also raises purge requests for purposes resting on `legitimate_use_clause` `7(a)` (data the principal gave voluntarily), for the Apps linked to them. Before, it covered only consented purposes. Other s.7 clauses are unchanged. No migration is needed.
 - **Integrators:** an App linked to a 7(a) purpose (for example order fulfilment) now receives purge requests for it after an erasure. A purge request is a request: an App that must keep the data (still needed, or kept by law, such as tax records) reports it on the request as usual, and the DPO can place a legal hold.
 
+**The notice says how to withdraw and how to complain to the Board (DPDP Act s.5(1), Rules r.3(c))**
+
+- **Policy JSON:** each language block now carries `withdrawal_info` (how to withdraw consent), `links.withdraw_consent_url` (where; an http or https address, the same in every language) and `board_complaint_info` (that the principal may complain to the Data Protection Board, and how). No migration.
+- **New versions:** a draft without them is saved with a warning; the version cannot be sent for review until every language has all three. Versions approved earlier are not checked again and keep working.
+- **Where it shows:** the hosted widget's notice shows the withdrawal text with its link and the Board statement; the rights dashboard shows the Board statement on its grievance tab. `get_policy` returns them like the rest of the notice, so Apps can show them on their own screens.
+- **Sample policies:** all 13 carry them in every language (illustrative addresses; the Hindi, Tamil, Telugu and Kannada texts need a native speaker's review).
+- **Not checked:** that the link works and that withdrawing is as easy as consenting. That depends on each App's screens.
+
 **No tracking or targeted advertising for children (DPDP Act s.9(3))**
 
 - **Upgrading:** `db/39_child_restricted.sql` adds `ropa_entries.child_restricted` (default false; safe to run again).
@@ -92,7 +100,7 @@ Purposes processed without consent now say which clause of s.7 they rely on and 
 
 **Testing**
 - `LifecycleSanityDbTest` runs one principal through the whole life of the Apna Mart sample policy with the same calls the console and an App make: upload, review, RoPA publication, going live, App link, consent (with the child and s.7 refusals), validation, withdrawal, erasure, and the purge requests the DPO sees.
-- `ExamplePoliciesTest` checks that every sample policy passes the upload checks with no warnings. `LegalBasisTest` and `ChildRestrictionTest` cover the new rules; the database tests cover the refusals, the `LEGAL_BASIS_CHANGED` audit and the RoPA columns.
+- `ExamplePoliciesTest` checks that every sample policy passes the upload and send-for-review checks with no warnings. `NoticeRoutesTest` covers the withdrawal route and Board statement checks. `LegalBasisTest` and `ChildRestrictionTest` cover the new rules; the database tests cover the refusals, the `LEGAL_BASIS_CHANGED` audit and the RoPA columns.
 
 ---
 

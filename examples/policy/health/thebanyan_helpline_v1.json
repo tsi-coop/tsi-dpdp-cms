@@ -160,9 +160,12 @@
       "full_privacy_policy_text": "Full Privacy Policy",
       "full_privacy_policy_url": "https://thebanyan.example/privacy",
       "terms_of_service_text": "Terms of Use",
-      "terms_of_service_url": "https://thebanyan.example/terms"
+      "terms_of_service_url": "https://thebanyan.example/terms",
+      "withdraw_consent_url": "https://thebanyan.example/privacy/consents"
     },
-    "important_note": "Mental health data is sensitive. We ask for your consent once, at the start of the call. If your life is at risk, we may act to keep you safe without waiting for consent."
+    "important_note": "Mental health data is sensitive. We ask for your consent once, at the start of the call. If your life is at risk, we may act to keep you safe without waiting for consent.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "ta": {
     "language": "ta",
@@ -268,8 +271,11 @@
     },
     "links": {
       "full_privacy_policy_text": "முழு தனியுரிமைக் கொள்கை",
-      "terms_of_service_text": "பயன்பாட்டு விதிமுறைகள்"
+      "terms_of_service_text": "பயன்பாட்டு விதிமுறைகள்",
+      "withdraw_consent_url": "https://thebanyan.example/privacy/consents"
     },
-    "important_note": "மனநலத் தரவு உணர்திறன் மிக்கது. அழைப்பின் தொடக்கத்தில் ஒருமுறை மட்டுமே சம்மதம் கேட்கிறோம். உங்கள் உயிருக்கு ஆபத்து இருந்தால், சம்மதத்திற்குக் காத்திருக்காமல் உங்களைப் பாதுகாக்க நாங்கள் செயல்படலாம்."
+    "important_note": "மனநலத் தரவு உணர்திறன் மிக்கது. அழைப்பின் தொடக்கத்தில் ஒருமுறை மட்டுமே சம்மதம் கேட்கிறோம். உங்கள் உயிருக்கு ஆபத்து இருந்தால், சம்மதத்திற்குக் காத்திருக்காமல் உங்களைப் பாதுகாக்க நாங்கள் செயல்படலாம்.",
+    "withdrawal_info": "நீங்கள் ஒப்புதல் அளித்த அதே எளிமையுடன், எந்த நேரத்திலும் உங்கள் ஒப்புதலைத் திரும்பப் பெறலாம்: இங்கே கொடுக்கப்பட்டுள்ள இணைப்பைப் பயன்படுத்தவும், அல்லது குறைகளுக்காகக் கொடுக்கப்பட்டுள்ள தொடர்புக்கு எழுதவும். ஒப்புதலைத் திரும்பப் பெறுவது, அதற்கு முன் செய்யப்பட்ட செயலாக்கத்தைப் பாதிக்காது.",
+    "board_complaint_info": "உங்கள் குறையை நாங்கள் தீர்த்த விதத்தில் நீங்கள் திருப்தி அடையவில்லை என்றால், இந்திய தரவுப் பாதுகாப்பு வாரியம் வெளியிடும் முறையில் வாரியத்திடம் புகார் அளிக்கலாம்."
   }
 }

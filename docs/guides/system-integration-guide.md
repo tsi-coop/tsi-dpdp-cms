@@ -194,6 +194,10 @@ For retention counted from collection, `consent_expiry` is `collected_at` plus t
 
 A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `online_visitor`, `offline_visitor`, `customer` and `employee`; the two visitor personas are built in and cannot be removed). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy. A visitor persona takes a policy of its own.
 
+### Withdrawal route and Board statement in the notice
+
+Every language block of a policy carries `withdrawal_info`, `links.withdraw_consent_url` and `board_complaint_info` (DPDP s.5(1) and Rules r.3(c)); the CMS refuses to send a version for review without them. `get_policy` and `get_active_policy` return them with the rest of the notice. Wherever your App asks for consent, show the withdrawal text with its link, and the Board statement. The page at `withdraw_consent_url` must let the principal withdraw as easily as they consented: one screen, no extra sign-ups. Call `withdraw_consent` from it. The hosted widget and the rights dashboard already show them.
+
 ### Legal basis of a purpose
 
 Each purpose in a policy says what it rests on: `"legal_basis_type": "consent"`, `"legitimate_use"` or `"legal_obligation"`. A new policy version must set it on every purpose; in versions approved before this rule, missing means consent. A purpose not based on consent also names its DPDP Act s.7 clause in `legitimate_use_clause` (`7(a)` to `7(i)`) and says why in `legitimate_use_justification`. The free-text `legal_basis` is only for people to read. For a purpose not based on consent:

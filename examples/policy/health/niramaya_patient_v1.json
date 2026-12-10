@@ -102,9 +102,12 @@
       "full_privacy_policy_text": "Detailed Privacy Policy",
       "full_privacy_policy_url": "https://nirmayahealth.in/privacy",
       "terms_of_service_text": "Patient Terms of Service",
-      "terms_of_service_url": "https://nirmayahealth.in/terms"
+      "terms_of_service_url": "https://nirmayahealth.in/terms",
+      "withdraw_consent_url": "https://nirmayahealth.in/privacy/consents"
     },
-    "important_note": "Medical data is classified as sensitive. We maintain high-grade encryption for all Electronic Health Records. Your core registration data is mandatory for treatment."
+    "important_note": "Medical data is classified as sensitive. We maintain high-grade encryption for all Electronic Health Records. Your core registration data is mandatory for treatment.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "kn": {
     "language": "kn",
@@ -188,8 +191,11 @@
     },
     "links": {
       "full_privacy_policy_text": "ಸಂಪೂರ್ಣ ಗೌಪ್ಯತಾ ನೀತಿ",
-      "terms_of_service_text": "ರೋಗಿಗಳ ಸೇವಾ ನಿಯಮಗಳು"
+      "terms_of_service_text": "ರೋಗಿಗಳ ಸೇವಾ ನಿಯಮಗಳು",
+      "withdraw_consent_url": "https://nirmayahealth.in/privacy/consents"
     },
-    "important_note": "ನಿಮ್ಮ ವೈದ್ಯಕೀಯ ಮಾಹಿತಿಯು ಸೂಕ್ಷ್ಮ ಡೇಟಾ ಎಂದು ಪರಿಗಣಿಸಲ್ಪಟ್ಟಿದೆ. ನಾವು ಅತ್ಯಂತ ಸುರಕ್ಷಿತವಾದ ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಅನ್ನು ಬಳಸುತ್ತೇವೆ."
+    "important_note": "ನಿಮ್ಮ ವೈದ್ಯಕೀಯ ಮಾಹಿತಿಯು ಸೂಕ್ಷ್ಮ ಡೇಟಾ ಎಂದು ಪರಿಗಣಿಸಲ್ಪಟ್ಟಿದೆ. ನಾವು ಅತ್ಯಂತ ಸುರಕ್ಷಿತವಾದ ಎನ್‌ಕ್ರಿಪ್ಶನ್ ಅನ್ನು ಬಳಸುತ್ತೇವೆ.",
+    "withdrawal_info": "ನೀವು ಸಮ್ಮತಿ ನೀಡಿದಷ್ಟೇ ಸುಲಭವಾಗಿ, ಯಾವಾಗ ಬೇಕಾದರೂ ನಿಮ್ಮ ಸಮ್ಮತಿಯನ್ನು ಹಿಂಪಡೆಯಬಹುದು: ಇಲ್ಲಿ ನೀಡಿರುವ ಲಿಂಕ್ ಬಳಸಿ, ಅಥವಾ ಕುಂದುಕೊರತೆಗಳಿಗಾಗಿ ನೀಡಿರುವ ಸಂಪರ್ಕಕ್ಕೆ ಬರೆಯಿರಿ. ಸಮ್ಮತಿಯನ್ನು ಹಿಂಪಡೆಯುವುದು ಅದಕ್ಕಿಂತ ಮೊದಲು ನಡೆದ ಸಂಸ್ಕರಣೆಯ ಮೇಲೆ ಪರಿಣಾಮ ಬೀರುವುದಿಲ್ಲ.",
+    "board_complaint_info": "ನಿಮ್ಮ ಕುಂದುಕೊರತೆಯನ್ನು ನಾವು ಪರಿಹರಿಸಿದ ರೀತಿಯಿಂದ ನೀವು ತೃಪ್ತರಾಗದಿದ್ದರೆ, ಭಾರತೀಯ ದತ್ತಾಂಶ ಸಂರಕ್ಷಣಾ ಮಂಡಳಿ ಪ್ರಕಟಿಸುವ ವಿಧಾನದಲ್ಲಿ ಮಂಡಳಿಗೆ ದೂರು ನೀಡಬಹುದು."
   }
 }

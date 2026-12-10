@@ -77,7 +77,7 @@ class PersonaDbTest {
     private static String content(String policyId, String... personas) {
         StringBuilder p = new StringBuilder();
         for (String s : personas) p.append(p.length() == 0 ? "" : ",").append('"').append(s).append('"');
-        return "{\"en\":{\"data_subject_categories\":[" + p + "],\"data_processing_purposes\":[{\"id\":\"" + policyId + "-x\",\"name\":\"Service\",\"legal_basis_type\":\"consent\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\",\"retention_start_event\":\"CESSATION\"}]}}";
+        return "{\"en\":{" + TestNotice.ROUTES + "\"data_subject_categories\":[" + p + "],\"data_processing_purposes\":[{\"id\":\"" + policyId + "-x\",\"name\":\"Service\",\"legal_basis_type\":\"consent\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\",\"retention_start_event\":\"CESSATION\"}]}}";
     }
     private static void insert(Org o, String policyId, String version, String status, String content) throws Exception {
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, ?, ?, NOW() - interval '1 day', ?, 'IN', ?::jsonb, NOW(), NOW())", policyId, version, o.id, status, content);
@@ -248,7 +248,7 @@ class PersonaDbTest {
         Org o = new Org();
         String a = newId(), b = newId(), c = newId();
         insert(o, a, "1.0", "ACTIVE", content(a, "beneficiary"));
-        insert(o, b, "1.0", "DRAFT", "{\"ta\":{\"data_subject_categories\":[\"zz\"]},\"hi\":{\"data_subject_categories\":[\"member\"]}}");
+        insert(o, b, "1.0", "DRAFT", "{\"ta\":{\"data_subject_categories\":[\"zz\"]},\"hi\":{" + TestNotice.ROUTES + "\"data_subject_categories\":[\"member\"]}}");
         insert(o, c, "1.0", "ARCHIVED", content(c, "old_persona"));
         String script = Files.readString(Paths.get("db/29_personas.sql"));
         for (int i = 0; i < 2; i++) {
@@ -264,7 +264,7 @@ class PersonaDbTest {
         Org o = new Org();
         String pid = newId();
         sql("INSERT INTO personas (fiduciary_id, persona_id, added_by) VALUES (?, 'visitor', 'default') ON CONFLICT DO NOTHING", o.id);
-        insert(o, pid, "1.0", "ACTIVE", "{\"en\":{\"data_subject_categories\":[\"visitor\"]},\"hi\":{\"data_subject_categories\":[\"visitor\"]}}");
+        insert(o, pid, "1.0", "ACTIVE", "{\"en\":{" + TestNotice.ROUTES + "\"data_subject_categories\":[\"visitor\"]},\"hi\":{" + TestNotice.ROUTES + "\"data_subject_categories\":[\"visitor\"]}}");
         UUID key = apiKey(o.id);
         UUID app = UUID.fromString(scalar("SELECT app_id::text FROM api_keys WHERE id = ?", key));
         sql("UPDATE apps SET app_type = 'website' WHERE id = ?", app);

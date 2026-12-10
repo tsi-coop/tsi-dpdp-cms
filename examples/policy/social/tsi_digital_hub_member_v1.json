@@ -132,9 +132,12 @@
       "full_privacy_policy_text": "Full Privacy Policy",
       "full_privacy_policy_url": "https://tsicoop.org",
       "terms_of_service_text": "Terms of Service",
-      "terms_of_service_url": "https://www.tsicoop.com/terms-of-service-en"
+      "terms_of_service_url": "https://www.tsicoop.com/terms-of-service-en",
+      "withdraw_consent_url": "https://tsicoop.org/privacy/consents"
     },
-    "important_note": "Your email address and basic account details are essential for creating and managing your account with TSI Coop. Without these, we cannot provide you with a registered user experience. All other data processing is optional and based on your explicit consent."
+    "important_note": "Your email address and basic account details are essential for creating and managing your account with TSI Coop. Without these, we cannot provide you with a registered user experience. All other data processing is optional and based on your explicit consent.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "ta": {
     "language": "ta",
@@ -245,9 +248,12 @@
       "full_privacy_policy_text": "முழு தனியுரிமைக் கொள்கை",
       "full_privacy_policy_url": "https://www.tsicoop.com/privacy-policy-ta",
       "terms_of_service_text": "சேவை விதிமுறைகள்",
-      "terms_of_service_url": "https://www.tsicoop.com/terms-of-service-ta"
+      "terms_of_service_url": "https://www.tsicoop.com/terms-of-service-ta",
+      "withdraw_consent_url": "https://tsicoop.org/privacy/consents"
     },
-    "important_note": "உங்கள் மின்னஞ்சல் முகவரி மற்றும் அடிப்படை கணக்கு விவரங்கள் TSI கூட்டுறவில் உங்கள் கணக்கை உருவாக்கவும் நிர்வகிக்கவும் அத்தியாவசியமானவை. இவை இல்லாமல், பதிவு செய்யப்பட்ட பயனர் அனுபவத்தை நாங்கள் உங்களுக்கு வழங்க முடியாது. மற்ற அனைத்து தரவு செயலாக்கமும் விருப்பமானது மற்றும் உங்கள் வெளிப்படையான ஒப்புதலின் அடிப்படையில் அமைந்துள்ளது."
+    "important_note": "உங்கள் மின்னஞ்சல் முகவரி மற்றும் அடிப்படை கணக்கு விவரங்கள் TSI கூட்டுறவில் உங்கள் கணக்கை உருவாக்கவும் நிர்வகிக்கவும் அத்தியாவசியமானவை. இவை இல்லாமல், பதிவு செய்யப்பட்ட பயனர் அனுபவத்தை நாங்கள் உங்களுக்கு வழங்க முடியாது. மற்ற அனைத்து தரவு செயலாக்கமும் விருப்பமானது மற்றும் உங்கள் வெளிப்படையான ஒப்புதலின் அடிப்படையில் அமைந்துள்ளது.",
+    "withdrawal_info": "நீங்கள் ஒப்புதல் அளித்த அதே எளிமையுடன், எந்த நேரத்திலும் உங்கள் ஒப்புதலைத் திரும்பப் பெறலாம்: இங்கே கொடுக்கப்பட்டுள்ள இணைப்பைப் பயன்படுத்தவும், அல்லது குறைகளுக்காகக் கொடுக்கப்பட்டுள்ள தொடர்புக்கு எழுதவும். ஒப்புதலைத் திரும்பப் பெறுவது, அதற்கு முன் செய்யப்பட்ட செயலாக்கத்தைப் பாதிக்காது.",
+    "board_complaint_info": "உங்கள் குறையை நாங்கள் தீர்த்த விதத்தில் நீங்கள் திருப்தி அடையவில்லை என்றால், இந்திய தரவுப் பாதுகாப்பு வாரியம் வெளியிடும் முறையில் வாரியத்திடம் புகார் அளிக்கலாம்."
   },
   "hi": {
     "language": "hi",
@@ -358,8 +364,11 @@
       "full_privacy_policy_text": "पूरी गोपनीयता नीति",
       "full_privacy_policy_url": "https://www.tsicoop.com/privacy-policy-hi",
       "terms_of_service_text": "सेवा की शर्तें",
-      "terms_of_service_url": "https://www.tsicoop.com/terms-of-service-hi"
+      "terms_of_service_url": "https://www.tsicoop.com/terms-of-service-hi",
+      "withdraw_consent_url": "https://tsicoop.org/privacy/consents"
     },
-    "important_note": "आपका ईमेल पता और बुनियादी खाता विवरण TSI कॉप में आपका खाता बनाने और प्रबंधित करने के लिए आवश्यक हैं। इनके बिना, हम आपको एक पंजीकृत उपयोगकर्ता अनुभव प्रदान नहीं कर सकते। अन्य सभी डेटा प्रसंस्करण वैकल्पिक है और आपकी स्पष्ट सहमति पर आधारित है।"
+    "important_note": "आपका ईमेल पता और बुनियादी खाता विवरण TSI कॉप में आपका खाता बनाने और प्रबंधित करने के लिए आवश्यक हैं। इनके बिना, हम आपको एक पंजीकृत उपयोगकर्ता अनुभव प्रदान नहीं कर सकते। अन्य सभी डेटा प्रसंस्करण वैकल्पिक है और आपकी स्पष्ट सहमति पर आधारित है।",
+    "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
+    "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।"
   }
 }

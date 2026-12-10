@@ -384,12 +384,17 @@ The engineering team converts the DPO's text blueprint into a structured JSON fi
       "full_privacy_policy_text": "Detailed Fintech Privacy Policy",
       "full_privacy_policy_url": "https://varamcredit.in/privacy",
       "terms_of_service_text": "Loan Agreement Terms",
-      "terms_of_service_url": "https://varamcredit.in/terms"
+      "terms_of_service_url": "https://varamcredit.in/terms",
+      "withdraw_consent_url": "https://varamcredit.in/privacy/consents"
     },
-    "important_note": "Financial data and KYC documents are protected with banking-grade encryption. Core data required for loan processing and statutory reporting cannot be withdrawn while a loan is active."
+    "important_note": "Financial data and KYC documents are protected with banking-grade encryption. Core data required for loan processing and statutory reporting cannot be withdrawn while a loan is active.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   }
 }
 ```
+
+> **What the notice must say (DPDP s.5(1), Rules r.3(c)).** Each language block needs `withdrawal_info` (how to withdraw consent, as easily as it was given), `links.withdraw_consent_url` (the page where it is done: your App's settings, the CMS rights dashboard, or the website's preference centre; the same address in every language) and `board_complaint_info` (that the principal may complain to the Data Protection Board, and how). A draft without them is saved with a warning; the version cannot be sent for review until every language has all three. Versions approved earlier are not checked again. The CMS checks that they are there, not that they are true: the link must work, and withdrawing must really be as easy as consenting. The widget shows both; the rights dashboard shows the Board statement on its grievance tab; your own screens should show both wherever you ask for consent.
 
 > **Legal basis note:** `legal_basis_type` drives behaviour; `legal_basis` is only the text people read. Every purpose of a new version needs a type, and a `legitimate_use` or `legal_obligation` purpose needs its `legitimate_use_clause` (one of `7(a)` to `7(i)`), or the version cannot be sent for review. `legitimate_use_justification` is strongly expected; without it the upload shows a warning. Credit scoring and loan servicing are consent purposes marked mandatory for the service: the DPDP Act has no contractual-necessity ground, and s.7(b) concerns the State. See [Legal basis for each purpose](#step-3-legal-basis-for-each-purpose-consent-or-s7). The bases in this guide and in `examples/` have **not been legally reviewed**.
 

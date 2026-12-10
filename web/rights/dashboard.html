@@ -1051,6 +1051,16 @@
         else alert((result && result.message) || 'Could not send feedback.');
     }
 
+    // The policy's statement on complaining to the Data Protection Board (DPDP s.5(1)). A complaint there normally
+    // follows this grievance process (s.13(3)).
+    function boardComplaintNote() {
+        const said = currentLangContent && currentLangContent.board_complaint_info;
+        if (!said) return '';
+        return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:0.8rem;color:#475569;">
+            <strong style="color:#1e293b;">Data Protection Board.</strong> ${esc(said)}
+            <div style="margin-top:4px;color:#64748b;">Raise your complaint here first: the Board normally hears it once this process is complete.</div></div>`;
+    }
+
     function renderGrievanceView(area, list) {
         let rows = list.length === 0
             ? `<tr><td colspan="5" style="text-align:center;padding:40px;color:#64748b;font-style:italic;">No grievances submitted yet.</td></tr>`
@@ -1070,6 +1080,7 @@
                 </div>
                 <button class="btn-primary" onclick="toggleGrievanceForm()" id="new-grievance-btn">+ New Complaint</button>
             </div>
+            ${boardComplaintNote()}
             <div id="grievance-form-container" style="display:none;">
                 <div class="grievance-form">
                     <h3 style="margin:0 0 8px;font-size:0.875rem;font-weight:700;color:#1e293b;">Raise a Complaint</h3>

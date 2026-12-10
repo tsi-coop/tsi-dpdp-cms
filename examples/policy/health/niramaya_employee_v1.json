@@ -90,9 +90,12 @@
       "full_privacy_policy_text": "Internal HR Privacy Handbook",
       "full_privacy_policy_url": "https://intranet.company.com/privacy",
       "terms_of_service_text": "Employment Agreement",
-      "terms_of_service_url": "https://intranet.company.com/terms"
+      "terms_of_service_url": "https://intranet.company.com/terms",
+      "withdraw_consent_url": "https://intranet.company.com/privacy/consents"
     },
-    "important_note": "Provision of PAN, Aadhaar, and Bank details is mandatory for salary processing and statutory social security contributions."
+    "important_note": "Provision of PAN, Aadhaar, and Bank details is mandatory for salary processing and statutory social security contributions.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "hi": {
     "language": "hi",
@@ -167,8 +170,11 @@
     },
     "links": {
       "full_privacy_policy_text": "आंतरिक एचआर गोपनीयता पुस्तिका",
-      "terms_of_service_text": "रोजगार समझौता"
+      "terms_of_service_text": "रोजगार समझौता",
+      "withdraw_consent_url": "https://intranet.company.com/privacy/consents"
     },
-    "important_note": "वेतन प्रसंस्करण और वैधानिक योगदान के लिए पैन, आधार और बैंक विवरण प्रदान करना अनिवार्य है।"
+    "important_note": "वेतन प्रसंस्करण और वैधानिक योगदान के लिए पैन, आधार और बैंक विवरण प्रदान करना अनिवार्य है।",
+    "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
+    "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।"
   }
 }

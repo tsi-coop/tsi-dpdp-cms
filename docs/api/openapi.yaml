@@ -1038,6 +1038,32 @@ components:
         data_processing_purposes this is informational prose/config, not a
         strict contract - additional properties are expected and allowed.
       properties:
+        withdrawal_info:
+          type: string
+          description: >-
+            How to withdraw consent, as easily as it was given (DPDP s.5(1),
+            Rules r.3(c)). Required in every language before a version can
+            be sent for review; a draft without it only gets a warning.
+        board_complaint_info:
+          type: string
+          description: >-
+            That the principal may complain to the Data Protection Board,
+            and how. Required in every language before a version can be sent
+            for review.
+        links:
+          type: object
+          properties:
+            full_privacy_policy_text: { type: string }
+            full_privacy_policy_url: { type: string, format: uri }
+            terms_of_service_text: { type: string }
+            terms_of_service_url: { type: string, format: uri }
+            withdraw_consent_url:
+              type: string
+              format: uri
+              description: >-
+                The page where the principal withdraws consent (an http or
+                https address, the same in every language). Required before a
+                version can be sent for review.
         title: { type: string }
         introduction: { type: string }
         general_purpose_description: { type: string }

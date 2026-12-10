@@ -5,6 +5,7 @@ import org.json.simple.parser.JSONParser;
 import org.junit.jupiter.api.Test;
 import org.tsicoop.dpdpcms.util.ChildRestriction;
 import org.tsicoop.dpdpcms.util.LegalBasis;
+import org.tsicoop.dpdpcms.util.NoticeRoutes;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -33,6 +34,8 @@ class ExamplePoliciesTest {
             JSONObject content = (JSONObject) new JSONParser().parse(Files.readString(f, StandardCharsets.UTF_8));
             JSONObject result = Policy.validatePolicyContent(content);
             if (!(Boolean) result.get("isValid")) failures.add(f + ": " + result.get("errors"));
+            List<String> forReview = NoticeRoutes.problems(content);
+            if (!forReview.isEmpty()) failures.add(f + ": " + forReview);
             List<String> warnings = new ArrayList<>(LegalBasis.warnings(content));
             warnings.addAll(ChildRestriction.warnings(content));
             if (!warnings.isEmpty()) failures.add(f + ": " + warnings);

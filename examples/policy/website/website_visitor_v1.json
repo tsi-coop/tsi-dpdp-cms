@@ -255,9 +255,12 @@
       "full_privacy_policy_text": "Full Privacy Policy",
       "full_privacy_policy_url": "https://www.example.com/privacy",
       "terms_of_service_text": "Terms of Use",
-      "terms_of_service_url": "https://www.example.com/terms"
+      "terms_of_service_url": "https://www.example.com/terms",
+      "withdraw_consent_url": "https://www.example.com/privacy/consents"
     },
-    "important_note": "Advertising and analytics data may be processed in the United States under Standard Contractual Clauses. You can decline both without losing access to the website."
+    "important_note": "Advertising and analytics data may be processed in the United States under Standard Contractual Clauses. You can decline both without losing access to the website.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "hi": {
     "language": "hi",
@@ -515,8 +518,11 @@
       "full_privacy_policy_text": "पूर्ण गोपनीयता नीति",
       "full_privacy_policy_url": "https://www.example.com/privacy",
       "terms_of_service_text": "उपयोग की शर्तें",
-      "terms_of_service_url": "https://www.example.com/terms"
+      "terms_of_service_url": "https://www.example.com/terms",
+      "withdraw_consent_url": "https://www.example.com/privacy/consents"
     },
-    "important_note": "विज्ञापन और एनालिटिक्स डेटा मानक संविदात्मक खंडों (SCC) के अंतर्गत संयुक्त राज्य अमेरिका में संसाधित हो सकता है। आप दोनों को अस्वीकार करके भी वेबसाइट का उपयोग जारी रख सकते हैं।"
+    "important_note": "विज्ञापन और एनालिटिक्स डेटा मानक संविदात्मक खंडों (SCC) के अंतर्गत संयुक्त राज्य अमेरिका में संसाधित हो सकता है। आप दोनों को अस्वीकार करके भी वेबसाइट का उपयोग जारी रख सकते हैं।",
+    "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
+    "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।"
   }
 }

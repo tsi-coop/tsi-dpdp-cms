@@ -105,7 +105,7 @@ class PolicyAdditionsDbTest {
 
     private static String block(String persona, String prefix, String aText) {
         String keep = ",\"retention_duration_value\":365,\"retention_duration_unit\":\"DAYS\",\"retention_start_event\":\"COLLECTION\"}";
-        return "{\"en\":{\"title\":\"T\",\"data_subject_categories\":[\"" + persona + "\"],\"data_processing_purposes\":[" +
+        return "{\"en\":{" + TestNotice.ROUTES + "\"title\":\"T\",\"data_subject_categories\":[\"" + persona + "\"],\"data_processing_purposes\":[" +
                 "{\"id\":\"" + prefix + "-a\",\"name\":\"A\",\"legal_basis_type\":\"consent\",\"description\":\"" + aText + "\"" + keep + "," +
                 "{\"id\":\"" + prefix + "-b\",\"name\":\"B\",\"legal_basis_type\":\"consent\",\"description\":\"b\"" + keep + "," +
                 "{\"id\":\"" + prefix + "-law\",\"name\":\"L\",\"legal_basis_type\":\"legal_obligation\",\"legitimate_use_clause\":\"7(d)\"" + keep + "]}}";
@@ -322,4 +322,19 @@ class PolicyAdditionsDbTest {
         assertEquals(Boolean.TRUE, wallet(body("command", "REVOKE_PURPOSE", "sync_token", token, "purpose_id", s.at("a"))).get("success"));
     }
     private static JSONObject wallet(JSONObject b) throws Exception { return call((q, r) -> new Wallet().post(q, r), b, c -> { }).json(); }
+
+    @Test
+    void aDraftWithoutTheWithdrawalRouteOrBoardStatementIsSavedWithAWarningButCannotBeSentForReview() throws Exception {
+        Site s = new Site();
+        String p2 = "pol-" + UUID.randomUUID().toString().substring(0, 8);
+        String bare = block("employee", p2, "a").replace(TestNotice.ROUTES, ""); // employee: Site already has a live customer policy
+        Call draft = policyApi(body("_func", "create_policy", "policy_id", p2, "version", "1.0", "jurisdiction", "IN",
+                "policy_content", new JSONParser().parse(bare), "fiduciary_id", s.id.toString()), staff(s.dpo));
+        ok(201, draft);
+        assertTrue(String.valueOf(draft.json().get("warnings")).contains("withdraw"), draft.out.toString());
+        Call submit = policyApi(body("_func", "publish_policy", "policy_id", p2, "version", "1.0", "fiduciary_id", s.id.toString()), staff(s.dpo));
+        assertEquals(400, submit.status, submit.out.toString());
+        assertTrue(submit.out.toString().contains("Data Protection Board"), submit.out.toString());
+        assertEquals("DRAFT", scalar("SELECT status FROM consent_policies WHERE id = ? AND version = '1.0'", p2));
+    }
 }

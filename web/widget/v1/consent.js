@@ -557,6 +557,15 @@
 
   function text(value, cls) { return value ? el('p', { text: String(value), 'class': cls }) : null; }
 
+  /** How to withdraw consent, with the policy's link shown as its own address (DPDP Rules r.3(c)). */
+  function withdrawalRoute(b) {
+    var href = safeLink((b.links || {}).withdraw_consent_url);
+    if (!b.withdrawal_info && !href) return null;
+    var p = el('p', { text: b.withdrawal_info ? String(b.withdrawal_info) + (href ? ' ' : '') : '' });
+    if (href) p.appendChild(el('a', { href: href, text: href, rel: 'noopener', target: '_blank' }));
+    return p;
+  }
+
   function dataNames(ids) {
     var known = {};
     (block().data_categories_details || []).forEach(function (d) { known[d.id] = d.name; });
@@ -582,7 +591,8 @@
     [processors, transfers].forEach(function (list) {
       if (list.length) parts.push(el('ul', {}, list.map(function (x) { return el('li', { text: x }); })));
     });
-    parts.push(text(b.important_note), text(b.data_principal_rights_summary), text(b.grievance_redressal_info, 'notice'));
+    parts.push(text(b.important_note), text(b.data_principal_rights_summary), withdrawalRoute(b), text(b.board_complaint_info),
+      text(b.grievance_redressal_info, 'notice'));
     return parts.filter(Boolean);
   }
 

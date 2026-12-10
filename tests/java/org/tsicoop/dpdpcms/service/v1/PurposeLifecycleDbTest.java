@@ -42,7 +42,7 @@ class PurposeLifecycleDbTest {
         app = UUID.fromString(scalar("SELECT app_id::text FROM api_keys WHERE id = ?", key));
         dpoEmail = operator("DPO", fid); opEmail = operator("OPERATOR", fid); otherDpoEmail = operator("DPO", fidOther);
         policyId = "pol-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_processing_purposes\":[" +
+        String content = "{\"en\":{" + TestNotice.ROUTES + "\"data_processing_purposes\":[" +
                 "{\"id\":\"p1\",\"name\":\"Service delivery\",\"is_mandatory_for_service\":true,\"legal_basis\":\"Contract\",\"retention_policy\":\"Kept 5 years after account closure.\",\"retention_duration_value\":5,\"retention_duration_unit\":\"YEARS\",\"retention_start_event\":\"CESSATION\"}," +
                 "{\"id\":\"p2\",\"name\":\"Marketing\",\"is_mandatory_for_service\":false,\"legal_basis\":\"Consent\",\"retention_policy\":\"Deleted after the campaign.\",\"retention_duration_value\":30,\"retention_duration_unit\":\"DAYS\",\"retention_start_event\":\"CESSATION\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", policyId, fid, content);
@@ -205,7 +205,7 @@ class PurposeLifecycleDbTest {
         UUID f = fiduciary();
         String dpo = operator("DPO", f);
         String pid = "rv-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"},{\"id\":\"a2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}]},\"hi\":{\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"S\",\"legal_basis_type\":\"consent\"},{\"id\":\"a2\",\"name\":\"M\",\"legal_basis_type\":\"consent\"}]}}";
+        String content = "{\"en\":{" + TestNotice.ROUTES + "\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"},{\"id\":\"a2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}]},\"hi\":{" + TestNotice.ROUTES + "\"data_processing_purposes\":[{\"id\":\"a1\",\"name\":\"S\",\"legal_basis_type\":\"consent\"},{\"id\":\"a2\",\"name\":\"M\",\"legal_basis_type\":\"consent\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
 
         // not closed yet: refused
@@ -258,7 +258,7 @@ class PurposeLifecycleDbTest {
         UUID f = fiduciary();
         String dpo = operator("DPO", f);
         String pid = "ov-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"b1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"},{\"id\":\"b2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}]}}";
+        String content = "{\"en\":{" + TestNotice.ROUTES + "\"data_subject_categories\":[\"customer\"],\"data_processing_purposes\":[{\"id\":\"b1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"},{\"id\":\"b2\",\"name\":\"Marketing\",\"legal_basis_type\":\"consent\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
         assertEquals(200, purpose(body("_func", "close_purpose", "purpose_id", "b2", "reason", "Marketing is discontinued."), staff(dpo)).status);
 
@@ -292,7 +292,7 @@ class PurposeLifecycleDbTest {
     void theDatabaseRefusesASecondLiveVersionOfAPolicy() throws Exception {
         UUID f = fiduciary();
         String pid = "ix-" + UUID.randomUUID().toString().substring(0, 8);
-        String content = "{\"en\":{\"data_processing_purposes\":[{\"id\":\"c1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"}]}}";
+        String content = "{\"en\":{" + TestNotice.ROUTES + "\"data_processing_purposes\":[{\"id\":\"c1\",\"name\":\"Service\",\"legal_basis_type\":\"consent\"}]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.0', ?, NOW(), 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);
         // a draft is fine; making it live next to the live one is not
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1.1', ?, NOW(), 'DRAFT', 'IN', ?::jsonb, NOW(), NOW())", pid, f, content);

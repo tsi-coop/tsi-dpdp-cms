@@ -161,9 +161,12 @@
       "full_privacy_policy_text": "Read our Full Facility Privacy Policy",
       "full_privacy_policy_url": "https://stratusdc.in/privacy",
       "terms_of_service_text": "Facility Access Terms & Conditions",
-      "terms_of_service_url": "https://stratusdc.in/access-terms"
+      "terms_of_service_url": "https://stratusdc.in/access-terms",
+      "withdraw_consent_url": "https://stratusdc.in/privacy/consents"
     },
-    "important_note": "Identity-verification and biometric data are mandatory for physical access to our critical-infrastructure facilities and cannot be withdrawn while you hold an active access authorisation or contractual engagement. CCTV recording of common and restricted areas is a continuous, facility-wide safeguard and is not subject to individual opt-out."
+    "important_note": "Identity-verification and biometric data are mandatory for physical access to our critical-infrastructure facilities and cannot be withdrawn while you hold an active access authorisation or contractual engagement. CCTV recording of common and restricted areas is a continuous, facility-wide safeguard and is not subject to individual opt-out.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "hi": {
     "language": "hi",
@@ -325,8 +328,11 @@
       "full_privacy_policy_text": "हमारी पूर्ण सुविधा गोपनीयता नीति पढ़ें",
       "full_privacy_policy_url": "https://stratusdc.in/privacy",
       "terms_of_service_text": "सुविधा प्रवेश नियम एवं शर्तें",
-      "terms_of_service_url": "https://stratusdc.in/access-terms"
+      "terms_of_service_url": "https://stratusdc.in/access-terms",
+      "withdraw_consent_url": "https://stratusdc.in/privacy/consents"
     },
-    "important_note": "हमारी महत्वपूर्ण-अवसंरचना सुविधाओं तक भौतिक पहुँच के लिए पहचान-सत्यापन और बायोमेट्रिक डेटा अनिवार्य हैं और जब तक आपके पास सक्रिय एक्सेस प्राधिकरण या संविदात्मक जुड़ाव है, तब तक इन्हें वापस नहीं लिया जा सकता। सामान्य एवं प्रतिबंधित क्षेत्रों की सीसीटीवी रिकॉर्डिंग एक निरंतर, संपूर्ण-सुविधा सुरक्षा उपाय है और यह व्यक्तिगत ऑप्ट-आउट के अधीन नहीं है।"
+    "important_note": "हमारी महत्वपूर्ण-अवसंरचना सुविधाओं तक भौतिक पहुँच के लिए पहचान-सत्यापन और बायोमेट्रिक डेटा अनिवार्य हैं और जब तक आपके पास सक्रिय एक्सेस प्राधिकरण या संविदात्मक जुड़ाव है, तब तक इन्हें वापस नहीं लिया जा सकता। सामान्य एवं प्रतिबंधित क्षेत्रों की सीसीटीवी रिकॉर्डिंग एक निरंतर, संपूर्ण-सुविधा सुरक्षा उपाय है और यह व्यक्तिगत ऑप्ट-आउट के अधीन नहीं है।",
+    "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
+    "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।"
   }
 }

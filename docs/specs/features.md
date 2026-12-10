@@ -65,6 +65,10 @@ evidence, or be unable to run it safely.
   (`legitimate_use_justification`). A new version is refused if a purpose has no type or a non-consent purpose has no
   clause; a missing justification is a warning. The RoPA registry carries both, its "Not consent (s.7 register)" filter
   and CSV are the legitimate-use register, and a change of basis at go-live is audited (`LEGAL_BASIS_CHANGED`)
+- Each language of a notice says how to withdraw consent, with a link (`withdrawal_info`,
+  `links.withdraw_consent_url`), and how to complain to the Data Protection Board (`board_complaint_info`),
+  as DPDP s.5(1) and Rules r.3(c) ask. A draft without them gets a warning; a version cannot be sent for review
+  without them. The widget shows both, and the rights dashboard shows the Board statement on its grievance tab
 - Publish a policy for review; it goes live when its RoPA activities are approved, and the old version is
   archived. Only one version of a policy is live at a time
 - Derive RoPA activities from a policy, check completeness, approve them singly or in bulk, retire them,
@@ -74,7 +78,6 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: The policy schema does not require the withdrawal route or complaint-to-Board statement
 - 🔴 **Baseline** (check): Whether principals are shown the DPO contact is not confirmed
 - 🔴 **Baseline** (decide): The open-ended consent and quarterly purpose review decisions (DD-01, DD-05) are not taken
 - 🔴 **Baseline**: Purpose ID comparison differs in case sensitivity between closed-purpose checks and consent validation
@@ -260,7 +263,7 @@ Cross-cutting items that do not belong to one feature area.
 | F2 | P2 | Show grievance reference, channel, attachments and feedback in the DPO console | Visible and checked in a browser |
 | F3 | P2 | Settle one rule for comparing purpose IDs | Mixed-case and closed-purpose tests pass |
 | F4 | P2 | Test per-principal erasure scope and review the erasure edge cases | Regression cases P7-01, P8-01 and P8-02 each have a test or a recorded reason they cannot occur |
-| F5 | P2 | Require the withdrawal route and complaint-to-Board statement in the policy schema; confirm DPO contact display | A policy without them is flagged or refused; display checked in a browser |
+| F5 | P2 | ~~Require the withdrawal route and complaint-to-Board statement in the policy schema~~ (done in 0.6.2); confirm DPO contact display | A policy without them is flagged or refused; display checked in a browser |
 | F6 | P2 | Require a grievance reference or written reason for console withdrawal or erasure | The reason is audited as an operator action |
 | F7 | P2 | Harden webhooks and the web layer | Allow-list, validated-IP connection and redirect refusal; escaping, CSV and JSON checks done |
 | F8 | P2 | Add CI, dependency scan, SBOM, health check, security alerts and an audit restore test | Each runs and is documented |

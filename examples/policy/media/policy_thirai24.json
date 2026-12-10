@@ -546,9 +546,12 @@
       "full_privacy_policy_text": "Full Privacy Policy",
       "full_privacy_policy_url": "https://thirai24.in/privacy",
       "terms_of_service_text": "Terms of Use",
-      "terms_of_service_url": "https://thirai24.in/terms"
+      "terms_of_service_url": "https://thirai24.in/terms",
+      "withdraw_consent_url": "https://thirai24.in/privacy/consents"
     },
-    "important_note": "Thirai24 does not sell your personal data. Sensitive inferred data (such as political interest signals) is never shared with advertisers. Payment card details are processed exclusively by Razorpay (PCI-DSS Level 1) and are never stored on Thirai24 servers. You may withdraw any optional consent at any time without affecting your ability to use the free tier."
+    "important_note": "Thirai24 does not sell your personal data. Sensitive inferred data (such as political interest signals) is never shared with advertisers. Payment card details are processed exclusively by Razorpay (PCI-DSS Level 1) and are never stored on Thirai24 servers. You may withdraw any optional consent at any time without affecting your ability to use the free tier.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "ta": {
     "language": "ta",
@@ -917,9 +920,12 @@
       "full_privacy_policy_text": "முழுமையான தனியுரிமைக் கொள்கை",
       "full_privacy_policy_url": "https://thirai24.in/privacy",
       "terms_of_service_text": "பயன்பாட்டு விதிகள்",
-      "terms_of_service_url": "https://thirai24.in/terms"
+      "terms_of_service_url": "https://thirai24.in/terms",
+      "withdraw_consent_url": "https://thirai24.in/privacy/consents"
     },
-    "important_note": "திரை24 உங்கள் தனிப்பட்ட தரவை விற்பனை செய்வதில்லை. அரசியல் ஆர்வ சமிக்ஞைகள் போன்ற உணர்திறன் வாய்ந்த தகவல்கள் விளம்பரதாரர்களுடன் பகிரப்படுவதில்லை. கட்டண அட்டை விவரங்கள் திரை24 சேவையகங்களில் ஒருபோதும் சேமிக்கப்படுவதில்லை. இலவச அடுக்கை பயன்படுத்தும் திறனை பாதிக்காமல் விருப்ப ஒப்புதல்களை எப்போது வேண்டுமானாலும் திரும்பப் பெறலாம்."
+    "important_note": "திரை24 உங்கள் தனிப்பட்ட தரவை விற்பனை செய்வதில்லை. அரசியல் ஆர்வ சமிக்ஞைகள் போன்ற உணர்திறன் வாய்ந்த தகவல்கள் விளம்பரதாரர்களுடன் பகிரப்படுவதில்லை. கட்டண அட்டை விவரங்கள் திரை24 சேவையகங்களில் ஒருபோதும் சேமிக்கப்படுவதில்லை. இலவச அடுக்கை பயன்படுத்தும் திறனை பாதிக்காமல் விருப்ப ஒப்புதல்களை எப்போது வேண்டுமானாலும் திரும்பப் பெறலாம்.",
+    "withdrawal_info": "நீங்கள் ஒப்புதல் அளித்த அதே எளிமையுடன், எந்த நேரத்திலும் உங்கள் ஒப்புதலைத் திரும்பப் பெறலாம்: இங்கே கொடுக்கப்பட்டுள்ள இணைப்பைப் பயன்படுத்தவும், அல்லது குறைகளுக்காகக் கொடுக்கப்பட்டுள்ள தொடர்புக்கு எழுதவும். ஒப்புதலைத் திரும்பப் பெறுவது, அதற்கு முன் செய்யப்பட்ட செயலாக்கத்தைப் பாதிக்காது.",
+    "board_complaint_info": "உங்கள் குறையை நாங்கள் தீர்த்த விதத்தில் நீங்கள் திருப்தி அடையவில்லை என்றால், இந்திய தரவுப் பாதுகாப்பு வாரியம் வெளியிடும் முறையில் வாரியத்திடம் புகார் அளிக்கலாம்."
   },
   "hi": {
     "language": "hi",
@@ -1282,9 +1288,12 @@
       "full_privacy_policy_text": "पूर्ण गोपनीयता नीति",
       "full_privacy_policy_url": "https://thirai24.in/privacy",
       "terms_of_service_text": "उपयोग की शर्तें",
-      "terms_of_service_url": "https://thirai24.in/terms"
+      "terms_of_service_url": "https://thirai24.in/terms",
+      "withdraw_consent_url": "https://thirai24.in/privacy/consents"
     },
-    "important_note": "थिरै24 आपका व्यक्तिगत डेटा नहीं बेचता। राजनीतिक रुचि संकेत जैसे संवेदनशील अनुमानित डेटा विज्ञापनदाताओं के साथ कभी साझा नहीं किए जाते। भुगतान कार्ड विवरण केवल Razorpay (PCI-DSS Level 1) द्वारा संसाधित किए जाते हैं और कभी भी थिरै24 सर्वर पर संग्रहीत नहीं किए जाते।"
+    "important_note": "थिरै24 आपका व्यक्तिगत डेटा नहीं बेचता। राजनीतिक रुचि संकेत जैसे संवेदनशील अनुमानित डेटा विज्ञापनदाताओं के साथ कभी साझा नहीं किए जाते। भुगतान कार्ड विवरण केवल Razorpay (PCI-DSS Level 1) द्वारा संसाधित किए जाते हैं और कभी भी थिरै24 सर्वर पर संग्रहीत नहीं किए जाते।",
+    "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
+    "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।"
   },
   "te": {
     "language": "te",
@@ -1647,8 +1656,11 @@
       "full_privacy_policy_text": "పూర్తి గోపనీయత విధానం",
       "full_privacy_policy_url": "https://thirai24.in/privacy",
       "terms_of_service_text": "వినియోగ నిబంధనలు",
-      "terms_of_service_url": "https://thirai24.in/terms"
+      "terms_of_service_url": "https://thirai24.in/terms",
+      "withdraw_consent_url": "https://thirai24.in/privacy/consents"
     },
-    "important_note": "థిరై24 మీ వ్యక్తిగత డేటాను అమ్మదు. రాజకీయ ఆసక్తి సంకేతాలు వంటి సున్నితమైన అనుమానిత డేటా ప్రకటనదారులతో పంచుకోబడదు. చెల్లింపు కార్డ్ వివరాలు Razorpay (PCI-DSS Level 1) ద్వారా మాత్రమే ప్రాసెస్ చేయబడతాయి మరియు థిరై24 సర్వర్‌లలో ఎప్పుడూ నిల్వ చేయబడవు."
+    "important_note": "థిరై24 మీ వ్యక్తిగత డేటాను అమ్మదు. రాజకీయ ఆసక్తి సంకేతాలు వంటి సున్నితమైన అనుమానిత డేటా ప్రకటనదారులతో పంచుకోబడదు. చెల్లింపు కార్డ్ వివరాలు Razorpay (PCI-DSS Level 1) ద్వారా మాత్రమే ప్రాసెస్ చేయబడతాయి మరియు థిరై24 సర్వర్‌లలో ఎప్పుడూ నిల్వ చేయబడవు.",
+    "withdrawal_info": "మీరు సమ్మతి ఇచ్చినంత సులభంగా, ఎప్పుడైనా మీ సమ్మతిని ఉపసంహరించుకోవచ్చు: ఇక్కడ ఇచ్చిన లింక్‌ను ఉపయోగించండి, లేదా ఫిర్యాదుల కోసం ఇచ్చిన సంప్రదింపు చిరునామాకు రాయండి. సమ్మతిని ఉపసంహరించుకోవడం దానికి ముందు జరిగిన ప్రాసెసింగ్‌ను ప్రభావితం చేయదు.",
+    "board_complaint_info": "మీ ఫిర్యాదును మేము పరిష్కరించిన తీరుతో మీరు సంతృప్తి చెందకపోతే, భారత డేటా రక్షణ బోర్డు ప్రచురించే విధానంలో బోర్డుకు ఫిర్యాదు చేయవచ్చు."
   }
 }

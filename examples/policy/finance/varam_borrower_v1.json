@@ -108,9 +108,12 @@
       "full_privacy_policy_text": "Detailed Fintech Privacy Policy",
       "full_privacy_policy_url": "https://varamcredit.in/privacy",
       "terms_of_service_text": "Loan Agreement Terms",
-      "terms_of_service_url": "https://varamcredit.in/terms"
+      "terms_of_service_url": "https://varamcredit.in/terms",
+      "withdraw_consent_url": "https://varamcredit.in/privacy/consents"
     },
-    "important_note": "Financial data and KYC documents are protected with banking-grade encryption. Core data required for loan processing and statutory reporting cannot be withdrawn while a loan is active."
+    "important_note": "Financial data and KYC documents are protected with banking-grade encryption. Core data required for loan processing and statutory reporting cannot be withdrawn while a loan is active.",
+    "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
+    "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes."
   },
   "hi": {
     "language": "hi",
@@ -208,8 +211,11 @@
     },
     "links": {
       "full_privacy_policy_text": "पूर्ण गोपनीयता नीति",
-      "terms_of_service_text": "ऋण अनुबंध शर्तें"
+      "terms_of_service_text": "ऋण अनुबंध शर्तें",
+      "withdraw_consent_url": "https://varamcredit.in/privacy/consents"
     },
-    "important_note": "आपका वित्तीय डेटा सुरक्षित है। ऋण सक्रिय रहने के दौरान मुख्य डेटा वापस नहीं लिया जा सकता।"
+    "important_note": "आपका वित्तीय डेटा सुरक्षित है। ऋण सक्रिय रहने के दौरान मुख्य डेटा वापस नहीं लिया जा सकता।",
+    "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
+    "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।"
   }
 }
