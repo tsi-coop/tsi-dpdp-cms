@@ -1,24 +1,30 @@
 # System Integration Guide
 
-**Document Version:** 1.0
-**Audience:** Developers at Data Fiduciaries and Data Processors integrating the client-facing API into their own backend stacks.
+Document version: 1.1
+Audience: developers at Data Fiduciaries and Data Processors who connect their own backends to the client API.
 
 ---
 
 ## 1. Overview
 
-This guide covers the client API: the endpoints your backend calls to run notice delivery, capture consent, validate processing authorization in real time, drive a Data Principal's rights dashboard, and track purge fulfillment.
+This guide covers the client API. Your backend calls it to:
 
-A machine-readable [OpenAPI 3.0 spec](../api/openapi.yaml) for this same API is also available - use it for client generation, request/response validation, or a structured reference alongside this guide's narrative walkthrough. It was verified directly against the service source, and calls out several real discrepancies from this guide's own examples (silently-ignored fields, two error messages that name the wrong field, and more) - where the two disagree, the spec's notes reflect actual server behavior.
+- deliver the notice;
+- record consent;
+- check consent before processing;
+- run a person's rights dashboard;
+- follow purges through to the end.
 
-It doesn't cover:
+There is also an [OpenAPI 3.0 spec](../api/openapi.yaml) for the same API. Use it to generate clients, check requests and answers, or as a structured reference next to this guide. It was checked against the service code. It also notes where the server differs from this guide's examples, such as fields it ignores and two error messages that name the wrong field. Where the two disagree, the spec describes what the server really does.
 
-- **Consuming events after the fact** - see the [Webhook Integration Guide](webhook-integration-guide.md) (push) and the [Client Polling Integration Guide](polling-integration-guide.md) (pull) for `list_notifications`/`list_purge_requests` and their event equivalents.
-- **Policy authoring and the DPO Console workflow** - see the [Implementation Guide](implementation-guide.md).
+This guide does not cover:
+
+- Receiving events afterwards. See the [Webhook Integration Guide](webhook-integration-guide.md) (push) and the [Client Polling Integration Guide](polling-integration-guide.md) (pull) for `list_notifications`, `list_purge_requests` and their events.
+- Writing policies and the DPO Console workflow. See the [Implementation Guide](implementation-guide.md).
 
 ## 2. Authentication
 
-Every call below is `POST`, JSON body, with:
+Every call below is a `POST` with a JSON body and these headers:
 
 ```
 Content-Type: application/json
@@ -26,18 +32,18 @@ X-API-Key: <App's API key, a UUID>
 X-API-Secret: <that App's API secret>
 ```
 
-The key resolves server-side to exactly one App and its fiduciary - you never pass a `fiduciary_id` yourself for most calls (see per-function notes below; the exception is `get_active_policy`, which requires it explicitly). The secret is checked against a hashed value stored server-side; it is never transmitted back to you after the key is created, so store it securely at generation time.
+The key points to exactly one App and its fiduciary. So for most calls you never pass a `fiduciary_id`. The exception is `get_active_policy`, which needs it. The CMS stores only a hash of the secret and never shows it again after the key is created. Store it safely when you create it.
 
-Two things worth knowing about this auth model:
+Two more things about this login model:
 
-- **It's not the only auth path.** The Data Principal's own self-service rights portal authenticates with a Bearer JWT instead (issued after OTP/login), not an API key/secret. That path can call the same `_func` values, with one exception: **PURGE-scoped functions are blocked over a Principal JWT** - only App API keys can call `list_purge_requests`/`update_purge_status`.
-- **Only an ADMIN console user can create or manage API keys**, and each key is granted a specific, per-key set of permission scopes at creation time (see section 3). A key with only `READ` cannot call `record_consent`.
+- It is not the only way in. The person's own rights portal signs in with a Bearer JWT, issued after an OTP login, not with an API key. That route can call the same `_func` values, with one exception: PURGE functions are blocked. Only App API keys can call `list_purge_requests` and `update_purge_status`.
+- Only an ADMIN console user can create or manage API keys. Each key gets its own set of scopes when it is created (see section 3). A key with only `READ` cannot call `record_consent`.
 
-The DPO/Operator Console uses a completely separate Bearer-JWT scheme, unrelated to this API - not covered here.
+The DPO and Operator Console uses a separate Bearer JWT scheme. It is not covered here.
 
 ## 3. Permission Scopes
 
-Every `_func` below requires one of three scopes, enforced on every call against the calling App's key:
+Every `_func` below needs one of three scopes. The CMS checks it on every call, against the App's key:
 
 | Scope | Functions |
 |---|---|
@@ -45,11 +51,11 @@ Every `_func` below requires one of three scopes, enforced on every call against
 | `READ` | `get_active_consent`, `list_consent_history`, `get_consent_record_details`, `validate_consent`, `get_grievance`, `list_user_grievances`, `get_policy`, `get_active_policy`, `list_notifications`, `list_active_policies`, `get_grievance_attachment`, `get_rights_request`, `list_user_rights_requests`, `list_nominations`, `get_withdrawal_implications`, `list_closed_purposes` |
 | `PURGE` | `list_purge_requests`, `update_purge_status` |
 
-This is enforced today, not aspirational - request only the scopes your integration actually needs when your fiduciary's admin issues your App's key. A processor that only validates consent, for instance, needs `READ` alone.
+Ask only for the scopes your integration needs. A processor that only checks consent, for example, needs just `READ`.
 
 ### Website consent widget
 
-For a website App, the CMS hosts the consent banner and preference centre. For anonymous visitors the website adds a script tag and needs no API key and no backend. For [signed-in users](#signed-in-users-in-the-widget) its backend makes one call.
+For a website App, the CMS hosts the consent banner and the preference centre. For anonymous visitors, the website adds a script tag. It needs no API key and no backend. For [signed-in users](#signed-in-users), the website's backend makes one call.
 
 ```html
 <script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
@@ -61,28 +67,36 @@ For a website App, the CMS hosts the consent banner and preference centre. For a
 <a href="#" data-dpdp-open>Cookie settings</a>
 ```
 
-`data-lang` sets the starting language; otherwise the page's `<html lang>`, then the browser's. `window.DPDPConsent` offers `open()`, `getPreferences()`, `hasConsent(id)`, `onChange(fn)` and `renderNotice(element)`; the event `dpdp:consent` fires when what may run changes. The script is loaded with `defer`, so use these from deferred scripts or after `DOMContentLoaded`. A working site is in [`examples/integration/website-widget`](../../examples/integration/website-widget/).
+`data-lang` sets the first language. Without it, the widget uses the page's `<html lang>`, then the browser's. `window.DPDPConsent` offers `open()`, `getPreferences()`, `hasConsent(id)`, `onChange(fn)` and `renderNotice(element)`. The event `dpdp:consent` fires when what may run changes. The script loads with `defer`, so use these from deferred scripts or after `DOMContentLoaded`. A working site is in [`examples/integration/website-widget`](../../examples/integration/website-widget/).
 
 How it behaves:
 
-- A "yes" runs a script only once the CMS has recorded it. An "off" applies at once, reloading the page if the script had run, and clears the cookies and storage keys listed for the purpose in the widget settings (not `HttpOnly` or other-domain cookies). Unsent saves are retried.
-- Current choices are fetched before gated scripts run. If the CMS does not answer in about 2 seconds, a copy it confirmed within the last 24 hours is used; otherwise optional scripts stay blocked. Purposes not based on consent still run.
-- The browser keeps the widget script for an hour and may use that copy for a further day while fetching a new one. If the CMS is unreachable and the browser has no usable copy, the widget does not start and **no** gated script runs.
-- The widget and a website's own banner (its API key) are switched on and off separately: in **DPO console -> Apps -> Manage** the website's first screen offers both routes, each with its own set-up steps and its own **Deactivate**. To move to your own banner, activate the own-banner route, then deactivate the widget; to move back, activate the widget and deactivate the own-banner route.
-- Deactivating the widget or removing a web address looks like an outage to a browser that already holds a choice: it can go on using that copy for up to 24 hours.
-- Content Security Policy: allow the CMS in `script-src` and `connect-src`; add the logo's host to `img-src` if you set one. No `unsafe-inline` is needed. A `nonce` on a held-back script is carried over.
+- A "yes" runs a script only after the CMS has recorded it. An "off" applies at once. If the script had already run, the page reloads. The widget also clears the cookies and storage keys listed for that purpose in the widget settings. It cannot clear `HttpOnly` cookies or cookies of other domains. Saves that did not go through are tried again.
+- The widget fetches the current choices before gated scripts run. If the CMS does not answer in about 2 seconds, it uses a copy the CMS confirmed in the last 24 hours. Without one, optional scripts stay blocked. Purposes not based on consent still run.
+- The browser keeps the widget script for an hour. It may use that copy for one more day while it fetches a new one. If the CMS cannot be reached and the browser has no usable copy, the widget does not start and no gated script runs.
+- The widget and the website's own banner (its API key) are switched on and off separately. In DPO console -> Apps -> Manage, the website's first screen offers both routes. Each has its own set-up steps and its own Deactivate. To move to your own banner, activate the own-banner route, then deactivate the widget. To move back, do the reverse.
+- To a browser that already holds a choice, deactivating the widget or removing a web address looks like an outage. It can keep using its copy for up to 24 hours.
+- Content Security Policy: allow the CMS in `script-src` and `connect-src`. If you set a logo, add its host to `img-src`. No `unsafe-inline` is needed. A `nonce` on a held-back script is carried over.
 
 #### Setting it up, and the API behind it
 
-The widget shows the live policy of the persona `online_visitor`, **in full**: to keep a purpose off the banner, leave it out of that policy. There is one such policy per organisation, and it names no other persona. A website App is not linked to purposes.
+The widget shows the whole live policy of the persona `online_visitor`. To keep a purpose off the banner, leave it out of that policy. There is one such policy per organisation, and it names no other persona. A website App is not linked to purposes.
 
-Set-up: the administrator makes the App a website with its web addresses; the DPO publishes the `online_visitor` policy, then opens **Apps**, chooses **Manage** on the App's row, **Set up widget** under **Hosted widget**, and follows the steps: notice, website details (look and cookies to clear; a downloadable questionnaire collects them from the web team), languages, retention, preview and activate (declaring that the site is not directed at children), then copies the script tag. The widget cannot be activated without that policy. Every language of it needs the widget's interface labels, from the policy or the setup page.
+Set-up:
+
+1. The administrator makes the App a website and adds its web addresses.
+2. The DPO publishes the `online_visitor` policy.
+3. The DPO opens Apps, chooses Manage on the App's row, then Set up widget under Hosted widget.
+4. The DPO follows the steps: notice; website details (the look, and the cookies to clear; a questionnaire collects these from the web team); languages; retention; preview; activate. Activating includes declaring that the site is not aimed at children.
+5. The DPO copies the script tag.
+
+The widget cannot be activated without that policy. Every language of the policy needs the widget's button and label texts, from the policy or the setup page.
 
 The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
 
-**Anonymous visitor retention** is off unless the DPO sets a period (at least 365 days). Visitors with no save or visit for that long are then deleted daily with their consent records; a returning browser is asked again. If you keep visitor IDs elsewhere, expect them to stop resolving.
+Anonymous visitor retention is off unless the DPO sets a period, of at least 365 days. Then, each day, visitors with no save or visit for that long are deleted with their consent records. A returning browser is asked again. If you keep visitor IDs elsewhere, expect them to stop working.
 
-The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application/json` from a listed address:
+The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application/json`, from a listed address:
 
 | `_func` | Request | Answer |
 |---|---|---|
@@ -95,30 +109,37 @@ curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://
   -d '{"_func":"record_consent","choices":[{"purpose_id":"purpose_newsletter","granted":true}],"policy_version":"1.0","language":"en","action":"preferences","request_id":"a-new-random-value-0001"}'
 ```
 
-- The server creates the visitor on the first save. Keep `visitor_token`; a lost token means a new visitor.
-- Only consent purposes take a choice. Switching a "yes" off is a withdrawal, and is accepted even on an old `policy_version`; other changes on an old version get `409`.
-- If a save mixes a withdrawal with something refused, the withdrawal is applied and the answer carries the refusal's status with `success: false` and `withdrawn`.
-- `401`: drop the token and start again. `403`: not available for this address, purpose or function. `429`: slow down.
-- The origin check stops other websites using a visitor's browser. It cannot stop a script outside a browser from sending a listed origin, so treat anonymous records as weak evidence.
+- The server creates the visitor on the first save. Keep `visitor_token`. If it is lost, the browser becomes a new visitor.
+- Only consent purposes take a choice. Switching a "yes" off is a withdrawal. It is accepted even on an old `policy_version`. Other changes on an old version get `409`.
+- If a save mixes a withdrawal with something refused, the withdrawal still applies. The answer carries the refusal's status, `success: false` and `withdrawn`.
+- `401`: drop the token and start again. `403`: not allowed for this address, purpose or function. `429`: slow down.
+- The origin check stops other websites from using a visitor's browser. It cannot stop a script outside a browser from claiming a listed origin. So treat anonymous records as weak evidence.
 
 #### Signed-in users
 
-The widget serves visitors only. Collect the consent of signed-in users in your registration and account pages, under the policy for their persona (customer, patient and so on), with the [client API](#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
+The widget serves visitors only. Collect signed-in users' consent in your registration and account pages, under the policy for their persona (customer, patient and so on). Use the [client API](#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
 
 #### Google Tag Manager and Google Consent Mode
 
-Many sites load analytics and advertising tags through Google Tag Manager (GTM). The widget can tell Google tags what each visitor chose, using **Google Consent Mode**, so that those tags wait for consent and stop when it is withdrawn. It is optional and switched on per website. A site that does not use it sees no change.
+Many sites load analytics and ad tags through Google Tag Manager (GTM). The widget can tell Google tags what each visitor chose, using Google Consent Mode. Those tags then wait for consent, and stop when it is withdrawn. It is optional and switched on per website. A site that does not use it sees no change.
 
-**DPO (CMS console only).** Under **Apps -> Manage -> Set up widget**, the **Google tags** step: tick that the website uses Google tags, then for each purpose tick the Google consent types it controls (`analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`, `functionality_storage`, `personalization_storage`, `security_storage`), or tick "No Google signal". Nothing is chosen for you. A type is granted only when every purpose ticked for it is on; a type no purpose controls stays denied; security storage is granted unless you tick it. The table below the mapping shows what Google would be told for Accept all, Reject all and each purpose alone. The **Embed code** step then shows the instructions below.
+The DPO, in the CMS console only. Under Apps -> Manage -> Set up widget, go to the Google tags step.
 
-**Web person, route 1: the Tag Manager template (no change to the website's pages).** The site must already carry the standard Tag Manager snippet. In Tag Manager (tagmanager.google.com), on the site's container:
-1. Templates, New, import the template the console offers (`/widget/v1/gtm/dpdp-consent-template.tpl` on your CMS).
-2. Add a tag of that type with the CMS address and the App ID (both are shown in the console), and fire it on **Consent Initialization - All Pages**. It sets every type to denied, then loads the adapter and the widget.
+- Tick that the website uses Google tags.
+- For each purpose, tick the Google consent types it controls: `analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`, `functionality_storage`, `personalization_storage`, `security_storage`. Or tick "No Google signal". Nothing is ticked for you.
+- A type is granted only when every purpose ticked for it is on. A type that no purpose controls stays denied. Security storage is granted unless you tick it.
+- The table below the mapping shows what Google would be told for Accept all, Reject all and each purpose alone.
+- The Embed code step then shows the instructions below.
+
+The web person, route 1: the Tag Manager template. The website's pages do not change. The site must already have the standard Tag Manager snippet. In Tag Manager (tagmanager.google.com), on the site's container:
+
+1. Go to Templates, New, and import the template the console offers (`/widget/v1/gtm/dpdp-consent-template.tpl` on your CMS).
+2. Add a tag of that type with the CMS address and the App ID. The console shows both. Fire it on Consent Initialization - All Pages. It sets every type to denied, then loads the adapter and the widget.
 3. For each existing tag, under Advanced Settings, Consent Settings, require the Google consent types it needs. Google's own tags already check theirs. Other tags need "Require additional consent for tag to fire".
-4. Give each of those tags a **Custom Event** trigger for `dpdp_consent_update`, as well as any other trigger. A tag that fires only on All Pages is tried once, while consent is still denied, and is not tried again by itself.
-5. Submit and **Publish** the container (a saved but unpublished container contains no tags), then test in Preview mode, in a clean browser with ad blockers off. Google caches a published container for a few minutes.
+4. Give each of those tags a Custom Event trigger for `dpdp_consent_update`, next to its other triggers. A tag that fires only on All Pages is tried once, while consent is still denied. It is not tried again by itself.
+5. Submit and Publish the container. A saved but unpublished container has no tags. Then test in Preview mode, in a clean browser with ad blockers off. Google caches a published container for a few minutes.
 
-**Web person, route 2: edit the pages instead.** Put the adapter before the widget and before the Tag Manager snippet (the console's Embed code step gives these lines with the App ID filled in):
+The web person, route 2: edit the pages instead. Put the adapter before the widget and before the Tag Manager snippet. The console's Embed code step gives these lines with the App ID filled in:
 
 ```html
 <script src="https://cms.example.com/widget/v1/adapters/google.js"></script>
@@ -126,27 +147,43 @@ Many sites load analytics and advertising tags through Google Tag Manager (GTM).
 <!-- the site's Google Tag Manager snippet -->
 ```
 
-Do not use the template and these tags on one page.
+Do not use the template and these tags on the same page.
 
-**What reaches Google.** At once, `consent default` with every type `denied` (security storage `granted`) and `wait_for_update: 500`. When the widget knows the choices, and each time they change, `consent update` with the mapped types, and the `dataLayer` event `dpdp_consent_update` with `{dpdp_consent: {<purpose id>: true|false}}`. The widget's own rules hold: a "yes" is sent only after the CMS has recorded it, an "off" applies at once, and if the CMS cannot be reached and no choice confirmed within 24 hours is held, nothing is granted.
+What reaches Google:
 
-**Limits.** The CMS records what the visitor chose; the site's tags must respect it. A tag that ignores Consent Mode, and non-Google tags without their own consent setting in Tag Manager, are not controlled by this. A script that has already run cannot be un-run: Google tags stop on the next event, and a page reload removes the rest. Server-side Tag Manager receives the signals, but what it does with them is for the organisation to enforce and log. The widget is not a Google-certified consent management platform, and it does not detect children: the DPO's declaration at activation says the website is not directed at them. Keep a list of every tag in the container and the consent setting each has: the CMS does not scan for tags. The web team questionnaire asks which tags the container holds.
+- At once: `consent default`, with every type `denied` (security storage `granted`) and `wait_for_update: 500`.
+- When the widget knows the choices, and each time they change: `consent update` with the mapped types, and the `dataLayer` event `dpdp_consent_update` with `{dpdp_consent: {<purpose id>: true|false}}`.
+- The widget's own rules still hold. A "yes" is sent only after the CMS has recorded it. An "off" applies at once. If the CMS cannot be reached and no choice confirmed in the last 24 hours is held, nothing is granted.
+
+Limits:
+
+- The CMS records what the visitor chose. The site's tags must respect it.
+- This does not control a tag that ignores Consent Mode, or a non-Google tag without its own consent setting in Tag Manager.
+- A script that has run cannot be undone. Google tags stop at the next event. A page reload removes the rest.
+- Server-side Tag Manager receives the signals. What it does with them is for the organisation to enforce and log.
+- The widget is not a Google-certified consent management platform.
+- It does not detect children. The DPO declares, when activating, that the website is not aimed at them.
+- The CMS does not scan for tags. Keep a list of every tag in the container and its consent setting. The web team questionnaire asks which tags the container holds.
 
 ### The DPO activates your App first
 
-Until the DPO activates the App (**DPO console -> Apps**), every call made with its key is refused with `403` "The DPO has not activated this App yet." Activate first, then connect:
+Until the DPO activates the App (DPO console -> Apps), every call with its key gets `403` "The DPO has not activated this App yet." Activate first, then connect:
 
 | App type | What the DPO does |
 | --- | --- |
-| Website | Chooses the route: the **hosted widget** (sets it up and activates it, no API key needed) and/or the **own banner** behind your backend (activates the App, which switches its API key on). Each is switched on and off separately |
-| Walk-in desk | Reviews the `offline_visitor` policy and activates |
-| Mobile, other | Chooses the policy and purposes, then activates |
+| Website | Chooses the route: the hosted widget (sets it up and activates it; no API key needed), or the own banner behind your backend (activates the App, which turns its API key on), or both. Each is switched on and off separately. |
+| Walk-in desk | Reviews the `offline_visitor` policy and activates. |
+| Mobile, other | Chooses the policy and purposes, then activates. |
 
-If the DPO deactivates the App, `record_consent`, `record_parent_consent` and `link_user` are refused. Withdrawals, erasure requests, purge requests and confirmations, and reads keep working. A website may use the widget, its own banner, or both, and the organisation can move from one to the other whenever it chooses: activating or deactivating the widget never changes whether the API key works, and the other way round. Changing an App's type takes the activation away (and, for a website or walk-in desk, drops its purpose link). Apps already connected at the upgrade stay active and are shown to the DPO as not reviewed.
+If the DPO deactivates the App, `record_consent`, `record_parent_consent` and `link_user` are refused. Withdrawals, erasure requests, purge requests, purge confirmations and reads keep working.
+
+A website may use the widget, its own banner, or both. The organisation can move between them at any time. Turning the widget on or off never changes whether the API key works, and the other way round.
+
+Changing an App's type removes its activation. For a website or walk-in desk, it also drops the purpose link. Apps already connected at the upgrade stay active, and the DPO sees them as not reviewed.
 
 ## 4. Routing
 
-Each resource is one endpoint; which operation runs is chosen by the `_func` field in the JSON body, not the URL path:
+Each resource has one endpoint. The `_func` field in the JSON body picks the operation, not the URL path:
 
 | Resource | Endpoint |
 |---|---|
@@ -156,15 +193,15 @@ Each resource is one endpoint; which operation runs is chosen by the `_func` fie
 | Notification | `POST /api/v1/client/notification` |
 | Compliance (purge) | `POST /api/v1/client/compliance` |
 
-Always call the base path shown above. Anything appended after it (e.g. `/api/v1/client/consent/validate`) is parsed but discarded by the router - it has no effect on which function runs, and only `_func` in the body decides that. Don't rely on a trailing path segment to route your request.
+Always call the base path above. Anything added after it, such as `/api/v1/client/consent/validate`, is ignored. Only `_func` decides what runs.
 
 ## 5. Consent Collection
 
 ### Choosing the principal ID
 
-`user_id` is whatever your application sends. **Do not use email addresses or phone numbers as the principal ID.** Send an opaque ID from your own system, such as a customer number or a UUID, and keep the link to the person in your own database.
+`user_id` is whatever your application sends. Do not use email addresses or phone numbers as the principal ID. Send an opaque ID from your own system, such as a customer number or a UUID. Keep the link to the person in your own database.
 
-**Prefix the ID with the kind of principal.** The CMS identifies a principal by the ID together with the fiduciary, so two systems that both have a "1234" would silently share one consent record. A short, fixed prefix per kind keeps them apart:
+Put the kind of principal in front of the ID. The CMS knows a principal by the ID plus the fiduciary. So two systems that both have a "1234" would quietly share one consent record. A short, fixed prefix per kind keeps them apart:
 
 | Kind of principal | Example |
 |---|---|
@@ -172,46 +209,57 @@ Always call the base path shown above. Anything appended after it (e.g. `/api/v1
 | Employee | `e-2345` |
 | Patient | `p-3455` |
 
-- **One person, two kinds, two principals.** Someone who is both a customer and an employee is treated as two principals (`c-1234` and `e-2345`), each with their own consent history. That is deliberate: what a person agreed to as a customer says nothing about their employment.
-- **Keep the prefix neutral.** The ID appears in plain text in the database, the audit trail and webhook payloads, so it must not reveal anything sensitive. A prefix such as `p-` for "patient" tells anyone who sees a log line that the person is a patient. Where the kind itself is sensitive, use an arbitrary code that only you can read (for example `x7-3455`).
-- **Decide the format once.** Use the same case and delimiter every time (matching is exact), and never change it later: it cannot be changed without breaking the consent history.
-- **Nothing identifying in it.** No names, email addresses, phone numbers or national ID numbers, in the prefix or the rest.
-- The ID is stored in the consent records, the audit trail, webhook payloads and exports. An opaque ID does not identify anyone by itself, so a leaked copy of the CMS data reveals far less. It is still personal data, because you can link it to a person, which is why the database disk and its backups must be encrypted (see the [Production Deployment Guide](production-deployment-guide.md)).
-- Anywhere this guide shows `user_id`, `child_principal_id`, `guardian_principal_id` or `authenticated_user_id`, the value is this opaque ID.
-- Use a **different ID for each persona** of the same person, for example one as a customer and another as an employee. The CMS holds one current consent record per ID.
-- The CMS does not check the format, so existing integrations keep working. This is a recommendation to follow for new ones.
+- One person, two kinds, two principals. Someone who is both a customer and an employee is two principals (`c-1234` and `e-2345`), each with their own consent history. This is on purpose. What a person agreed to as a customer says nothing about their job.
+- Keep the prefix neutral. The ID appears as plain text in the database, the audit trail and webhook payloads. It must not reveal anything sensitive. A prefix such as `p-` for "patient" tells anyone reading a log line that the person is a patient. Where the kind itself is sensitive, use a code only you can read, for example `x7-3455`.
+- Decide the format once. Matching is exact, so use the same case and separator every time. Never change it later: that would break the consent history.
+- Nothing that identifies anyone. No names, email addresses, phone numbers or national ID numbers, in the prefix or in the rest.
+- The ID is stored in consent records, the audit trail, webhook payloads and exports. An opaque ID does not identify anyone by itself, so a leaked copy of the CMS data reveals much less. It is still personal data, because you can link it to a person. That is why the database disk and its backups must be encrypted (see the [Production Deployment Guide](production-deployment-guide.md)).
+- Wherever this guide shows `user_id`, `child_principal_id`, `guardian_principal_id` or `authenticated_user_id`, the value is this opaque ID.
+- Use a different ID for each persona of the same person, for example one as a customer and another as an employee. The CMS holds one current consent record per ID.
+- The CMS does not check the format, so existing integrations keep working. This is advice for new ones.
 
 ### Dates on each purpose
 
-Each entry in a stored record's `data_point_consents` carries two server-set dates (values you send are ignored):
+Each entry in a stored record's `data_point_consents` has two dates. The server sets them and ignores any you send.
 
 - `changed_at`: when the answer for that purpose last changed.
-- `collected_at`: when the current "yes" was first given. Saving the same "yes" again, changing another purpose or withdrawing does not move it; a "yes" after a withdrawal starts a new one. A purpose never granted has none, and no `consent_expiry`.
+- `collected_at`: when the current "yes" was first given. Saving the same "yes" again, changing another purpose, or withdrawing does not move it. A "yes" after a withdrawal starts a new one. A purpose never granted has no `collected_at` and no `consent_expiry`.
 
-For retention counted from collection, `consent_expiry` is `collected_at` plus the period, so re-sending an unchanged "yes" does not extend it. The retention job uses the period of the active RoPA entry for that purpose in that policy, else the policy's own. Once a purpose has lapsed, a stored `consent_expiry` later than its due date is brought back to that date, and `validate_consent` refuses it.
+For retention counted from collection, `consent_expiry` is `collected_at` plus the period. So sending an unchanged "yes" again does not extend it. The retention job uses the period of the active RoPA entry for that purpose in that policy. If there is none, it uses the policy's own. Once a purpose has lapsed, a stored `consent_expiry` later than its due date is brought back to that date, and `validate_consent` refuses it.
 
 ### Personas
 
-A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values (the DPO maintains it under **Settings**; it starts with `online_visitor`, `offline_visitor`, `customer` and `employee`; the two visitor personas are built in and cannot be removed). Saving a draft with another value returns `warnings`; submitting it is refused. A policy must name at least one persona, and a persona may belong to only one active policy. A visitor persona takes a policy of its own.
+A policy names the people it covers in `data_subject_categories`. Each fiduciary keeps a list of valid values. The DPO looks after it under Settings. It starts with `online_visitor`, `offline_visitor`, `customer` and `employee`. The two visitor personas are built in and cannot be removed.
+
+- Saving a draft with another value returns `warnings`. Submitting it is refused.
+- A policy must name at least one persona.
+- A persona may belong to only one active policy.
+- A visitor persona needs a policy of its own.
 
 ### Withdrawal route and Board statement in the notice
 
-Every language block of a policy carries `withdrawal_info`, `links.withdraw_consent_url` and `board_complaint_info` (DPDP s.5(1) and Rules r.3(c)); the CMS refuses to send a version for review without them. `get_policy` and `get_active_policy` return them with the rest of the notice. Wherever your App asks for consent, show the withdrawal text with its link, and the Board statement. The page at `withdraw_consent_url` must let the principal withdraw as easily as they consented: one screen, no extra sign-ups. Call `withdraw_consent` from it. The hosted widget and the rights dashboard already show them.
+Every language block of a policy carries `withdrawal_info`, `links.withdraw_consent_url` and `board_complaint_info` (DPDP s.5(1) and Rules r.3(c)). The CMS will not send a version for review without them. `get_policy` and `get_active_policy` return them with the rest of the notice.
+
+Wherever your App asks for consent, show the withdrawal text with its link, and the Board statement. The page at `withdraw_consent_url` must make withdrawing as easy as consenting: one screen, no extra sign-ups. Call `withdraw_consent` from it. The hosted widget and the rights dashboard already show these texts.
 
 ### Legal basis of a purpose
 
-Each purpose in a policy says what it rests on: `"legal_basis_type": "consent"`, `"legitimate_use"` or `"legal_obligation"`. A new policy version must set it on every purpose; in versions approved before this rule, missing means consent. A purpose not based on consent also names its DPDP Act s.7 clause in `legitimate_use_clause` (`7(a)` to `7(i)`) and says why in `legitimate_use_justification`. The free-text `legal_basis` is only for people to read. For a purpose not based on consent:
+Each purpose in a policy says what it rests on: `"legal_basis_type": "consent"`, `"legitimate_use"` or `"legal_obligation"`. A new policy version must set it on every purpose. In versions approved before this rule, a missing value means consent.
+
+A purpose not based on consent also names its DPDP Act s.7 clause in `legitimate_use_clause` (`7(a)` to `7(i)`), and says why in `legitimate_use_justification`. The free-text `legal_basis` is only for people to read.
+
+For a purpose not based on consent:
 
 * show it for information, with no switch;
-* do not send a choice for it (a linked App and the wallet are refused with it);
-* do not gate the processing on `validate_consent`, which returns `consent_granted: false` with `reason: NOT_CONSENT_BASED`;
-* after an erasure request, expect a purge request for a `7(a)` purpose (data the principal gave voluntarily), but not for the other clauses. See [section 8](#8-erasure-requests-and-the-purge-lifecycle).
+* do not send a choice for it. A linked App and the wallet are refused if they do;
+* do not gate the processing on `validate_consent`. It returns `consent_granted: false` with `reason: NOT_CONSENT_BASED`;
+* after an erasure request, expect a purge request for a `7(a)` purpose (data the principal gave of their own accord), but not for the other clauses. See [section 8](#8-erasure-requests-and-the-purge-lifecycle).
 
 ### Knowing when to ask again
 
 ![Re-consent process](../images/reconsent-process.png)
 
-The diagram shows the whole flow: the DPO activates a version, the CMS sends one webhook, and your application asks again, using `get_active_consent` (and `validate_consent` before processing). Source: [`reconsent-process.svg`](../images/reconsent-process.svg).
+The diagram shows the whole flow. The DPO activates a version. The CMS sends one webhook. Your application asks again, using `get_active_consent`, and `validate_consent` before processing. Source: [`reconsent-process.svg`](../images/reconsent-process.svg).
 
 With an App key, `get_active_consent` adds `reconsent` to the record:
 
@@ -222,9 +270,16 @@ With an App key, `get_active_consent` adds `reconsent` to the record:
 }
 ```
 
-Ask only about the purposes listed, and only when the list is not empty. `why` is `NOT_ANSWERED` (no choice yet), `CHANGED` (the purpose differs, in some language, from the version answered) or `ASK_EVERYONE_AGAIN` (the DPO asked for it; `ask_again_reason` says why). Recording a choice for a purpose answers it. Until then, do not start processing for a purpose that is new or changed; one listed as `ASK_EVERYONE_AGAIN` is unchanged and may continue. `validate_consent` does not apply this for you.
+Ask only about the purposes listed, and only when the list is not empty. `why` is one of:
 
-* A `404` means there is no record: every consent purpose needs an answer.
+- `NOT_ANSWERED`: no choice yet;
+- `CHANGED`: the purpose differs, in some language, from the version the person answered;
+- `ASK_EVERYONE_AGAIN`: the DPO asked for it. `ask_again_reason` says why.
+
+Recording a choice for a purpose answers it. Until then, do not start processing for a purpose that is new or changed. A purpose listed as `ASK_EVERYONE_AGAIN` is unchanged and may continue. `validate_consent` does not enforce this for you.
+
+* A `404` means there is no record. Every consent purpose needs an answer.
+* Pass `policy_id` if your users can hold consent under more than one policy. `reconsent` is left out when the record returned is not under one of a linked App's policies.
 
 `validate_consent` carries the same signal for the purpose you ask about, when the principal has a consent record:
 
@@ -232,27 +287,32 @@ Ask only about the purposes listed, and only when the list is not empty. `why` i
 { "success": true, "consent_granted": true, "reconsent_needed": true, "reconsent_why": "CHANGED", "active_policy_version": "2.0" }
 ```
 
-It is only a signal. `consent_granted` still reports the answer the principal gave, so processing is not blocked; showing the consent form again is your application's job. `reconsent_why` and `ask_again_reason` appear only when `reconsent_needed` is `true`.
+It is only a signal. `consent_granted` still reports the answer the principal gave, so processing is not blocked. Showing the consent form again is your application's job. `reconsent_why` and `ask_again_reason` appear only when `reconsent_needed` is `true`.
 
-**One webhook per new version.** When a policy version that asks anyone to answer again goes live, the CMS sends your `NOTIFICATION` webhook a single `policy_reconsent_required` event (see the [Webhook Integration Guide](webhook-integration-guide.md)). It names the policy, the version and the purposes, never a principal: the CMS holds no contact details, so you decide how to reach your principals.
-* Pass `policy_id` if your users can hold consent under more than one policy. `reconsent` is left out when the record returned is not for one of a linked App's policies.
+One webhook per new version. When a policy version that asks anyone to answer again goes live, the CMS sends your `NOTIFICATION` webhook one `policy_reconsent_required` event (see the [Webhook Integration Guide](webhook-integration-guide.md)). It names the policy, the version and the purposes, never a principal. The CMS holds no contact details, so you decide how to reach your people.
 
 ### Apps linked to purposes
 
-The DPO can link your App to a policy and a list of its purposes (**DPO console -> Apps**), so that, for example, a lending app and an insurance app each take their own part of the customer policy. Website Apps and visitor policies are not linked. Until then nothing changes. Once linked, calls made with that App's API key behave as follows; you send nothing extra, because the CMS identifies the App from the key.
+The DPO can link your App to a policy and some of its purposes (DPO console -> Apps). For example, a lending app and an insurance app can each take their own part of the customer policy. Website Apps and visitor policies are not linked. Until the DPO links an App, nothing changes.
+
+Once it is linked, calls with that App's key behave as below. You send nothing extra: the CMS knows the App from the key.
 
 | Call | Linked App |
 |---|---|
-| `get_policy`, `get_active_policy` | The linked policy, with `data_processing_purposes` in every language limited to your purposes. Another policy is `403` |
-| `list_active_policies` | Only the linked policy |
-| `record_consent` | A purpose you are not linked to, or another policy, is `403` and nothing is recorded. Purposes you do not name keep their earlier choice |
-| `link_user` | `409` if the visitor's consent is under a policy your App is not linked to |
-| `get_active_consent` | Says which of the App's purposes need an answer (below) |
-| `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | The same as for any App |
+| `get_policy`, `get_active_policy` | The linked policy, with `data_processing_purposes` in every language cut down to your purposes. Another policy gets `403`. |
+| `list_active_policies` | Only the linked policy. |
+| `record_consent` | A purpose you are not linked to, or another policy, gets `403`, and nothing is recorded. Purposes you do not name keep their earlier choice. |
+| `link_user` | `409` if the visitor's consent is under a policy your App is not linked to. |
+| `get_active_consent` | Says which of the App's purposes need an answer (above). |
+| `withdraw_consent`, `erasure_request`, `validate_consent` and other reads | The same as for any App. |
 
-A single screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "purpose_b"]`; every one must be linked. A new policy version does not add purposes to your App until the DPO chooses them. Purge requests are sent to every App linked to the purpose, as well as to those that have called `validate_consent` for it. Visitor policies (`online_visitor`, `offline_visitor`) are never linked: the App that collects a visitor's consent is implicitly linked to it, and gets the purge requests for it. The administrator makes a reception or kiosk system an App of type **walk-in desk** (`walkin_desk`); like a website it takes no purpose link. Record walk-in consent with that App's own key so that it can be told what to purge.
+- One screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "purpose_b"]`. Every one must be linked.
+- A new policy version does not add purposes to your App until the DPO chooses them.
+- Purge requests go to every App linked to the purpose, and to Apps that have called `validate_consent` for it.
+- Visitor policies (`online_visitor`, `offline_visitor`) are never linked. The App that collects a visitor's consent counts as linked to it, and gets its purge requests.
+- The administrator makes a reception or kiosk system an App of type walk-in desk (`walkin_desk`). Like a website, it takes no purpose link. Record walk-in consent with that App's own key, so it can be told what to purge.
 
-**One ID per persona is enforced.** For every App, linked or not, a call that records consent is refused (`409`) when the ID holds a current "yes" under another active policy. Use a different ID for each persona. If the other policy has been archived, the save is accepted.
+One ID per persona is enforced. For every App, linked or not, a call that records consent gets `409` when the ID holds a current "yes" under another active policy. Use a different ID for each persona. If the other policy has been archived, the save is accepted.
 
 ### Get Active Policy
 
@@ -260,7 +320,7 @@ A single screen can ask for fewer purposes with `"purpose_ids": ["purpose_a", "p
 { "_func": "get_active_policy", "fiduciary_id": "<uuid>", "jurisdiction": "IN" }
 ```
 
-Both fields are required - this is the one call where you must pass `fiduciary_id` explicitly, since it's how the caller identifies whose policy to fetch. Returns the currently published policy content (multilingual purposes, data categories, etc.) for rendering notice.
+Both fields are required. This is the one call where you pass `fiduciary_id`: it says whose policy to fetch. It returns the published policy (purposes in each language, data categories and so on) for showing the notice.
 
 ### Get a Specific Policy Version
 
@@ -268,7 +328,12 @@ Both fields are required - this is the one call where you must pass `fiduciary_i
 { "_func": "get_policy", "policy_id": "p4" }
 ```
 
-For archival/audit view of a specific past version, rather than the live one. `version` is optional: if you leave it out, the policy's live (`ACTIVE`) version is returned, even while a draft or a version under review exists next to it. If nothing is live, the policy's only non-archived version is returned, and if it has none or several you get a `400` asking you to name one. A policy has only one live version at a time. Policy versions are mandatory and dotted-numeric (for example `1.0` or `2.1.3`).
+Use it to show a specific version, for example a past one for an audit.
+
+- `version` is optional. Without it, you get the policy's live (`ACTIVE`) version, even while a draft or a version under review exists.
+- If nothing is live, you get the policy's only non-archived version. If it has none, or several, you get a `400` asking you to name one.
+- A policy has only one live version at a time.
+- Versions are required and are dotted numbers, such as `1.0` or `2.1.3`.
 
 ### Record Consent
 
@@ -296,11 +361,15 @@ For archival/audit view of a specific past version, rather than the live one. `v
 }
 ```
 
-Required: `user_id`, `policy_id`, and `data_point_consents` (each entry requires `data_point_id`, `consent_granted`, `purpose_agreed_to`, `timestamp_updated`). Everything else is optional context.
+Required: `user_id`, `policy_id` and `data_point_consents`. Each entry needs `data_point_id`, `consent_granted`, `purpose_agreed_to` and `timestamp_updated`. Everything else is optional.
 
-**Policy version:** every consent record is stamped with the policy's currently `ACTIVE` version, and that version is part of the evidence certificate. Send `policy_version` as the version your UI actually showed the principal (it is the `version` returned by `get_active_policy`). If it is omitted or blank, the active version is used. If it is present but is not the active version - for example the DPO published a new version while the principal was reading the notice - the call is rejected with `409 Conflict` and the message names both versions; re-fetch the active policy, show it, and ask again. A policy with no active version returns `400`.
+Policy version. Every consent record is stamped with the policy's `ACTIVE` version, and that version goes into the evidence certificate. Send `policy_version` as the version your screen showed the person. It is the `version` that `get_active_policy` returned.
 
-**One purpose, or some purposes:** you do not have to send every purpose. Name only the ones you are asking about, for example a purpose added by a new policy version:
+- If it is missing or blank, the active version is used.
+- If it is not the active version, the call gets `409 Conflict`, and the message names both versions. This happens, for example, when the DPO publishes a new version while the person is reading. Fetch the active policy again, show it, and ask again.
+- A policy with no active version returns `400`.
+
+One purpose, or some purposes. You need not send every purpose. Name only the ones you are asking about, for example a purpose added in a new version:
 
 ```json
 {
@@ -313,20 +382,39 @@ Required: `user_id`, `policy_id`, and `data_point_consents` (each entry requires
 }
 ```
 
-The call changes the purposes it names and keeps the principal's other choices from their active record for this policy. Each kept choice is marked with `carried_from_record_id` and `given_under_policy_version`, so the new record shows what was agreed and under which version; a kept choice keeps its original expiry. `purposes_carried_over` in the response says how many were kept. Things to know:
+The call changes the purposes it names. It keeps the person's other choices from their active record for this policy. Each kept choice is marked with `carried_from_record_id` and `given_under_policy_version`, so the new record shows what was agreed and under which version. A kept choice keeps its original expiry. `purposes_carried_over` in the answer says how many were kept.
 
-* A purpose you never sent is **not consent** (`validate_consent` returns not granted). Leaving a purpose out does not withdraw it either: to withdraw, send `consent_granted: false` for it, or use `withdraw_consent` with `purpose_ids`.
-* Choices for purposes the policy no longer declares are dropped, and nothing is carried over from a record for a different policy.
-* An unknown purpose, a repeated one, a missing `consent_granted`, or an empty list is refused with `400`. A closed purpose cannot be granted (`403`).
-* A principal with no earlier consent gets a record holding just the purposes you sent.
+* A purpose you never sent is not consent. `validate_consent` returns not granted.
+* Leaving a purpose out does not withdraw it either. To withdraw, send `consent_granted: false` for it, or use `withdraw_consent` with `purpose_ids`.
+* Choices for purposes the policy no longer has are dropped. Nothing is carried over from a record under a different policy.
+* An unknown purpose, a repeated one, a missing `consent_granted`, or an empty list gets `400`. A closed purpose cannot be granted (`403`).
+* A person with no earlier consent gets a record with just the purposes you sent.
 
-**Gotcha:** whatever you send for `consent_status_general` is ignored - the server always records `CONSENT_GIVEN` for this call. Don't rely on that field to represent a partial/declined state; per-purpose grant/deny lives in `data_point_consents`.
+Watch out: whatever you send in `consent_status_general` is ignored. The server always records `CONSENT_GIVEN` for this call. Don't use that field for a partial or declined state. Each purpose's yes or no lives in `data_point_consents`.
 
 ### Minors (children)
 
-If the principal is a child, **your application is responsible** for collecting verifiable parental consent and telling the CMS: call `record_parent_consent` (this is what marks the principal as a minor; `link_user` ignores age fields), then send the resulting `verification_log_id` with every `record_consent` for that child. The guardian's verification can take days, so the child's consent is accepted **before** it arrives: send `is_minor: true` with `record_consent`. The CMS records the principal as a minor with verification pending, and `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING` until `record_parent_consent` verifies the guardian; from then the same consent validates, with no need to record it again. Always call `validate_consent` before processing, and do not process on a refusal. The consent also shows in the Minor Consent Audit as "Missing reference" until you record it again with the `verification_log_id` (name any one purpose; the others stand). The CMS records the reference and lets the DPO audit it; it does not verify age or guardians, and it cannot know a child your application never declares. The full flow, the audit view and the limits are in the [Parental Consent Guide](parental-consent-guide.md).
+If the principal is a child, your application must collect verifiable parental consent and tell the CMS.
 
-**Tracking and targeted advertising.** A policy may mark a purpose `"child_restricted": true`: it involves tracking, behavioural monitoring or targeted advertising, which may not be done to a child even with a guardian's consent (DPDP s.9(3)). For a child (stored as a minor, sent with `is_minor: true`, or with a `verification_log_id`), `record_consent` refuses a "yes" for such a purpose with `403` and records nothing: send it as not granted, and do not show the child a switch for it. `validate_consent` answers `consent_granted: false` with `reason: RESTRICTED_FOR_CHILD` for a child, even for a "yes" recorded before the principal was known to be a child. Treat it like any other "no": do not track, monitor or target ads at that principal for that purpose. Adults are unaffected.
+1. Call `record_parent_consent`. This is what marks the principal as a minor. `link_user` ignores age fields.
+2. Send the `verification_log_id` it returns with every `record_consent` for that child.
+
+The guardian's check can take days, so the CMS accepts the child's consent before it arrives. Send `is_minor: true` with `record_consent`.
+
+- The CMS records the principal as a minor, with verification pending.
+- Until `record_parent_consent` verifies the guardian, `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING`. After that, the same consent passes. You need not record it again.
+- Always call `validate_consent` before processing. Do not process on a refusal.
+- The consent shows in the Minor Consent Audit as "Missing reference" until you record it again with the `verification_log_id`. Name any one purpose; the others stay.
+
+The CMS records the reference and lets the DPO audit it. It does not check ages or guardians. It cannot know about a child your application never declares. The full flow, the audit view and the limits are in the [Parental Consent Guide](parental-consent-guide.md).
+
+Tracking and targeted advertising. A policy may mark a purpose `"child_restricted": true`. This means it involves tracking, behavioural monitoring or targeted ads. These may not be done to a child, even with a guardian's consent (DPDP s.9(3)).
+
+- A child is a principal stored as a minor, sent with `is_minor: true`, or sent with a `verification_log_id`.
+- For a child, `record_consent` refuses a "yes" for such a purpose with `403`, and records nothing. Send it as not granted, and don't show the child a switch for it.
+- For a child, `validate_consent` answers `consent_granted: false` with `reason: RESTRICTED_FOR_CHILD`. This holds even for a "yes" recorded before the CMS knew the principal was a child.
+- Treat it like any other "no". Do not track, monitor or target ads at that person for that purpose.
+- Adults are not affected.
 
 ### Link Identity
 
@@ -338,9 +426,9 @@ If the principal is a child, **your application is responsible** for collecting 
 }
 ```
 
-Consolidates an anonymous pre-login session's consent history onto the authenticated account ID, once the user logs in.
+When the user logs in, this moves the consent history of the anonymous session to the account ID.
 
-Both IDs must hold their consent under the same policy. If the anonymous ID's current consent is under another policy than the account's, the call is refused with `409 Conflict` and nothing changes.
+Both IDs must hold their consent under the same policy. If the anonymous ID's consent is under a different policy from the account's, the call gets `409 Conflict` and nothing changes.
 
 ## 6. Processing & Validation
 
@@ -350,7 +438,7 @@ Both IDs must hold their consent under the same policy. If the anonymous ID's cu
 { "_func": "validate_consent", "user_id": "c-98a7b6c5", "required_purpose_id": "purpose_marketing_offers" }
 ```
 
-Lightweight boolean-style check for whether a specific purpose is currently granted - call this from your processor before acting on the data, not just once at collection time. Every successful validation is recorded (`consent_validations` table); this record is what later determines which Apps get notified when that principal's data needs to be purged (see section 8).
+A quick yes-or-no check: is this purpose granted now? Call it from your processor before you act on the data, not just once when consent is collected. Every successful check is recorded (the `consent_validations` table). That record later decides which Apps are told when this person's data must be purged (see section 8).
 
 ## 7. User Rights & Dashboard
 
@@ -360,7 +448,7 @@ Lightweight boolean-style check for whether a specific purpose is currently gran
 { "_func": "get_active_consent", "user_id": "c-98a7b6c5" }
 ```
 
-Full current consent state for a principal - drives a rights/preference dashboard.
+The person's full current consent state. Use it for a rights or preferences dashboard.
 
 ### Withdraw Consent
 
@@ -368,7 +456,7 @@ Full current consent state for a principal - drives a rights/preference dashboar
 { "_func": "withdraw_consent", "user_id": "c-98a7b6c5", "reason": "" }
 ```
 
-`reason` is optional. You do not pass `fiduciary_id` - it's resolved from your API key.
+`reason` is optional. You do not pass `fiduciary_id`; it comes from your API key.
 
 ### Erasure Request
 
@@ -376,15 +464,24 @@ Full current consent state for a principal - drives a rights/preference dashboar
 { "_func": "erasure_request", "user_id": "c-98a7b6c5", "reason": "" }
 ```
 
-Same shape as `withdraw_consent`; only the `_func` value differs, and the server-side handling is what diverges (see section 8 - this is not an immediate purge).
+The same shape as `withdraw_consent`. Only `_func` differs. The server handles it differently: it does not purge at once (see section 8).
 
 ### Access and correction requests, nominations, and closed purposes
 
-`submit_rights_request` (`type` `ACCESS` or `CORRECTION`, `description`), `get_rights_request`, `list_user_rights_requests`, `create_nomination`, `list_nominations`, `revoke_nomination`, `get_withdrawal_implications` (`policy_id`, optional `purpose_ids`) and `list_closed_purposes` are available to your App's key. The first six go to `/api/v1/client/rights`; `get_withdrawal_implications` goes to `/api/v1/client/consent`. The fiduciary always comes from your key. What each does, and what the CMS deliberately does not do (for example it holds no personal data values for an access request, and a nomination grants the nominee no access) is in [Access and correction requests](../security/rights-requests.md) and [Nominations and purpose lifecycle](../security/nominations-and-purpose-lifecycle.md).
+Your App's key can call:
 
-A granted purpose that the DPO has closed is refused by `record_consent` with `403`. You may send consent for some purposes only, or one: the call changes the purposes it names and keeps the principal's other choices (see [Consent capture](../security/consent-capture.md)). A minor's consent is accepted before the guardian's verification arrives; send `record_parent_consent` when it does.
+- `submit_rights_request` (`type` `ACCESS` or `CORRECTION`, and `description`), `get_rights_request`, `list_user_rights_requests`;
+- `create_nomination`, `list_nominations`, `revoke_nomination`;
+- `get_withdrawal_implications` (`policy_id`, optional `purpose_ids`);
+- `list_closed_purposes`.
 
-`erasure_request` now needs an existing consent record for the principal (`404` if there is none).
+The first six go to `/api/v1/client/rights`. `get_withdrawal_implications` goes to `/api/v1/client/consent`. The fiduciary always comes from your key.
+
+What each does, and what the CMS does not do on purpose, is in [Access and correction requests](../security/rights-requests.md) and [Nominations and purpose lifecycle](../security/nominations-and-purpose-lifecycle.md). For example, the CMS holds no personal data values for an access request, and a nomination gives the nominee no access.
+
+A granted purpose that the DPO has closed is refused by `record_consent` with `403`. You may send consent for some purposes, or just one. The call changes the purposes it names and keeps the person's other choices (see [Consent capture](../security/consent-capture.md)). A minor's consent is accepted before the guardian's check arrives; send `record_parent_consent` when it does.
+
+`erasure_request` needs an existing consent record for the person. Without one, it returns `404`.
 
 ### Grievances
 
@@ -407,32 +504,38 @@ A granted purpose that the DPO has closed is refused by `record_consent` with `4
 { "_func": "get_grievance", "grievance_id": "fac73135-ab28-43e0-9cf4-5d20053e61f6" }
 ```
 
-`type`, `subject`, and `description` are required on submit; `attachments` and `language` are optional.
+`type`, `subject` and `description` are required. `attachments` and `language` are optional.
 
 ## 8. Erasure Requests and the Purge Lifecycle
 
-`erasure_request` does **not** synchronously create a purge request. It:
+`erasure_request` does not create a purge request straight away. It:
 
-1. Deactivates the principal's current consent record and inserts a new one marking the erasure request.
-2. Resets an internal flag that queues the principal for the nightly Consent Expiry Service (CES) batch job.
+1. Closes the person's current consent record and adds a new one that marks the erasure request.
+2. Queues the person for the nightly Consent Expiry Service (CES) job.
 
-The actual `purge_requests` rows - and the `purge_request_created` webhook, and the entries that show up when you poll `list_purge_requests` - are created later, when that nightly batch runs (up to ~24h later, not immediately). Each has `status: PURGE_INITIATED`, `trigger_event: ErasureRequest` and the `purpose_id` it is for.
+The `purge_requests` rows are created later, when that nightly job runs, up to about 24 hours later. So are the `purge_request_created` webhook and the entries you see when you poll `list_purge_requests`. Each has `status: PURGE_INITIATED`, `trigger_event: ErasureRequest` and the `purpose_id` it is for.
 
-**Which purposes get a purge request.** CES takes:
+Which purposes get a purge request:
 
 | Purpose | Purge request on erasure? |
 |---|---|
 | Rests on consent, granted now or withdrawn earlier | Yes |
-| Rests on `legitimate_use_clause` `7(a)`: data the principal gave voluntarily | Yes: the right to erasure covers it (DPDP s.12(1)), though the principal never made a choice for it |
-| Any other s.7 clause (7(b) to 7(i)) or `legal_obligation` | No: the basis that allows the processing does not end with the request |
+| Rests on `legitimate_use_clause` `7(a)`: data the principal gave of their own accord | Yes. The right to erasure covers it (DPDP s.12(1)), though the principal never made a choice for it. |
+| Any other s.7 clause (7(b) to 7(i)) or `legal_obligation` | No. The ground that allows the processing does not end with the request. |
 
-For each of those purposes CES finds the Apps that validated, collected or are linked to it, and creates one purge request per App. A purpose with no App still gets a purge request recorded (with no App attached) so the DPO isn't blind to it, but no App is notified.
+For each of those purposes, CES finds the Apps that checked, collected or are linked to it. It creates one purge request per App. A purpose with no App still gets a purge request, with no App attached, so the DPO can see it. No App is told about that one.
 
-**Example.** A retail App is linked to `purpose_account_loyalty` (consent), `purpose_personalized_offers` (consent, withdrawn last month) and `purpose_order_fulfillment` (7(a): the address and payment details given to place an order). After the customer's erasure request the App receives three purge requests, one per purpose. The account and offers data can usually go. For the order data, the App erases what it no longer needs and keeps what it must, such as an order not yet delivered or tax records of the sale.
+An example. A retail App is linked to three purposes:
 
-**Keeping data you must keep.** A purge request asks; it does not oblige you to break another law. Under s.8(7) data may be kept while it is still needed for its purpose or where a law requires it. Do not delete that data and do not ignore the request: report it with `update_purge_status`, status `LEGAL_HOLD_APPLIED`, and `details` saying what is kept and why (see [section 9](#9-confirming-purge-status)). Purge everything else and confirm as usual.
+- `purpose_account_loyalty` (consent);
+- `purpose_personalized_offers` (consent, withdrawn last month);
+- `purpose_order_fulfillment` (7(a): the address and payment details given to place an order).
 
-Design accordingly: don't build an integration that expects `erasure_request` to trigger an immediate downstream purge call. From here, the flow is identical to what's already documented in the [Webhook Integration Guide](webhook-integration-guide.md) and [Client Polling Integration Guide](polling-integration-guide.md) - `PURGE_INITIATED` → your App fetches or receives the request → you purge in your own system → `update_purge_status`.
+After the customer's erasure request, the App receives three purge requests, one per purpose. The account and offers data can usually go. For the order data, the App erases what it no longer needs. It keeps what it must, such as an order not yet delivered, or the tax records of the sale.
+
+Keeping data you must keep. A purge request asks; it does not make you break another law. Under s.8(7), data may be kept while it is still needed for its purpose, or where a law requires it. Do not delete that data, and do not ignore the request. Report it with `update_purge_status`, status `LEGAL_HOLD_APPLIED`, and `details` saying what is kept and why (see [section 9](#9-confirming-purge-status)). Purge everything else and confirm as usual.
+
+Design for this. Don't expect `erasure_request` to trigger a purge in your systems at once. From here the flow is the same as in the [Webhook Integration Guide](webhook-integration-guide.md) and the [Client Polling Integration Guide](polling-integration-guide.md): `PURGE_INITIATED` → your App fetches or receives the request → you purge in your own system → `update_purge_status`.
 
 ## 9. Confirming Purge Status
 
@@ -445,9 +548,9 @@ Design accordingly: don't build an integration that expects `erasure_request` to
 }
 ```
 
-`id`, `status`, and `details` are all required. Meaningful `status` values (matching what the DPO Console itself offers): `PURGE_IN_PROGRESS`, `PURGE_COMPLETED`, `PURGE_FAILED`, `PURGE_CANCELLED`, `LEGAL_HOLD_APPLIED`.
+`id`, `status` and `details` are all required. The useful `status` values, the same ones the DPO Console offers, are `PURGE_IN_PROGRESS`, `PURGE_COMPLETED`, `PURGE_FAILED`, `PURGE_CANCELLED` and `LEGAL_HOLD_APPLIED`.
 
-`LEGAL_HOLD_APPLIED` from your App is a **report** that you must keep the data because of a legal obligation of your own (for example tax records): send `details` saying which (at least 10 characters). For example, for a 7(a) order purpose after an erasure:
+`LEGAL_HOLD_APPLIED` from your App is a report. It says you must keep the data because of a legal duty of your own, for example tax records. Put which duty in `details`, in at least 10 characters. For example, for a 7(a) order purpose after an erasure:
 
 ```json
 {
@@ -458,14 +561,25 @@ Design accordingly: don't build an integration that expects `erasure_request` to
 }
 ```
 
-The DPO is told and sees your explanation; the purge request is **not** suspended and its status does not change, so keep reporting its status as usual: confirm `PURGE_COMPLETED` once you have erased what you may. Only the DPO can place a legal hold.
+The DPO is told and sees your reason. The purge request is not put on hold, and its status does not change. So keep reporting as usual: confirm `PURGE_COMPLETED` once you have erased what you may. Only the DPO can place a legal hold.
 
-`PURGE_CANCELLED` means the erasure request was withdrawn before the purge ran (for example the Data Principal changed their mind). It is normally set by the DPO from the console, not by an integration. If your App receives a `purge_request_status_updated` event (or sees the status when polling) with `PURGE_CANCELLED` for a request it has not yet purged, it must not purge. A cancelled request no longer matches the `PURGE_INITIATED` filter, so apps polling `list_purge_requests` for `PURGE_INITIATED` simply stop seeing it. Do not set `PURGE_CANCELLED` on a request that is already `PURGE_COMPLETED`: the data is gone, and the record should show that.
+`PURGE_CANCELLED` means the erasure request was withdrawn before the purge ran, for example because the person changed their mind. The DPO normally sets it from the console, not an integration.
 
-**Rules (v0.6):** the purge must belong to your App (otherwise `403`), `status` must be a known value, and a purge that is `PURGE_COMPLETED` or `PURGE_CANCELLED` is final (`409` on any later change). Through an API key you can report `PURGE_IN_PROGRESS`, `PURGE_COMPLETED` and `PURGE_FAILED`, and report a legal obligation with `LEGAL_HOLD_APPLIED` (see below); cancelling is the DPO's decision. Who confirmed it and when are recorded from your key, never from the request. You may add `records_affected` (a whole number): it is stored and shown to the DPO as **your claim**, since the CMS cannot count records in your systems.
+- If your App sees `PURGE_CANCELLED` for a request it has not yet purged, by a `purge_request_status_updated` event or when polling, it must not purge.
+- A cancelled request no longer matches the `PURGE_INITIATED` filter. Apps that poll `list_purge_requests` for `PURGE_INITIATED` simply stop seeing it.
+- Do not set `PURGE_CANCELLED` on a request that is already `PURGE_COMPLETED`. The data is gone, and the record should say so.
 
-Each purge request has an `action`, `ERASE` for every new purge. A purge created earlier may carry `DE_IDENTIFY`: for those, de-identify the data instead of deleting it, then confirm as usual. A purge for a principal under a legal hold is not released to you until the hold ends.
+Rules (since v0.6):
+
+- The purge must belong to your App. Otherwise you get `403`.
+- `status` must be a known value.
+- `PURGE_COMPLETED` and `PURGE_CANCELLED` are final. Any later change gets `409`.
+- Through an API key you can report `PURGE_IN_PROGRESS`, `PURGE_COMPLETED` and `PURGE_FAILED`, and report a legal duty with `LEGAL_HOLD_APPLIED` (above). Cancelling is the DPO's decision.
+- Who confirmed, and when, come from your key, never from the request.
+- You may add `records_affected`, a whole number. The DPO sees it as your claim, because the CMS cannot count records in your systems.
+
+Each purge request has an `action`. Every new purge has `ERASE`. An older purge may carry `DE_IDENTIFY`: for those, de-identify the data instead of deleting it, then confirm as usual. A purge for a person under a legal hold is not released to you until the hold ends.
 
 ## 10. Notification & Purge Polling/Webhooks
 
-Once you've called `validate_consent` or `erasure_request`, ongoing notification and purge-request delivery is covered separately - see the [Webhook Integration Guide](webhook-integration-guide.md) for push delivery and the [Client Polling Integration Guide](polling-integration-guide.md) for the reliable polling alternative (`list_notifications`, `mark_notification_read`, `list_purge_requests`).
+After you call `validate_consent` or `erasure_request`, notifications and purge requests reach you separately. See the [Webhook Integration Guide](webhook-integration-guide.md) for push delivery, and the [Client Polling Integration Guide](polling-integration-guide.md) for polling, the reliable route (`list_notifications`, `mark_notification_read`, `list_purge_requests`).

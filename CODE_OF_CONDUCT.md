@@ -1,25 +1,25 @@
 # Code of Conduct
 
-TSI DPDP CMS is open to everyone, and we want participation in it to be free of harassment.
+TSI DPDP CMS is open to everyone. We want taking part in it to be free of harassment.
 
 ## Expected behavior
 
-- Be respectful and constructive, including when you disagree.
+- Be respectful and constructive, also when you disagree.
 - Give and accept feedback graciously.
 
 ## Unacceptable behavior
 
-- Harassment, discrimination, or personal attacks of any kind
-- Sexualized language or unwelcome advances
-- Publishing others' private information without permission
-- Trolling, insults, or sustained unwelcome contact
+- Harassment, discrimination or personal attacks of any kind
+- Sexual language or unwelcome advances
+- Publishing other people's private information without permission
+- Trolling, insults, or repeated unwelcome contact
 
 ## Scope
 
-This applies to all project spaces: the repository, issues, discussions, and email exchanges with the maintainers, including contribution submissions and security reports.
+This covers every project space: the repository, issues, discussions, and emails with the maintainers, including contributions and security reports.
 
 ## Reporting and enforcement
 
-Report violations to **admin@tsicoop.org**. Reports are kept confidential, and we aim to respond within 7 days.
+Report a breach of this code to admin@tsicoop.org. Reports are kept confidential. We aim to reply within 7 days.
 
-Maintainers may warn, reject contributions from, or block anyone who violates this code of conduct.
+Maintainers may warn, refuse contributions from, or block anyone who breaks this code.

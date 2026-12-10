@@ -2,28 +2,20 @@
 
 ## Reporting a Vulnerability
 
-Please report suspected vulnerabilities privately. Do not open a public
-GitHub issue or pull request.
+Report a suspected vulnerability privately. Do not open a public GitHub issue or pull request.
 
-Email **admin@tsicoop.org** with:
+Email admin@tsicoop.org with:
 
-- A description of the issue and its impact.
-- Steps to reproduce, or a PoC if available.
-- The affected version/commit.
+- what the issue is, and its impact;
+- the steps to reproduce it, or a proof of concept if you have one;
+- the affected version or commit.
 
-We aim to acknowledge reports within a reasonable timeframe and will work
-with you on a disclosure timeline once the issue is confirmed.
+We will reply as soon as we reasonably can. Once the issue is confirmed, we will agree a disclosure timeline with you.
 
 ## Supported Versions
 
-Security fixes are applied to the latest release. There is no long-term
-support for older versions; upgrading to the latest release is the
-recommended remediation path.
+Security fixes go into the latest release. Older versions get no long-term support. To get a fix, upgrade to the latest release.
 
 ## Track Record
 
-Past vulnerability reports and their fixes are documented, once resolved,
-under [`docs/security-fixes/`](docs/security-fixes/). Each entry covers the
-issue, its CWE classification, how it was reported, and the fix applied.
-This is a record of resolved issues, not an intake channel. Use the email
-above to report a new one.
+Once resolved, past reports and their fixes are written up in [`docs/security-fixes/`](docs/security-fixes/). Each one covers the issue, its CWE class, how it was reported and the fix. It is a record of fixed issues, not a place to report one. Use the email above for a new report.

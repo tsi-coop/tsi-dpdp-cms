@@ -4,56 +4,54 @@ Migration `db/23_rights_requests.sql`. New service `Rights` (`/api/v1/rights`).
 
 ## What it is
 
-* **Access (s.11)** and **correction (s.12)** are rights to be **fulfilled**, so they live in `rights_requests`, not in
-  `grievances` (a grievance is a complaint, for example "my access request was ignored").
-* The CMS **tracks** the request, deadline, handler and outcome. It holds **no personal data values**: the DPO delivers an
-  access copy through the fiduciary's own secure channel and notes how; a correction is described in words, and the DPO
-  tells the affected apps. Nothing is sent to apps.
-* Reference `RR-<year>-<6 digits>`; auto-assigned to the fiduciary's DPO; statuses `NEW -> IN_PROGRESS -> FULFILLED | REJECTED`
-  (final states cannot change; closing needs an outcome note of 10+ characters).
+* Access (s.11) and correction (s.12) are rights to be fulfilled. So they live in `rights_requests`, not in `grievances`. A grievance is a complaint, for example "my access request was ignored".
+* The CMS tracks the request, its deadline, who handles it and the outcome. It holds no personal data values.
+  - For access, the DPO sends the copy through the organisation's own secure channel, and notes how.
+  - A correction is described in words, and the DPO tells the affected apps.
+  - Nothing is sent to apps.
+* Each request gets a reference, `RR-<year>-<6 digits>`, and goes to the fiduciary's DPO.
+* Statuses move one way: `NEW -> IN_PROGRESS -> FULFILLED | REJECTED`. The last two are final. Closing needs an outcome note of at least 10 characters.
 
 ## Deadlines are not assumed
 
-`ACCESS_SLA_DAYS` and `CORRECTION_SLA_DAYS` set the deadlines. **Leave them unset until counsel has confirmed the timelines
-under the Rules**: with no value a request has no deadline and is never "overdue" (the portal shows "Not set").
+`ACCESS_SLA_DAYS` and `CORRECTION_SLA_DAYS` set the deadlines. Leave them unset until counsel confirms the timelines under the Rules. With no value, a request has no deadline and is never overdue. The portal shows "Not set".
 
-## API (`/api/v1/client/rights` for principals and API keys, `/api/v1/rights` for the console)
+## API
+
+Principals and API keys use `/api/v1/client/rights`. The console uses `/api/v1/rights`.
 
 | `_func` | Who | Notes |
 |---|---|---|
-| `submit_rights_request` | principal, API key (names `user_id`), DPO/ADMIN on the principal's behalf | `type` ACCESS or CORRECTION, `description` |
-| `get_rights_request` | the principal (own), DPO, assigned OPERATOR | the DPO's view includes `data_map` |
-| `list_user_rights_requests` | principal, API key | a principal sees only their own |
-| `list_rights_requests` | DPO, OPERATOR (assigned only) | filters `type`, `status`, `overdue` |
-| `assign_rights_request` | DPO, ADMIN | assignee must be an active operator of the same fiduciary |
-| `update_rights_request_status` | DPO, ADMIN, assigned OPERATOR | forward-only; notifies the principal on FULFILLED / REJECTED |
+| `submit_rights_request` | The principal, an API key (naming `user_id`), or a DPO or ADMIN for the principal | `type` ACCESS or CORRECTION, and `description` |
+| `get_rights_request` | The principal (own only), the DPO, the assigned OPERATOR | The DPO's view includes `data_map` |
+| `list_user_rights_requests` | The principal, an API key | A principal sees only their own |
+| `list_rights_requests` | The DPO, an OPERATOR (assigned only) | Filters: `type`, `status`, `overdue` |
+| `assign_rights_request` | The DPO, ADMIN | The assignee must be an active operator of the same fiduciary |
+| `update_rights_request_status` | The DPO, ADMIN, the assigned OPERATOR | Forward only. Tells the principal on FULFILLED or REJECTED |
 
-The fiduciary is taken from the caller's credential, never from the request body. New permission `rights:read|write|manage`
-(DPO `manage`, OPERATOR `write`, AUDITOR reads through `*:read`); the migration adds it to existing databases.
+The fiduciary comes from the caller's credential, never from the request body.
+
+New permissions `rights:read`, `rights:write` and `rights:manage`. The DPO has `manage`, OPERATOR `write`, and AUDITOR reads through `*:read`. The migration adds them to existing databases.
 
 ## What it looks like
 
-**Rights portal** (`web/rights/dashboard.html`)
-* New tab **My Rights**: "Request a copy of my data" and "Request a correction" buttons, a short form, and a list with
-  reference, type, submitted, deadline, status and outcome. A rejected or overdue row offers **Raise a complaint about this
-  request**, which opens the grievance form with the right category and a subject that quotes the reference.
-* The old **Requests & Grievances** tab is now **Grievances** and complaint-only (six complaint categories; no more bare
-  "Right to Erasure", "Data Portability" or "Correction" options). It shows the grievance **reference number**, an optional
-  **attachment**, and a **feedback** control once a grievance is resolved or closed.
+Rights portal (`web/rights/dashboard.html`):
 
-**DPO console** (`web/console/dpo/rights-requests.html`, "Rights" in the menu)
-* List with type, status and overdue filters; a detail dialog with assignment, outcome and a read-only **data map**: the apps and
-  processors that checked consent for the principal, the purposes in their latest consent, and the ROPA entries for those
-  purposes.
+* A new My Rights tab has two buttons: "Request a copy of my data" and "Request a correction". Each opens a short form. Below is a list with the reference, type, date submitted, deadline, status and outcome.
+* A rejected or overdue request offers "Raise a complaint about this request". It opens the grievance form with the right category and a subject that quotes the reference.
+* The old Requests & Grievances tab is now Grievances, for complaints only. It has six complaint categories; the bare "Right to Erasure", "Data Portability" and "Correction" options are gone. It shows the grievance's reference number, an optional attachment, and a feedback control once a grievance is resolved or closed.
+
+DPO console (`web/console/dpo/rights-requests.html`, "Rights" in the menu):
+
+* A list with type, status and overdue filters.
+* A detail dialog with assignment, outcome and a read-only data map. The map shows the apps and processors that checked consent for the principal, the purposes in their latest consent, and the RoPA entries for those purposes.
 
 ## Also in this change
 
-* Grievances no longer have a 7-day branch for the type `ERASURE_REQUEST`; every complaint has the default period.
-* Notification types `RIGHTS_REQUEST_SUBMITTED / ASSIGNED / FULFILLED / REJECTED`, in English only for now (other languages fall
-  back to English until translated); the first three can be edited under Settings.
+* Grievances of type `ERASURE_REQUEST` no longer have their own 7-day period. Every complaint has the default period.
+* New notification types: `RIGHTS_REQUEST_SUBMITTED`, `ASSIGNED`, `FULFILLED` and `REJECTED`. They are in English only for now; other languages fall back to English. The first three can be edited under Settings.
 
 ## Not done yet
 
-* DPO dashboard overdue count and a "Rights Requests" report export.
-* OpenAPI entries and the System Integration Guide for the new functions (only the grievance `type` text was corrected).
-* Correction fan-out to apps (deliberately out of scope in the plan).
+* An overdue count on the DPO dashboard, and a "Rights Requests" report export.
+* Sending corrections to apps. This was left out of scope on purpose.

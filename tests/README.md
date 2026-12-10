@@ -1,10 +1,10 @@
 # Tests
 
-**How testing is organised.** [`regression-test-cases.md`](regression-test-cases.md) is the coverage
-specification: every capability, including UI and operations cases, with its last verified result. JUnit (`mvn clean test`) is the
-automated coverage: a regression case that can be automated names its JUnit class in an `Automated:` line, so the two stay linked.
-There is no hosted CI; run the suite yourself before a release (default mode, then
-`MFA_ENFORCE=true`, then without a database) and update the "Last Verified" lines.
+How testing is organised:
+
+- [`regression-test-cases.md`](regression-test-cases.md) lists what must be tested: every capability, including the screens and operations, with its last checked result.
+- JUnit (`mvn clean test`) is the automated part. A regression case that can be automated names its JUnit class in an `Automated:` line, so the two stay linked.
+- There is no hosted CI. Before a release, run the suite yourself three times: in the default mode, with `MFA_ENFORCE=true`, and without a database. Then update the "Last Verified" lines.
 
 | Test | What it covers |
 |---|---|
@@ -21,17 +21,15 @@ retrieval, consent capture, processing validation, rights/dashboard reads,
 withdrawal/erasure, grievances, purge polling, and the full guardian OTP
 login round trip.
 
-**Full methodology, endpoint mapping, sizing guidance, and how to read the
-report:** [`load-testing-plan.md`](load-testing-plan.md). Read that first;
-this file is just the quick-start.
+The method, the endpoints, how to size the load, and how to read the report are in [`load-testing-plan.md`](load-testing-plan.md). Read that first. This file is only the quick start.
 
 ## Prerequisites
 
 - [Apache JMeter](https://jmeter.apache.org/download_jmeter.cgi) installed
   (needs only a JRE; unpack the binary distribution, no root/install
   required). Validated against JMeter 5.6.3.
-- A running TSI DPDP CMS instance: **local Docker Compose or a dedicated
-  staging environment only. Never production, never real fiduciary data.**
+- A running TSI DPDP CMS instance: local Docker Compose or a dedicated
+  staging environment only. Never production, and never real fiduciary data.
 - A throwaway test Fiduciary, App, and API key, and an active published
   policy on that Fiduciary. If you don't have these yet, see "Set up test
   credentials" below.
@@ -43,16 +41,16 @@ skip to "Configure" below. Otherwise, using the Admin Console
 (`/console/admin/`, login with your master admin credentials from initial
 System Setup):
 
-1. **Fiduciaries** (`fiduciaries.html`): create a throwaway test
+1. Fiduciaries (`fiduciaries.html`): create a throwaway test
    Fiduciary, or reuse one already clearly marked as test/eval data. Note
    its UUID from the list; that's `fiduciary.id`.
-2. **Apps** (`apps.html`): create a test App under that Fiduciary.
-3. **API Keys** (`apikeys.html`): generate a key for that App with
-   **READ, WRITE, and PURGE** scopes (this plan exercises all three). The
-   raw secret is shown **once**, at creation, so copy both the key (a
+2. Apps (`apps.html`): create a test App under that Fiduciary.
+3. API Keys (`apikeys.html`): generate a key for that App with
+   READ, WRITE, and PURGE scopes (this plan exercises all three). The
+   raw secret is shown once, at creation, so copy both the key (a
    UUID) and secret into `load-test.properties` immediately (`api.key`,
    `api.secret`); it can't be retrieved again afterward.
-4. **Policy**: if the Fiduciary doesn't have an active published policy
+4. Policy: if the Fiduciary doesn't have an active published policy
    yet, publish one via the DPO Console (see the
    [Implementation Guide](../docs/guides/implementation-guide.md) for the
    full ROPA/policy-authoring workflow, or the root
@@ -61,8 +59,8 @@ System Setup):
    (`policy.id`) and one purpose's `id` from its `data_processing_purposes`
    array (`purpose.id`), visible in the policy JSON returned by
    `get_active_policy`, or in the DPO Console's policy editor.
-5. **OTP mode**: leave the App's Rights Management config on the default
-   **Dummy OTP** delivery mode (DPO Console → Settings) so stage 8's full
+5. OTP mode: leave the App's Rights Management config on the default
+   Dummy OTP delivery mode (DPO Console → Settings) so stage 8's full
    login round trip works out of the box; see "OTP login round trip"
    below. From v0.5.4 the server refuses Dummy OTP logins when
    `TSI_DPDP_CMS_ENV=production`, so run this suite against a `local` /
@@ -125,10 +123,10 @@ reasonable load-test starting point, not a fixed prescription.
 
 ## OTP login round trip
 
-Unlike a typical black-box load test, this one can exercise the **full**
+Unlike a typical black-box load test, this one can exercise the full
 `request_principal_otp` → `principal_login` flow, not just OTP issuance.
 That's only possible because of a fixed test-mode OTP: when a Fiduciary's
-Rights Management App is configured with OTP Delivery Mode = **Dummy OTP**
+Rights Management App is configured with OTP Delivery Mode = Dummy OTP
 (DPO Console → Settings → Rights Management App config; this is also the
 default for a newly created Fiduciary), the server accepts a fixed OTP
 value (currently `1234`, see `PLACEHOLDER_OTP` in
@@ -207,8 +205,8 @@ during, and after each run.
 
 ### 1. Smoke test (1 thread / 1 loop per stage, 10 requests)
 
-- **10/10 requests succeeded, 0 errors**, across three consecutive runs.
-- **No connection leak.** Baseline was 5 idle DB connections (matches
+- 10/10 requests succeeded, 0 errors, across three consecutive runs.
+- No connection leak. Baseline was 5 idle DB connections (matches
   `PoolDB.java`'s `minimumIdle=5`). The pool grew to 8 idle after the
   first run (expected: 8 Thread Groups running concurrently, well under
   the `maximumPoolSize=15` cap) and held steady at exactly 8 across two
@@ -233,15 +231,15 @@ threads), matching the properties file shipped in this repo.
 | `request_principal_otp` | 100 | 0 | 3.4s | 7.1s | 7.9s | 13.8s | 13.8s |
 | `principal_login` | 100 | 0 | 4.5s | 8.9s | 9.9s | 13.0s | 13.0s |
 
-- **0 errors across all 6,960 requests.** Wall-clock time: 14m32s
+- 0 errors across all 6,960 requests. Wall-clock time: 14m32s
   (~8.0 req/s overall).
-- **Latency is high across every stage, not just `validate_consent`.**
+- Latency is high across every stage, not just `validate_consent`.
   That's expected here, not a bug: this profile runs all 8 stages'
   threads at once (63 total) against a pool sized for 15 concurrent DB
   connections, so every stage queues for a connection behind every other
   stage. This is what pushing total concurrency to ~4x the pool size
   looks like; see "Sizing concurrency" in `load-testing-plan.md`.
-- **No connection leak.** Pool grew to its ceiling (15 idle, matching
+- No connection leak. Pool grew to its ceiling (15 idle, matching
   `maximumPoolSize=15`) during the run and settled cleanly back to 15
   idle immediately after, zero active or idle-in-transaction connections
   left over.
@@ -251,13 +249,13 @@ threads), matching the properties file shipped in this repo.
 Every other stage set to 1 request (to isolate the hot path), against a
 15-connection pool, so 60 threads is 4x oversubscribed by design.
 
-- **3,000 requests, 1 error (0.033%).** p50 7.9s, p90 16.0s, p95 19.2s,
+- 3,000 requests, 1 error (0.033%). p50 7.9s, p90 16.0s, p95 19.2s,
   p99 25.0s, max 41.9s.
-- **The one failure:** an HTTP 500 at exactly 30,045ms elapsed, matching
+- The one failure: an HTTP 500 at exactly 30,045ms elapsed, matching
   `PoolDB.java`'s `connectionTimeout=30000` (30s) almost exactly. Strongly
   consistent with that request waiting the full connection-acquisition
   timeout and failing.
-- **No connection leak.** Pool settled to 13 idle after the run, all
+- No connection leak. Pool settled to 13 idle after the run, all
   cleanly idle, including after the one request that hit the timeout;
   HikariCP released that connection correctly rather than holding it.
 
@@ -272,32 +270,17 @@ Treat `maximumPoolSize=15` as the next thing to tune.
 
 ### Key takeaways
 
-- **Full consent-lifecycle coverage.** These runs exercise the end-to-end
-  workflow (notice retrieval, consent recording, validation, withdrawal,
-  grievances, and the full dummy-OTP login round trip), not a single
-  pinged endpoint.
-- **Zero failures under both normal and heavy load.** 0 errors across
-  6,960 requests in the 8-stage load test.
-- **Database health and resource cleanup confirmed independently.**
-  Connection-pool behavior was checked directly against PostgreSQL
-  (`pg_stat_activity`), not inferred from the app's own client-facing
-  responses, and showed zero connection leaks across all three runs,
-  including the run that produced a failure.
-- **Graceful degradation, not a crash.** The one failure found (stress
-  test, 4x oversubscription) was a single HTTP 500 whose timing lines up
-  with the configured 30-second connection-acquisition timeout, not a
-  server crash, hang, or corrupted state; every other request at that
-  same concurrency succeeded, just slower.
+- The runs cover the whole consent lifecycle: notice, consent, checks, withdrawal, grievances, and the full OTP login. Not just one endpoint.
+- No errors in the 6,960 requests of the 8-stage load test.
+- The connection pool was checked in PostgreSQL itself (`pg_stat_activity`), not guessed from the app's answers. No run leaked a connection, including the one with a failure.
+- Under overload the app slows down; it does not crash. The one failure (stress test, 4 times too many threads) was a single HTTP 500 that matches the 30-second wait for a connection. There was no crash, hang or damaged state. Every other request at that load succeeded, just more slowly.
 
-**Scope of this conclusion:** all three runs were against one local
-Docker instance on one machine, not production hardware, network, or
-concurrent real-world traffic. "Zero leaks" and "graceful degradation"
-are true for the concurrency levels actually tried here. Tuning `maximumPoolSize=15` for your needs should give you the right result.
+The limits of this conclusion. All three runs were on one local Docker instance on one machine. They were not on production hardware or networks, or with real traffic. "No leaks" and "slows down, does not crash" hold for the loads tried here. Tune `maximumPoolSize=15` to suit your own load.
 
 ## Widget Browser Walk-through
 
 `widget-browser-walkthrough.mjs` drives headless Chrome (Node 22+, no packages) through the hosted widget on
-[`examples/integration/website-widget`](../examples/integration/website-widget/) against a running **test** instance:
+[`examples/integration/website-widget`](../examples/integration/website-widget/) against a running test instance:
 first visit, keyboard only, withdrawal, an unreachable and a slow CMS, the 24-hour rule, languages, new policy
 versions, refusals and the Content Security Policy. The variables and the App set-up it expects are at the top of the
 file; parts whose inputs are missing are skipped.
@@ -308,18 +291,35 @@ CMS_URL=http://localhost:8080 SITE_URL=http://localhost:3555 APP_ID=<uuid> node 
 
 ## Console Widget Walk-through
 
-`console-widget-walkthrough.mjs` takes a new website from App creation to a working snippet using only the console
-screens, in headless Chrome: the Admin creates and edits the App, the DPO goes through the setup wizard step by step (notice, website details and the web team questionnaire, languages, retention), previews (checking that nothing is
-recorded), saves, activates and deactivates, sets up the Google tags mapping, and switches the website between the widget and its own banner from the first screen (**Apps -> Manage**), the example site is started with the new App, and the DPO and Operator
-dashboards are checked. The variables and test data it expects are at the top of the file.
+`console-widget-walkthrough.mjs` takes a new website from App creation to a working snippet, using only the console screens, in headless Chrome:
+
+1. The Admin creates and edits the App.
+2. The DPO goes through the setup steps: notice, website details and the web team questionnaire, languages, retention.
+3. The DPO previews (and the test checks that nothing is recorded), saves, activates and deactivates.
+4. The DPO sets up the Google tags mapping, and switches the website between the widget and its own banner from the first screen (Apps -> Manage).
+5. The example site is started with the new App.
+6. The DPO and Operator dashboards are checked.
+
+The variables and test data it expects are at the top of the file.
 
 ## Google Consent Mode Walk-through
 
-`google-consent-mode-walkthrough.mjs` checks, in headless Chrome against a running **test** instance, what the widget's Google adapter puts in the `dataLayer`: the Consent Mode default before anything else, the update after Accept all, a return visit, a withdrawal, Essential only, the Tag Manager template's way in (`?app_id=` on the script address), a CMS that cannot be reached, an integration that is switched off, and a page with no adapter. It serves its own three pages on the port of `SITE_URL`, which must be a listed web address of a website App with an active widget and a live `online_visitor` policy with two purposes based on consent. It sets the mapping through `PSQL`. Variables: `CMS_URL`, `SITE_URL`, `APP_ID`, `PSQL` (and `CHROME`). With the optional `GTM_CONTAINER_ID` (for example a free container) it also loads that real container behind the adapter and asks Google's own tag code which Consent Mode state it holds, before a choice and after Accept all; it needs the internet. What the container's tags do is set in Tag Manager and is not tested here.
+`google-consent-mode-walkthrough.mjs` checks what the widget's Google adapter puts in the `dataLayer`. It runs in headless Chrome against a running test instance. It covers:
+
+- the Consent Mode default, before anything else;
+- the update after Accept all, a return visit, a withdrawal, and Essential only;
+- the Tag Manager template's way in (`?app_id=` on the script address);
+- a CMS that cannot be reached, an integration that is switched off, and a page with no adapter.
+
+It serves its own three pages on the port of `SITE_URL`. That address must be listed for a website App with an active widget, and a live `online_visitor` policy with two purposes based on consent. It sets the mapping through `PSQL`.
+
+Variables: `CMS_URL`, `SITE_URL`, `APP_ID`, `PSQL` (and `CHROME`).
+
+With the optional `GTM_CONTAINER_ID` (a free container will do), it also loads that real container behind the adapter. It then asks Google's own tag code which Consent Mode state it holds, before a choice and after Accept all. This needs the internet. What the container's tags do is set in Tag Manager, and is not tested here.
 
 ## Widget API Refusals
 
-`widget-api-refusals.sh` checks, with `curl` against a running **test** instance, what the public widget API must
+`widget-api-refusals.sh` checks, with `curl` against a running test instance, what the public widget API must
 refuse: wrong address, inactive widget or App, other functions, bad or foreign tokens, visitor tokens on other paths,
 choices it may not take, and requests over the limits. It needs a website App with an activated widget; the variables
 are listed at the top of the script, and a check whose inputs are missing is reported as skipped.
@@ -366,10 +366,10 @@ mvn test
   purge requests). It needs a TEST instance, an App key with
   READ, WRITE and PURGE scopes, an ACTIVE policy and `psql` access to the instance's database; it takes about three minutes
   (it waits for the 30 s policy cache and for the scheduler, which polls every 2 minutes). The header of the script lists the settings.
-- `AuditLedgerDbTest` and `OperatorMfaDbTest` need Postgres with `db/*.sql` applied and are **skipped**
+- `AuditLedgerDbTest` and `OperatorMfaDbTest` need Postgres with `db/*.sql` applied and are skipped
   unless these are set: `POSTGRES_HOST` (e.g. `jdbc:postgresql://localhost:5432`), `POSTGRES_DB`,
   `POSTGRES_USER`, `POSTGRES_PASSWD`, `TSI_DPDP_CMS_ENV=local`, `TSI_LOOKUP_SALT`, and
-  `DB_ENCRYPTION_KEY` (must equal the database's `app.enc_key`). Use a **throwaway database**:
+  `DB_ENCRYPTION_KEY` (must equal the database's `app.enc_key`). Use a throwaway database:
   `audit_logs` is append-only, so the rows the tests write cannot be deleted.
 - `AccessControlDbTest` covers the access check; `mvn test -Dtest=AccessControlDbTest`.
 - `ByIdOwnershipDbTest` is a set of cross-tenant attack scenarios (fiduciary A's credentials against B's records).
@@ -384,6 +384,7 @@ mvn test
 - `PolicyAdditionsDbTest` (legal basis types and s.7 clauses, the `LEGAL_BASIS_CHANGED` audit event and the RoPA's clause
   and justification, "ask everyone again" through activation, what `get_active_consent` says needs an answer, non-consent
   purposes in `validate_consent` and the wallet) needs the same database variables, `db/32` and `db/38`.
+- `LifecycleSanityDbTest` runs one principal through the whole life of the Apna Mart sample policy, with the same calls the console and an App make: upload, review, RoPA approval, going live, App link, consent (including the child and s.7 refusals), checks, withdrawal, erasure, and the purge requests the DPO sees. It needs the same database variables and `db/38` and `db/39`. Run it after every change.
 - `ExamplePoliciesTest` checks that every policy under `examples/policy` passes the checks a new version meets on upload,
   with no warnings. It needs no database. `ChildRestrictionTest` covers the `child_restricted` rules, `NoticeRoutesTest` the withdrawal route and Board statement, and
   `ConsentCaptureDbTest` the refusals for a child (it needs `db/39`, like every test that derives a RoPA).

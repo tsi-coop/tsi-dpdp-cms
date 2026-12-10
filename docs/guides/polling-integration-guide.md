@@ -1,48 +1,39 @@
 # Client Polling Integration Guide
 
-**Document Version:** 1.1
-**Audience:** Developers integrating downstream systems with TSI DPDP CMS.
+Document version: 1.2
+Audience: developers who connect their systems to TSI DPDP CMS.
 
 ---
 
 ## 1. Overview
 
-This is a plain interval-polling pattern: your client calls an API on a fixed
-interval (e.g. every 30s) and asks "what's new since last time?".
+Your system calls the CMS on a fixed interval, say every 30 seconds, and asks what is new.
 
-Two client-facing APIs use this pattern:
+Two APIs work this way:
 
 | API | Endpoint | What you poll for |
 |---|---|---|
-| Notifications | `/api/v1/client/notification` | Every notification (consent, withdrawal, purge, grievance, breach, expiry) for your fiduciary |
-| Purge requests | `/api/v1/client/compliance` | Purge requests targeting your App, so you can confirm downstream deletion |
+| Notifications | `/api/v1/client/notification` | Every notification for your fiduciary: consent, withdrawal, purge, grievance, breach, expiry. |
+| Purge requests | `/api/v1/client/compliance` | Purge requests for your App, so you can confirm you deleted the data. |
 
-Both are authenticated the same way as any other App API call: `X-API-Key`
-and `X-API-Secret` headers identify exactly one App, which resolves to
-exactly one fiduciary server-side. You don't pass a fiduciary ID, and
-results are scoped to that fiduciary automatically.
+Both use the same login as any other App call. The `X-API-Key` and `X-API-Secret` headers name one App. The CMS works out the fiduciary from it. You do not send a fiduciary ID, and you only see your own fiduciary's data.
 
-Reference implementations for both live in this repo:
+Sample clients for both are in this repository:
 
-- `examples/integration/scripts/notifications/NotificationListener.java` (with
-  `notification-listener.sh` to compile and run it)
-- `examples/integration/scripts/purge/PurgeHandler.java` (with `purge-handler.sh`)
+- `examples/integration/scripts/notifications/NotificationListener.java`, run with `notification-listener.sh`;
+- `examples/integration/scripts/purge/PurgeHandler.java`, run with `purge-handler.sh`.
 
 ### Polling vs. webhooks
 
-If you've also set up the [Webhook Integration Guide](webhook-integration-guide.md),
-webhooks get you lower latency, and since v0.5.4 failed deliveries are retried
-with backoff for about 14.5 hours (see that guide, section 7), but a delivery
-can still end up Failed and events can arrive more than once or out of order.
-Polling is unconditionally reliable - so even with webhooks configured, keep a
-poll running (at a longer interval, e.g. every few minutes) as your
-reconciliation path for anything a webhook delivery would otherwise drop.
+Webhooks are faster. See the [Webhook Integration Guide](webhook-integration-guide.md). Since v0.5.4 a failed delivery is retried for about 14.5 hours. But a delivery can still fail in the end, and events can arrive twice or out of order.
+
+Polling does not lose anything. So keep a poll running even if you use webhooks, at a longer interval such as every few minutes. It catches whatever a webhook missed.
 
 ## Quick start: your first poll in 5 steps
 
-This gets both polls working with `curl`. The sections after it are the full reference.
+These steps get both polls working with `curl`. The sections after them are the full reference.
 
-**Step 1: Get an API key and secret.** An ADMIN creates one for your App in the console (**API Keys**). Choose the scopes you need: `READ` for `list_notifications`, `WRITE` for `mark_notification_read`, `PURGE` for the purge calls. The console shows the secret once, so copy it then. Until the DPO activates the App (**Apps**), calls with the key are refused with `403` ([System Integration Guide](system-integration-guide.md#the-dpo-activates-your-app-first)). Put the values in your shell:
+Step 1: get an API key and secret. An ADMIN creates one for your App in the console, under API Keys. Pick the scopes you need: `READ` for `list_notifications`, `WRITE` for `mark_notification_read`, and `PURGE` for the purge calls. The console shows the secret once, so copy it then. Until the DPO activates the App (under Apps), every call with the key gets `403`. See the [System Integration Guide](system-integration-guide.md#the-dpo-activates-your-app-first). Put the values in your shell:
 
 ```bash
 export BASE_URL=http://localhost:8080
@@ -50,7 +41,7 @@ export API_KEY=<your-key>
 export API_SECRET=<your-secret>
 ```
 
-**Step 2: Fetch unread notifications.**
+Step 2: fetch unread notifications.
 
 ```bash
 curl -s -X POST "$BASE_URL/api/v1/client/notification" \
@@ -58,9 +49,9 @@ curl -s -X POST "$BASE_URL/api/v1/client/notification" \
   -d '{"_func":"list_notifications","unread_only":true,"limit":50}'
 ```
 
-You get a JSON array (empty `[]` if nothing is new). A `401` means the key, the secret or the `READ` scope is wrong.
+You get a JSON array. It is empty, `[]`, if nothing is new. A `401` means the key, the secret or the `READ` scope is wrong.
 
-**Step 3: Mark one handled**, after you have dispatched it (email, SMS, push), so it stops appearing:
+Step 3: mark one as handled, once you have sent it on by email, SMS or push. It then stops appearing.
 
 ```bash
 curl -s -X POST "$BASE_URL/api/v1/client/notification" \
@@ -68,9 +59,9 @@ curl -s -X POST "$BASE_URL/api/v1/client/notification" \
   -d '{"_func":"mark_notification_read","id":"<id-from-step-2>"}'
 ```
 
-Run Step 2 again: that notification is gone.
+Run step 2 again. That notification is gone.
 
-**Step 4: Fetch purge requests, then confirm one.**
+Step 4: fetch purge requests, then confirm one.
 
 ```bash
 curl -s -X POST "$BASE_URL/api/v1/client/compliance" \
@@ -78,7 +69,7 @@ curl -s -X POST "$BASE_URL/api/v1/client/compliance" \
   -d '{"_func":"list_purge_requests","status":"PURGE_INITIATED","limit":50}'
 ```
 
-For each request, delete the user's data in your own system, then write the outcome back (`details` is required and becomes part of the compliance record):
+For each request, delete the person's data in your own system. Then report the result. `details` is required and becomes part of the compliance record.
 
 ```bash
 curl -s -X POST "$BASE_URL/api/v1/client/compliance" \
@@ -86,16 +77,16 @@ curl -s -X POST "$BASE_URL/api/v1/client/compliance" \
   -d '{"_func":"update_purge_status","id":"<id-from-above>","status":"PURGE_COMPLETED","details":"Purged from CRM contact table"}'
 ```
 
-A confirmed request stops appearing in the `PURGE_INITIATED` list.
+A confirmed request drops out of the `PURGE_INITIATED` list.
 
-**Step 5: Run it on a timer.** Wrap Steps 2 to 4 in a loop that runs every 30 seconds, or start from the reference clients in section 4, which already do this:
+Step 5: run it on a timer. Put steps 2 to 4 in a loop that runs every 30 seconds. Or start from the sample clients in section 4, which already do this:
 
 ```bash
 BASE_URL=$BASE_URL API_KEY=$API_KEY API_SECRET=$API_SECRET POLL_SECONDS=30 \
   ./examples/integration/scripts/notifications/notification-listener.sh
 ```
 
-Everything else (response shapes, the other purge statuses, intervals) is in the sections below.
+The rest of this guide covers the response formats, the other purge statuses and the intervals.
 
 ---
 
@@ -114,14 +105,11 @@ Everything else (response shapes, the other purge statuses, intervals) is in the
 }
 ```
 
-`unread_only`, `page`, and `limit` are all optional. You can also filter by
-`recipient_type` (`PRINCIPAL` / `DPO` / `APP`), `recipient_id`, or `status`
-if you only care about a subset - omitting them (as above) returns every
-notification for your fiduciary, across all recipients.
+`unread_only`, `page` and `limit` are optional. You can also filter by `recipient_type` (`PRINCIPAL`, `DPO` or `APP`), `recipient_id` or `status`. Without filters, as above, you get every notification for your fiduciary.
 
 ### Response
 
-An array of notification objects:
+A list of notifications:
 
 ```json
 [
@@ -140,38 +128,27 @@ An array of notification objects:
 ]
 ```
 
-`notification_type` is one of the same values documented in the
-[Webhook Integration Guide](webhook-integration-guide.md#notification-types).
-`messages` reflects the DPO-configured message bundle for that notification
-type and may be `null` if none is configured; it can carry more languages
-than the fiduciary's active policy actually supports; a real integration
-should pick the one language its recipient wants (the recipient's own
-preference), rather than showing every language present in the bundle.
+`notification_type` takes the values listed in the [Webhook Integration Guide](webhook-integration-guide.md#notification-types).
+
+`messages` holds the text the DPO set for that type. It is `null` if the DPO set none. It may hold more languages than the policy uses. Send the person one message, in the language they prefer, not all of them.
 
 ### Marking a notification handled
 
-After you've dispatched a notification (email, SMS, push - your choice of
-channel), mark it read so it drops out of future `unread_only` polls:
+After you send a notification on, mark it read. It then drops out of later `unread_only` polls:
 
 ```json
 { "_func": "mark_notification_read", "id": "ntf_9f8e7d6c" }
 ```
 
-This is durable server-side (the `read_at` column) - not just in-memory - so
-a restarted poller won't re-show notifications it already handled.
+The CMS saves this in the database (the `read_at` column). So a poller that restarts will not see handled notifications again.
 
 ### Recommended interval
 
-30 seconds is a reasonable default and what both example clients use. Lower
-it if your use case needs faster delivery (e.g. OTP-adjacent flows); there's
-no server-side rate limit specific to this endpoint beyond normal API usage.
+30 seconds is a good default, and it is what both sample clients use. Poll more often if you need faster delivery, for example around OTPs. This endpoint has no special rate limit.
 
 ## 3. Purge Request Polling
 
-Unlike notifications, a purge request's own `status` column is the source of
-truth - there's no separate "seen" tracking needed. Once you move a request
-out of `PURGE_INITIATED`, it stops matching your poll filter and is never
-re-fetched, including across restarts.
+A purge request needs no "seen" marker. Its `status` is the record. Once you move a request out of `PURGE_INITIATED`, your poll no longer finds it, even after a restart.
 
 ### Request
 
@@ -186,11 +163,7 @@ re-fetched, including across restarts.
 }
 ```
 
-Results are scoped to purge requests targeting your App, **plus** orphaned
-requests with no processor linked at all (`app_id` is `null`). Orphans
-aren't necessarily your responsibility, but since no App is linked to them,
-they'd otherwise be invisible to every App's poll - treat them as
-informational and acknowledge rather than assume you must act.
+You get the purge requests for your App. You also get orphan requests, which have no App (`app_id` is `null`). They are not always yours to act on. They are shown to every App so that someone sees them. Treat them as information.
 
 ### Response
 
@@ -208,10 +181,11 @@ informational and acknowledge rather than assume you must act.
 ]
 ```
 
+`trigger_event` says what raised the request. After an erasure request it is `ErasureRequest`. Since v0.6.2 an erasure also reaches purposes that rest on data the person gave you themselves (s.7(a)). See the [System Integration Guide](system-integration-guide.md#8-erasure-requests-and-the-purge-lifecycle).
+
 ### Confirming a purge
 
-Once you've deleted (or confirmed you have nothing to delete for) the user
-in your own system, write the outcome back:
+Delete the person's data in your system, or check that you hold none. Then report it:
 
 ```json
 {
@@ -222,34 +196,28 @@ in your own system, write the outcome back:
 }
 ```
 
-For a normal integration, `status` is `PURGE_COMPLETED` or `PURGE_FAILED` -
-the two example clients above only ever use these. The full set of
-meaningful values also includes `PURGE_IN_PROGRESS`, `PURGE_CANCELLED` and
-`LEGAL_HOLD_APPLIED` (the DPO Console's own dropdown offers all five). A
-`PURGE_CANCELLED` request was withdrawn before the purge ran: it stops matching
-the `PURGE_INITIATED` filter, and an App that has already fetched it must not
-purge it; see the
-[System Integration Guide](system-integration-guide.md#9-confirming-purge-status)
-for the caveats around these statuses before using them from an integration.
-For an orphan request (`app_id` is `null`) where nothing was ever held,
-complete it with a `details` note explaining that, rather than reporting
-failure. `details` is required on every call - use it to leave an audit
-trail of what was actually done, since it becomes part of the compliance
-record.
+Most integrations only send `PURGE_COMPLETED` or `PURGE_FAILED`. The sample clients use only these two.
 
-Leaving a request in `PURGE_INITIATED` (skipping it) simply means it
-reappears on your next poll.
+The other values are `PURGE_IN_PROGRESS`, `PURGE_CANCELLED` and `LEGAL_HOLD_APPLIED`. The DPO console offers all five.
+
+- `PURGE_CANCELLED` means the request was withdrawn before the purge ran. It leaves the `PURGE_INITIATED` list. If you already fetched it, do not purge.
+- `LEGAL_HOLD_APPLIED` from your App reports data you must keep by law. The request stays open.
+
+Read the [System Integration Guide](system-integration-guide.md#9-confirming-purge-status) before you send these from your App.
+
+For an orphan request where you never held the data, complete it with a `details` note that says so. Do not report a failure.
+
+`details` is required every time. Say what you actually did. It becomes part of the compliance record.
+
+If you skip a request and leave it in `PURGE_INITIATED`, it comes back on your next poll.
 
 ### Recommended interval
 
-Purge requests are not latency-sensitive in the same way notifications are;
-30 seconds (as shown above) is a reasonable default, but polling every few
-minutes is equally fine for most integrations.
+Purge requests are not urgent like notifications. 30 seconds is fine. Every few minutes is fine for most systems too.
 
 ## 4. Running the Reference Clients
 
-Both examples are self-contained Java files, built outside the project's
-Maven module:
+Both samples are single Java files. They are built outside the project's Maven module:
 
 ```bash
 BASE_URL=http://localhost:8080 API_KEY=<uuid> API_SECRET=<secret> \
@@ -259,9 +227,8 @@ BASE_URL=http://localhost:8080 API_KEY=<uuid> API_SECRET=<secret> \
 POLL_SECONDS=10 ./examples/integration/scripts/purge/purge-handler.sh
 ```
 
-`NotificationListener` just prints what it sees (a placeholder `[NOTIFY]`
-line stands in for wherever a real integration would send email/SMS/push).
-`PurgeHandler` is interactive - it prompts you, in the terminal, to confirm
-whether each purge has actually happened in your system, then writes that
-back via `update_purge_status`. Use them as a starting point, not as
-production code.
+`NotificationListener` prints what it finds. A `[NOTIFY]` line stands in for the email, SMS or push a real system would send.
+
+`PurgeHandler` asks you, in the terminal, whether each purge has happened in your system. Then it reports the answer with `update_purge_status`.
+
+Use them as a starting point, not as production code.

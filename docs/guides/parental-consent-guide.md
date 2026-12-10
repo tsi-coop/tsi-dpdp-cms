@@ -1,39 +1,39 @@
 # Parental Consent (Children's Data) Guide
 
-**Document Version:** 1.0
-**Applies to:** TSI DPDP CMS v0.5.4+ (the audit view is new in v0.5.4; the recording calls are older)
-**Audience:** Developers building consent collection for services children use; DPOs and auditors reviewing it.
+Document version: 1.1
+Applies to: TSI DPDP CMS v0.5.4 and later. The audit view came in v0.5.4. The block on tracking and targeted ads came in v0.6.2.
+Audience: developers who build consent screens for services that children use, and the DPOs and auditors who review them.
 
 ---
 
 ## 1. Overview
 
-Section 9 of the DPDP Act requires the verifiable consent of a parent or lawful guardian before a child's personal data is processed, and restricts tracking, behavioural monitoring and targeted advertising aimed at children. The age that makes someone a child and what counts as "verifiable" are set by the Act and its Rules - check them for your service. This guide covers only what the CMS does.
+Section 9 of the DPDP Act says a child's data needs the verifiable consent of a parent or lawful guardian. It also bars tracking, behavioural monitoring and targeted advertising aimed at children. The Act and its Rules set the age that makes someone a child, and what counts as verifiable. Check them for your service. This guide covers only what the CMS does.
 
-**Responsibility is split on purpose:**
+The work is split between three parties:
 
 | Who | Does |
 |---|---|
-| **Your application** | Decides who is a minor, collects and verifies the guardian's consent (OTP, KYC provider, digital-ID credential, ...), and tells the CMS about it. |
-| **The CMS** | Records the guardian verification, links it to the child's consent, keeps the principal's minor flag, and gives the DPO and auditors a view of where the link is missing. |
-| **The DPO / auditor** | Reviews the audit view and follows up gaps with the application owner. |
+| Your application | Decides who is a child. Collects and verifies the guardian's consent (OTP, KYC provider, digital ID). Tells the CMS. |
+| The CMS | Records the guardian's verification and links it to the child's consent. Keeps the child flag. Refuses tracking and ad purposes for a child. Shows the DPO where a link is missing. |
+| The DPO or auditor | Reviews the audit view and follows up gaps with the application owner. |
 
-The CMS does **not** verify anyone's age or identity, does **not** refuse a consent that has no guardian reference, and does **not** enforce the Act's restrictions on tracking or advertising to children. It records what the application sends and makes gaps visible.
+The CMS does not check anyone's age or identity. It does not refuse a consent that has no guardian reference. It records what your application sends, and makes the gaps visible.
 
 ### Is an OTP enough for "verifiable" consent?
 
-Usually not on its own. An OTP proves that someone controls a phone number or email address. It does not prove that the person is an adult, or that they are this child's parent or guardian: a child can enter their own number or borrow a parent's phone. Section 9 and the DPDP Rules expect the fiduciary to show due diligence that the person giving consent is an identifiable adult, so check the current Rules for what your service must do (and take legal advice). In order of strength:
+Usually not on its own. An OTP shows that someone controls a phone number or email address. It does not show that the person is an adult, or that they are this child's parent. A child can type their own number or borrow a parent's phone. The Act and the Rules expect you to take care that the person giving consent is an identifiable adult. Check the current Rules and take legal advice. From strongest to weakest:
 
-1. **A government-backed digital-identity token (for example a DigiLocker token).** This is the most appropriate mechanism, because it ties the consent to an identified adult. The CMS does not talk to DigiLocker: it has to be integrated in your client application, which runs the check and then records the result in the CMS (see [Recording a DigiLocker token instead of an OTP](#recording-a-digilocker-token-instead-of-an-otp)).
-2. **A guardian you have already verified**, for example a parent whose adult identity you checked at enrolment, linked to the child's account.
-3. **OTP combined with 1 or 2.** The OTP then only confirms that the person present is the one you verified.
-4. **OTP alone.** Weak. Use it only where the risk is low, and expect to have to defend it.
+1. A government digital-ID token, such as a DigiLocker token. This is the best option, because it ties the consent to a known adult. The CMS does not talk to DigiLocker. Your application runs the check and records the result in the CMS. See [Recording a DigiLocker token instead of an OTP](#recording-a-digilocker-token-instead-of-an-otp).
+2. A guardian you have already verified. For example, a parent whose identity you checked at enrolment, linked to the child's account.
+3. An OTP together with 1 or 2. The OTP then only confirms that the person present is the one you verified.
+4. An OTP alone. This is weak. Use it only where the risk is low, and be ready to defend it.
 
-The CMS records whichever mechanism you used (`verification_mechanism`, `provider`, `reference`), so the audit shows how each guardian was verified. It does not judge whether that mechanism is good enough.
+The CMS records the method you used (`verification_mechanism`, `provider`, `reference`), so the audit shows how each guardian was verified. It does not judge whether the method was good enough.
 
 ### Recording a DigiLocker token instead of an OTP
 
-Your application runs the DigiLocker flow itself. Once the guardian has been verified as an adult, record it with the same `record_parent_consent` call used for an OTP (see [section 2](#2-the-flow-in-your-application)), changing only the verification fields:
+Your application runs the DigiLocker flow. Once the guardian is verified as an adult, record it with the same `record_parent_consent` call used for an OTP (see [section 2](#2-the-flow-in-your-application)). Only the verification fields change:
 
 ```json
 {
@@ -47,20 +47,33 @@ Your application runs the DigiLocker flow itself. Once the guardian has been ver
 }
 ```
 
-- **`verification_mechanism`:** any short text up to 50 characters. Use one value consistently (here `DIGILOCKER_TOKEN`) so the audit and the Parent Consent export can tell DigiLocker-verified guardians from OTP ones.
-- **`verification_ref_id`:** the reference or identifier for the DigiLocker token, so the check can be traced back to DigiLocker later. Do not store access tokens, passwords, or the identity documents themselves.
-- **`proof_metadata`:** the outcome and when it happened, nothing more. Keep Aadhaar numbers and document contents out of it.
-- **The rest of the flow is the same:** `link_user` with `MINOR`, then `record_consent` with the `verification_log_id`.
+- `verification_mechanism`: any short text, up to 50 characters. Use the same value every time (here `DIGILOCKER_TOKEN`). The audit and the Parent Consent export can then tell DigiLocker checks from OTP checks.
+- `verification_ref_id`: the DigiLocker token reference, so the check can be traced later. Do not store access tokens, passwords or identity documents.
+- `proof_metadata`: the result and when it happened. Nothing more. Keep Aadhaar numbers and document contents out.
+- The rest of the flow does not change: `record_consent` with the `verification_log_id`.
 
-## Tracking and targeted advertising are never for a child
+### No tracking or targeted advertising for a child
 
-DPDP Act s.9(3) bars tracking, behavioural monitoring and targeted advertising directed at children, and a guardian's consent does not lift it. The DPO marks such purposes in the policy with `"child_restricted": true` (they must rest on consent). For a child, `record_consent` refuses a "yes" for them with `403` (audit event `CHILD_RESTRICTED_REFUSED`), and `validate_consent` answers `reason: RESTRICTED_FOR_CHILD`, even for a "yes" given before the principal was known to be a child. Leave these purposes off the child's consent screen, or send them as not granted. The exemptions that the Rules make from s.9(3) are not modelled yet.
+Section 9(3) bars tracking, behavioural monitoring and targeted advertising aimed at children. A guardian's consent does not lift it.
+
+The DPO marks such purposes in the policy with `"child_restricted": true`. They must rest on consent. For a child, the CMS then:
+
+- refuses a "yes" for them in `record_consent`, with `403`, and logs `CHILD_RESTRICTED_REFUSED`;
+- answers `validate_consent` with `reason: RESTRICTED_FOR_CHILD`, even for a "yes" given before the CMS knew the person was a child.
+
+Leave these purposes off the child's consent screen, or send them as not granted. The exemptions in the Rules are not handled yet.
 
 ## 2. The flow in your application
 
-Three calls for a child. The guardian's verification can take days, so the order is flexible: you may record the child's consent first (`record_consent` with `is_minor: true`, without the reference) and complete the guardian steps when they arrive. Until `record_parent_consent` verifies the guardian, `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING`, so a processing check that follows the guide cannot use the consent. Once verified, the same consent validates with no further call. For a complete audit trail, record consent again with the `verification_log_id` (name any one purpose; the child's other choices stand): until then the consent shows as "Missing reference". The usual order is:
+A child needs up to three calls. The guardian's check can take days, so the order is flexible. You may record the child's consent first, with `is_minor: true` and no reference, and finish the guardian steps later.
 
-**1. Record the guardian verification** (`record_parent_consent`, WRITE scope):
+Until `record_parent_consent` verifies the guardian, `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING`. So an application that checks before processing cannot use that consent yet. Once the guardian is verified, the same consent validates. Nothing else needs to be sent.
+
+For a complete audit trail, record the consent again with the `verification_log_id`. Name any one purpose; the child's other choices stay. Until then, the audit shows the consent as "Missing reference".
+
+The usual order:
+
+1\. Record the guardian's verification (`record_parent_consent`, WRITE scope):
 
 ```json
 {
@@ -74,9 +87,9 @@ Three calls for a child. The guardian's verification can take days, so the order
 }
 ```
 
-`child_principal_id`, `guardian_principal_id` and `verification_mechanism` are required; without them the call returns `400 Parental Consent Failed`. Success is `201` with a `verification_log_id`. Put your provider's transaction reference in `verification_ref_id`. `proof_metadata` is stored exactly as sent and is copied into the audit trail, so keep it to references and hashes - not identity documents or raw ID numbers.
+`child_principal_id`, `guardian_principal_id` and `verification_mechanism` are required. Without them the call returns `400 Parental Consent Failed`. On success it returns `201` with a `verification_log_id`. Put your provider's transaction reference in `verification_ref_id`. `proof_metadata` is stored as sent and copied into the audit trail. Keep it to references and hashes, not documents or ID numbers.
 
-**2. Link the identity** (`link_user`, only if the child started as an anonymous session):
+2\. Link the identity (`link_user`). Only needed if the child started as an anonymous visitor:
 
 ```json
 {
@@ -86,9 +99,12 @@ Three calls for a child. The guardian's verification can take days, so the order
 }
 ```
 
-This merges the anonymous session's consent history into the authenticated id (see the [System Integration Guide](system-integration-guide.md)). It does **not** set the minor flag: `link_user` ignores `age_category`, `guardian_id` and `verification_status`. The CMS marks a principal as a MINOR in two ways only: `record_parent_consent` in step 1 (guardian verified), or `is_minor: true` on `record_consent` (guardian still pending).
+This moves the visitor's consent history to the signed-in ID. See the [System Integration Guide](system-integration-guide.md). It does not mark anyone as a child: `link_user` ignores `age_category`, `guardian_id` and `verification_status`. The CMS marks a child in two ways only:
 
-**3. Record the consent with the reference** (`record_consent`), for the child's principal id, every time consent is recorded:
+- `record_parent_consent` (step 1), when the guardian is verified;
+- `is_minor: true` on `record_consent`, while the guardian is still pending.
+
+3\. Record the consent with the reference (`record_consent`), for the child's ID, each time:
 
 ```json
 {
@@ -100,49 +116,50 @@ This merges the anonymous session's consent history into the authenticated id (s
 }
 ```
 
-The CMS does not expire a verification: later consents from the same child can reuse the same `verification_log_id`. Decide your own re-verification policy.
+A verification does not expire in the CMS. Later consents from the same child can use the same `verification_log_id`. Decide your own rule for checking again.
 
-Withdrawal and erasure need no guardian reference in the CMS.
+Withdrawal and erasure need no guardian reference.
 
-**Worked example:** `web/tour/parent-consent.html` (the education demo) performs exactly this sequence. Its guardian OTP is a placeholder that accepts `123456` in the browser - it demonstrates the flow and is **not** verification. Policy purposes may carry `"requires_parental_consent": true`; the demo uses it to decide what to show, and the CMS itself does not act on it.
+Worked example: `web/tour/parent-consent.html`, the education demo, runs these calls. Its guardian OTP is a placeholder that accepts `123456` in the browser. It shows the flow. It is not verification. A purpose may carry `"requires_parental_consent": true`. The demo uses it to decide what to show. The CMS ignores it.
 
 ## 3. What the CMS stores
 
-- A `parental_verification_logs` row per verification: child, guardian, mechanism, provider, reference, proof metadata, fiduciary and time. Export it from **Reports -> Parent Consent Log**.
-- On the principal (`data_principal`): `age_category`, `guardian_id`, `verification_status`.
+- One `parental_verification_logs` row per verification: child, guardian, method, provider, reference, proof, fiduciary and time. Export it from Reports -> Parent Consent Log.
+- On the principal (`data_principal`): `age_category`, `guardian_id` and `verification_status`.
 - On each consent record: the `verification_log_id` you sent.
-- An audit-trail event for the verification.
+- An audit-trail entry for the verification.
 
 ## 4. Auditing guardian references
 
-**DPO Console -> Principals -> Minor Consent Audit** summarises, for every principal flagged `MINOR`, whether each consent record carries a guardian reference that belongs to that child. **Reports -> Minor Guardian Audit** exports every such consent as CSV (problems first) for the date range you pick - choose a wide range for "everything". The DPO, admins and operators of the fiduciary can view the panel.
+DPO Console -> Principals -> Minor Consent Audit covers every principal marked `MINOR`. For each consent record it shows whether there is a guardian reference that belongs to that child. Reports -> Minor Guardian Audit exports the same as CSV, problems first, for the dates you pick. Pick a wide range to see everything. The fiduciary's DPO, admins and operators can see the panel.
 
 | Finding | Meaning | Usual cause |
 |---|---|---|
-| OK | A reference is present, its log is for this child and this fiduciary, and its guardian matches the principal's `guardian_id` | - |
-| Missing reference | The consent has no `verification_log_id` | The guardian's verification is still pending, the application did not send the reference, or it flagged the principal as a minor after the consent was recorded |
-| Reference mismatch | The reference points to a log for another child, another fiduciary, or another guardian | Wrong log id passed, or the guardian on file changed |
+| OK | There is a reference. Its log is for this child and this fiduciary, and its guardian matches the principal's `guardian_id`. | - |
+| Missing reference | The consent has no `verification_log_id`. | The guardian is still pending. Or the application did not send the reference. Or it marked the child after the consent was recorded. |
+| Reference mismatch | The reference points to a log for another child, fiduciary or guardian. | The wrong log ID was sent, or the guardian on file changed. |
 
-A finding is something to review with the application owner, not an automatic violation. Recorded consents cannot be edited; to close a gap, record consent again with the `verification_log_id` once the guardian is verified (name any one purpose and the child's other choices stand), or fix the integration and collect fresh consent with the reference.
+A finding is a question for the application owner. It is not an automatic breach. Recorded consents cannot be edited. To close a gap, record the consent again with the `verification_log_id` once the guardian is verified. Name any one purpose; the child's other choices stay. Or fix the integration and collect fresh consent with the reference.
 
 ## 5. Limits worth knowing
 
-- **Only principals flagged `MINOR` are covered.** `ADULT` is the default, so a child the application never flags is invisible to the audit.
-- **The flag belongs to your application.** `link_user` can change it at any time, including back to `ADULT`. When a child comes of age, do that deliberately.
-- **Consent before verification is accepted, and pending.** Consent recorded before the guardian is verified, or before the principal is flagged, shows as "Missing reference" until it is recorded again with the reference. `validate_consent` refuses such a child's consent until the guardian is verified. A child your application never declares with `is_minor` or `record_parent_consent` looks like an adult to the CMS.
-- **"Verified" means "your application says so".** The CMS checks that the reference exists and is consistent, not that the guardian was genuinely verified. Running the DigiLocker check is up to your application (see [Is an OTP enough?](#is-an-otp-enough-for-verifiable-consent)).
+- Only principals marked `MINOR` are covered. `ADULT` is the default. A child your application never marks does not show up in the audit, and looks like an adult to the CMS.
+- Only your application can mark a child, through `record_parent_consent` or `is_minor: true`. The CMS never changes a stored `MINOR` back to `ADULT`. When a child comes of age, that has to be handled on purpose; there is no call for it yet.
+- Consent before verification is accepted but held. It shows as "Missing reference" until it is recorded again with the reference. `validate_consent` refuses it until the guardian is verified.
+- "Verified" means your application says so. The CMS checks that the reference exists and fits. It does not check that the guardian was really verified. Running the DigiLocker check is up to you (see [Is an OTP enough?](#is-an-otp-enough-for-verifiable-consent)).
 
 ## 6. Integrator checklist
 
-- [ ] Decide how your service identifies a minor and when guardian consent is collected.
-- [ ] Call `record_parent_consent`, then `link_user` with `MINOR`, then `record_consent` with the `verification_log_id`.
-- [ ] Send the `verification_log_id` on every consent recorded for that child.
+- [ ] Decide how your service spots a child, and when you collect the guardian's consent.
+- [ ] Call `record_parent_consent`. Call `link_user` if the child started anonymous. Then call `record_consent` with the `verification_log_id`.
+- [ ] Send the `verification_log_id` with every consent for that child.
+- [ ] Leave `child_restricted` purposes off the child's screen.
 - [ ] Keep identity documents out of `proof_metadata`.
-- [ ] After go-live, ask the DPO to check the Minor Consent Audit panel and resolve any findings.
+- [ ] After go-live, ask the DPO to check the Minor Consent Audit and resolve any findings.
 
 ## 7. Related
 
-- [System Integration Guide](system-integration-guide.md) - the full consent-recording calls
-- [Implementation Guide](implementation-guide.md) - the audit view and exports for DPOs
-- [OpenAPI spec](../api/openapi.yaml) - `record_parent_consent`, `link_user`, `record_consent`
-- [Regression test cases](../../tests/regression-test-cases.md) - TC-RTS-12 (the flow) and TC-DPO-16a (the audit)
+- [System Integration Guide](system-integration-guide.md): all the consent calls.
+- [Implementation Guide](implementation-guide.md): the audit view and exports for DPOs.
+- [OpenAPI spec](../api/openapi.yaml): `record_parent_consent`, `link_user`, `record_consent`.
+- [Regression test cases](../../tests/regression-test-cases.md): TC-RTS-12 (the flow) and TC-DPO-16a (the audit).

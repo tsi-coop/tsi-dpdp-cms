@@ -1,7 +1,7 @@
 # Backup and Restore Guide
 
-**Document Version:** 1.1
-**Audience:** Whoever runs a TSI DPDP CMS install and is responsible for not losing its data.
+Document version: 1.2
+Audience: whoever runs a TSI DPDP CMS install and must not lose its data.
 
 ---
 
@@ -16,7 +16,7 @@ After following it you will have:
 
 It takes about 20 minutes. The scripts are in the [`scripts/`](../../scripts/) folder and work with the standard Docker install. For hardening the rest of the server, see the [Production Deployment Guide](production-deployment-guide.md).
 
-**Before you start**, check that:
+Before you start, check that:
 
 - the system is running (`docker compose ps` shows `tsi_dpdp_cms_db` as running), and
 - you are in the project folder (the one containing `docker-compose.yml`).
@@ -37,7 +37,7 @@ You should see something like this:
 [2026-10-28 02:00:02] Backup complete: tsi_dpdp_cms_20261028_020001.sql.gz tsi_dpdp_cms_exports_20261028_020001.tar.gz
 ```
 
-It also prints a warning that `BACKUP_DEST_DIR` is not set. That is fine for now; Step 4 fixes it.
+It also warns that `BACKUP_DEST_DIR` is not set. That is fine for now. Step 3 fixes it.
 
 Your backup files are in `~/tsi-dpdp-cms-backups/`:
 
@@ -46,18 +46,18 @@ Your backup files are in `~/tsi-dpdp-cms-backups/`:
 | `tsi_dpdp_cms_<date>.sql.gz` | The database, including the audit ledger |
 | `tsi_dpdp_cms_exports_<date>.tar.gz` | Generated reports |
 
-**If it fails**, the message says why. The common ones:
+If it fails, the message says why. The common ones:
 
 | Message | Fix |
 |---|---|
 | `container 'tsi_dpdp_cms_db' is not running` | Start the system: `docker compose up -d` |
-| `volume ... does not exist` | Your project folder has a different name. Run `docker volume ls`, find the one ending in `tsi_reports_data`, and put its full name in Step 4's `EXPORTS_VOLUME`. |
+| `volume ... does not exist` | Your project folder has a different name. Run `docker volume ls`, find the one ending in `tsi_reports_data`, and put its full name in `EXPORTS_VOLUME` in the settings file from Step 3. |
 
 ---
 
 ## Step 2: Check that the backup can be restored
 
-A backup you have never restored is only a guess. This check is safe: it restores into a temporary database and throws it away. **Your live system is not touched.**
+A backup you have never restored is only a guess. This check is safe: it restores into a temporary database and throws it away. Your live system is not touched.
 
 ```bash
 ./scripts/restore.sh ~/tsi-dpdp-cms-backups/tsi_dpdp_cms_<date>.sql.gz
@@ -66,7 +66,7 @@ A backup you have never restored is only a guess. This check is safe: it restore
 Replace `<date>` with the real file name (type `~/tsi-dpdp-cms-backups/` and press Tab to complete it). It takes under a minute. A good result ends like this:
 
 ```
-tables: 24
+tables: 41
 fiduciaries: 2 rows
 data_principal: 4 rows
 consent_policies: 5 rows
@@ -77,7 +77,7 @@ audit_logs: 84 rows
 Verification complete - backup is restorable.
 ```
 
-**What to check:** the row counts should be close to what you see in the system. And `app.enc_key: set` must be present. If the last line is not `Verification complete`, the backup is not usable: do not rely on it.
+What to check: the row counts should be close to what you see in the system, and `app.enc_key: set` must be there. If the last line is not `Verification complete`, the backup is not usable. Do not rely on it.
 
 ---
 
@@ -119,7 +119,7 @@ Add this line at the bottom (change the path to your project folder), then save:
 
 This runs the backup at 2 AM every day and writes what happened to `backup.log`.
 
-**Check it tomorrow:** open `backup.log` and look for `Backup complete`. Check again after a week. Also repeat Step 2 now and then (monthly is a good habit) using a recent backup.
+Check it tomorrow. Open `backup.log` and look for `Backup complete`. Check again after a week. Repeat Step 2 with a recent backup now and then; monthly is a good habit.
 
 ---
 
@@ -127,8 +127,8 @@ This runs the backup at 2 AM every day and writes what happened to `backup.log`.
 
 The database backup alone is not enough to rebuild the system:
 
-- **`DB_ENCRYPTION_KEY`** (in your `.env`): personal data is encrypted with it. Without it, a restored database cannot be read.
-- **The signing keystore:** certificates signed with it can only be verified with the same key.
+- `DB_ENCRYPTION_KEY`, in your `.env`. Personal data is encrypted with it. Without it, a restored database cannot be read.
+- The signing keystore. Certificates signed with it can only be checked with the same key.
 
 This step puts both into one encrypted file, which is only useful to someone who has your passphrase.
 
@@ -139,7 +139,7 @@ This step puts both into one encrypted file, which is only useful to someone who
    chmod 600 ~/.tsi-backup-passphrase
    ```
 
-2. **Copy that passphrase into your password manager now.** Keep it somewhere other than the backups. If you lose it, the encrypted file cannot be opened by anyone.
+2. Copy that passphrase into your password manager now. Keep it away from the backups. If you lose it, nobody can open the encrypted file.
 
 3. In `scripts/backup.env`, set:
 
@@ -161,7 +161,7 @@ If you turn on `INCLUDE_SECRETS` without a passphrase, the script refuses to run
 
 ### A. Restore the database and reports
 
-This **replaces everything** currently in the system. Use it only for real recovery.
+This replaces everything in the system. Use it only for a real recovery.
 
 ```bash
 ./scripts/restore.sh ~/tsi-dpdp-cms-backups/tsi_dpdp_cms_<date>.sql.gz --live
