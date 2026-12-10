@@ -112,7 +112,6 @@ Stakeholders: Data Principals (through the fiduciary's application); Fiduciary a
 
 ⚠ Gaps
 
-- 🔴 Baseline: `consent_records` is append-only by convention, not by database rule
 - 🔵 Later: The widget serves anonymous visitors only: no rights requests, grievances, sign-in or
   children's consent from it, and no cookie scanning
 - 🔵 Later: No SDKs. Google Tag Manager support is built in 0.6.2 (Consent Mode adapter and a Tag Manager template) but the template is not yet imported into a real container, and it is not in the Tag Manager Community Template Gallery; no cookie scanner, IAB TCF or Google-certified CMP status
@@ -281,7 +280,20 @@ Cross-cutting items that do not belong to one feature area.
 - Guardians of persons with disabilities
 - Localised alerts
 - Structured breach fields and separate Board milestones
-- Database-enforced immutability of consent records
+- Database-enforced immutability of consent records (after D2)
+
+### Later: enterprise offering
+
+For larger or higher-risk deployments, such as health or children's data, or where database admins are not fully
+trusted. Planned for a separate enterprise offering, not this open-source release. What is here now is enough for
+smaller self-hosted systems, if the database is kept private, backups are kept off the server, and the daily audit
+chain check is watched.
+
+- A separate database account for the app, with no rights to change tables or switch off triggers. Today the
+  default Docker setup uses `tsi_admin`, which owns the tables
+- Send the audit chain's latest hash outside the database each day, so a rebuilt chain is caught
+- A job that compares active consent records with their audit entries and flags any difference
+- Write consent events to the audit log at once, not about every 2 minutes, so a crash cannot lose them
 
 ### Decisions
 
@@ -302,6 +314,12 @@ Consent expires at the end of each purpose's retention period. It does not stay 
 no fixed quarterly purpose review: the Act asks for none. The DPO closes a purpose when it is no longer needed
 (s.8(7)), and the person is told 5 days before their consent expires. This was decided in 0.6.2, in place of the
 open-ended consent and quarterly review proposals (DD-01, DD-05).
+
+`consent_records` is append-only by the CMS's code, not by a database rule. Each change adds a new record linked
+to the one it replaces. The CMS changes old records in only four ways, each audited: marking a record inactive,
+`link_user`, the retention date correction, and anonymous visitor deletion. Every consent action is also in the
+tamper-evident audit log. A database rule waits for D2, because erasing the CMS's own copies would change what it
+must allow.
 
 ## What the CMS Does Not Do
 
