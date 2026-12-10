@@ -1,0 +1,170 @@
+package org.tsicoop.dpdpcms.service.v1;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.json.simple.JSONArray;
+import org.json.simple.JSONObject;
+import org.json.simple.parser.JSONParser;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.tsicoop.dpdpcms.ces.CESService;
+import org.tsicoop.dpdpcms.framework.*;
+
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.*;
+import java.util.function.Consumer;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/**
+ * One principal's whole life, through the same calls the console and an App make: the DPO uploads an example policy
+ * and sends it for review, publishes its RoPA entries (which makes it live) and links the App; the App records and
+ * validates consent, a withdrawal and then an erasure request; the compliance engine turns the erasure into purge
+ * requests the DPO can see, including one for the purpose resting on data the principal gave voluntarily (s.7(a)).
+ * Uses examples/policy/retail/apna_mart_customer_v1.json (a consent purpose, an s.7 purpose
+ * and a child-restricted one). Needs every db/ script.
+ */
+class LifecycleSanityDbTest {
+    private static final String SECRET = "s3cret-secret-secret-secret-0123456789";
+    private static final String ACCOUNT = "purpose_account_loyalty", ORDERS = "purpose_order_fulfillment", OFFERS = "purpose_personalized_offers";
+    private static UUID fid, app, key;
+    private static String dpo, policyId;
+
+    @BeforeAll
+    static void config() throws Exception {
+        assumeTrue(System.getenv("POSTGRES_HOST") != null && System.getenv("DB_ENCRYPTION_KEY") != null, "DB env not set: skipping");
+        SystemConfig.loadAppConfig(null);
+        fid = UUID.randomUUID();
+        sql("INSERT INTO fiduciaries (id, name, primary_domain) VALUES (?, ?, ?)", fid, "f" + fid.toString().substring(0, 8), fid.toString().substring(0, 8) + ".test");
+        app = UUID.randomUUID(); key = UUID.randomUUID();
+        sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", app, fid, "Store " + app.toString().substring(0, 6));
+        sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", key, new PasswordHasher().hashPassword(SECRET), fid, app);
+        dpo = operator("DPO", fid);
+        policyId = "apna-" + UUID.randomUUID().toString().substring(0, 8);
+    }
+
+    // ---- db ----
+    private static void sql(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); ps.executeUpdate(); } finally { pool.cleanup(null, ps, c); } }
+    private static String scalar(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; ResultSet rs = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); rs = ps.executeQuery(); return rs.next() ? rs.getString(1) : null; } finally { pool.cleanup(rs, ps, c); } }
+    private static List<String> rows(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; ResultSet rs = null; List<String> out = new ArrayList<>(); try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); rs = ps.executeQuery(); while (rs.next()) out.add(rs.getString(1)); return out; } finally { pool.cleanup(rs, ps, c); } }
+    private static String operator(String role, UUID f) throws Exception {
+        String email = "ls-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
+        PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null;
+        try {
+            ps = c.prepareStatement("INSERT INTO operators (id, name, email_plaintext, email_enc, email_hmac, password_hash, role, status, fiduciary_id, created_at, last_updated_at) VALUES (uuid_generate_v4(), ?, ?, " + DbEncryption.ENCRYPT + ", " + DbEncryption.HMAC + ", 'x', ?, 'ACTIVE', ?, NOW() - interval '1 hour', NOW())");
+            int i = 1; ps.setString(i++, "u" + UUID.randomUUID().toString().substring(0, 8)); ps.setString(i++, email);
+            i = DbEncryption.bindEncrypt(ps, i, email); i = DbEncryption.bindHmac(ps, i, email); ps.setString(i++, role); ps.setObject(i, f); ps.executeUpdate();
+        } finally { pool.cleanup(null, ps, c); }
+        return email;
+    }
+
+    // ---- servlet fakes ----
+    static final class Call { int status = 200; final StringWriter out = new StringWriter(); final Map<String, Object> attrs = new HashMap<>(); final Map<String, String> headers = new HashMap<>(); JSONObject json() throws Exception { return (JSONObject) new JSONParser().parse(out.toString()); } JSONArray array() throws Exception { return (JSONArray) new JSONParser().parse(out.toString()); } }
+    private interface Svc { void run(HttpServletRequest q, HttpServletResponse r); }
+    private static Call call(Svc svc, JSONObject body, Consumer<Call> cred) {
+        Call k = new Call(); k.attrs.put(InputProcessor.REQUEST_DATA, body.toJSONString()); cred.accept(k);
+        k.headers.put("User-Agent", "Sanity/1.0");
+        HttpServletRequest req = (HttpServletRequest) Proxy.newProxyInstance(LifecycleSanityDbTest.class.getClassLoader(), new Class[]{HttpServletRequest.class}, (p, m, a) -> { switch (m.getName()) { case "getAttribute": return k.attrs.get((String) a[0]); case "setAttribute": k.attrs.put((String) a[0], a[1]); return null; case "getHeader": return k.headers.get((String) a[0]); case "getRemoteAddr": return "10.0.0.1"; case "getRequestURI": return "/api/v1/x"; default: return m.getReturnType() == boolean.class ? false : m.getReturnType() == int.class ? 0 : null; } });
+        HttpServletResponse res = (HttpServletResponse) Proxy.newProxyInstance(LifecycleSanityDbTest.class.getClassLoader(), new Class[]{HttpServletResponse.class}, (p, m, a) -> { switch (m.getName()) { case "setStatus": k.status = (Integer) a[0]; return null; case "getWriter": return new PrintWriter(k.out, true); default: return m.getReturnType() == boolean.class ? false : m.getReturnType() == int.class ? 0 : null; } });
+        svc.run(req, res); return k;
+    }
+    private static final Consumer<Call> APP = c -> { c.headers.put("X-API-Key", key.toString()); c.headers.put("X-API-Secret", SECRET); };
+    private static final Consumer<Call> DPO = c -> { JSONObject t = new JSONObject(); t.put("email", dpo); t.put("mfa", true); c.attrs.put(InputProcessor.AUTH_TOKEN, t); };
+    private static JSONObject body(Object... kv) { JSONObject o = new JSONObject(); for (int i = 0; i < kv.length; i += 2) o.put(kv[i], kv[i + 1]); return o; }
+    private static JSONArray list(Object... v) { JSONArray a = new JSONArray(); a.addAll(Arrays.asList(v)); return a; }
+    private static Call ok(int status, Call k) { assertEquals(status, k.status, k.out.toString()); return k; }
+    private static Call policy(JSONObject b) { return call((q, r) -> new Policy().post(q, r), b, DPO); }
+    private static Call ropa(JSONObject b) { return call((q, r) -> new Ropa().post(q, r), b, DPO); }
+    private static Call consent(JSONObject b, Consumer<Call> c) { return call((q, r) -> new Consent().post(q, r), b, c); }
+    private static JSONArray choices(Object... kv) { JSONArray a = new JSONArray(); for (int i = 0; i < kv.length; i += 2) a.add(body("data_point_id", kv[i], "consent_granted", kv[i + 1])); return a; }
+    private static Call record(String user, JSONArray cs, Object... extra) { JSONObject b = body("_func", "record_consent", "user_id", user, "policy_id", policyId, "data_point_consents", cs); for (int i = 0; i < extra.length; i += 2) b.put(extra[i], extra[i + 1]); return consent(b, APP); }
+    private static JSONObject validate(String user, String purpose) throws Exception { return ok(200, consent(body("_func", "validate_consent", "user_id", user, "required_purpose_id", purpose), APP)).json(); }
+
+    @Test
+    void fromPolicyUploadToAPurgeRequestForAnErasure() throws Exception {
+        // 1. The DPO uploads the policy, sends it for review, and the RoPA is derived from it.
+        JSONObject content = (JSONObject) new JSONParser().parse(Files.readString(Paths.get("examples/policy/retail/apna_mart_customer_v1.json")));
+        Call created = ok(201, policy(body("_func", "create_policy", "policy_id", policyId, "version", "1.0", "jurisdiction", "IN", "policy_content", content, "fiduciary_id", fid.toString())));
+        assertNull(created.json().get("warnings"), "the example raises no warnings: " + created.out);
+        ok(200, policy(body("_func", "publish_policy", "policy_id", policyId, "version", "1.0", "fiduciary_id", fid.toString())));
+        assertEquals("UNDER_REVIEW", scalar("SELECT status FROM consent_policies WHERE id = ? AND version = '1.0'", policyId));
+
+        JSONArray entries = ok(200, ropa(body("_func", "list_entries", "fiduciary_id", fid.toString(), "limit", 50L))).array();
+        assertFalse(entries.isEmpty(), "RoPA entries were derived");
+        Map<String, JSONObject> byPurpose = new HashMap<>();
+        for (Object o : entries) { JSONObject e = (JSONObject) o; byPurpose.put(String.valueOf(e.get("source_purpose_id")), e); }
+        JSONObject orders = byPurpose.get(ORDERS);
+        assertEquals("7(a)", orders.get("s7_clause"), "the s.7 purpose reaches the register with its clause");
+        assertNotNull(orders.get("basis_justification"));
+        assertEquals(Boolean.TRUE, byPurpose.get(OFFERS).get("child_restricted"), "the child-restricted purpose is flagged in the RoPA");
+        assertEquals(Boolean.FALSE, byPurpose.get(ACCOUNT).get("child_restricted"));
+
+        // 2. The DPO publishes every entry; the last one makes the policy live.
+        for (Object o : entries) {
+            JSONObject e = (JSONObject) o;
+            Call p = ropa(body("_func", "publish_entry", "id", e.get("id")));
+            assertEquals(200, p.status, "publish_entry " + e.get("activity_name") + ": " + p.out);
+            assertNull(p.json().get("warnings"), p.out.toString());
+        }
+        assertEquals("ACTIVE", scalar("SELECT status FROM consent_policies WHERE id = ? AND version = '1.0'", policyId));
+
+        // 3. The DPO links the App to the policy's purposes.
+        ok(200, call((q, r) -> new App().post(q, r), body("_func", "set_app_link", "app_id", app.toString(),
+                "links", list(body("audience", "signed_in", "policy_id", policyId, "purpose_ids", list(ACCOUNT, ORDERS, OFFERS)))), DPO));
+
+        // 4. Consent: a child is refused the offers; an adult gives everything that takes a choice.
+        Call child = record("kid-" + UUID.randomUUID().toString().substring(0, 8), choices(ACCOUNT, true, OFFERS, true), "is_minor", Boolean.TRUE);
+        assertEquals(403, child.status, child.out.toString());
+        Call info = record("x-" + UUID.randomUUID().toString().substring(0, 8), choices(ORDERS, true));
+        assertEquals(403, info.status, "an s.7 purpose takes no choice: " + info.out);
+
+        String user = "cust-" + UUID.randomUUID().toString().substring(0, 8);
+        ok(201, record(user, choices(ACCOUNT, true, OFFERS, true)));
+        assertEquals("1", scalar("SELECT COUNT(*)::text FROM consent_records WHERE user_id = ? AND is_active_consent", user));
+
+        // 5. Validation before processing.
+        assertEquals(Boolean.TRUE, validate(user, ACCOUNT).get("consent_granted"));
+        assertEquals(Boolean.TRUE, validate(user, OFFERS).get("consent_granted"));
+        JSONObject s7 = validate(user, ORDERS);
+        assertEquals(Boolean.FALSE, s7.get("consent_granted"));
+        assertEquals("NOT_CONSENT_BASED", s7.get("reason"));
+        assertEquals(List.of(app.toString()), rows("SELECT DISTINCT app_id::text FROM consent_validations WHERE user_id = ? AND fiduciary_id = ?", user, fid), "the App's processing is logged");
+
+        // 6. The principal withdraws the offers; the account consent stands.
+        ok(200, consent(body("_func", "withdraw_consent", "user_id", user, "purpose_ids", list(OFFERS)), APP));
+        assertEquals(Boolean.FALSE, validate(user, OFFERS).get("consent_granted"));
+        assertEquals(Boolean.TRUE, validate(user, ACCOUNT).get("consent_granted"));
+
+        // 7. The principal asks for erasure: the record ends, and nothing validates any more.
+        Instant beforeErasure = Instant.now().minus(Duration.ofSeconds(5));
+        ok(200, consent(body("_func", "erasure_request", "user_id", user, "reason", "close my account"), APP));
+        assertEquals("ERASURE_REQUEST", scalar("SELECT consent_mechanism FROM consent_records WHERE user_id = ? ORDER BY created_at DESC LIMIT 1", user));
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM consent_records WHERE user_id = ? AND is_active_consent", user));
+        assertEquals(Boolean.FALSE, validate(user, ACCOUNT).get("consent_granted"));
+
+        // 8. The compliance engine turns the erasure into purge requests for the App, and tells the principal and the App.
+        new CESService().processPrincipal(fid.toString(), user, Timestamp.from(beforeErasure), null);
+        List<String> purges = rows("SELECT purpose_id || '|' || app_id || '|' || status || '|' || trigger_event || '|' || action FROM purge_requests WHERE user_id = ? AND fiduciary_id = ? ORDER BY purpose_id", user, fid);
+        System.out.println("[lifecycle] purge_requests: " + purges);
+        assertTrue(purges.contains(ACCOUNT + "|" + app + "|PURGE_INITIATED|ErasureRequest|ERASE"), purges.toString());
+        assertTrue(purges.contains(OFFERS + "|" + app + "|PURGE_INITIATED|ErasureRequest|ERASE"), "a withdrawn purpose's data is erased too: " + purges);
+        assertTrue(purges.contains(ORDERS + "|" + app + "|PURGE_INITIATED|ErasureRequest|ERASE"), "data given voluntarily (s.7(a)) is covered by erasure (s.12(1)): " + purges);
+        assertEquals(3, purges.size(), purges.toString());
+        assertTrue(Integer.parseInt(scalar("SELECT COUNT(*) FROM notifications WHERE fiduciary_id = ? AND recipient_id IN (?, ?)", fid, user, app.toString())) > 0, "principal and App are told");
+
+        // 9. The DPO sees the purge requests in the console.
+        JSONArray listed = ok(200, call((q, r) -> new Compliance().post(q, r), body("_func", "list_purge_requests", "fiduciary_id", fid.toString(), "trigger_event", "ErasureRequest"), DPO)).array();
+        assertEquals(purges.size(), listed.size(), "every purge is listed for the DPO: " + listed.toJSONString());
+    }
+}

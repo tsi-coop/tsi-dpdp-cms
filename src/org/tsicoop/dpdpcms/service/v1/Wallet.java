@@ -175,6 +175,18 @@ public class Wallet implements Action {
         return res;
     }
 
+    /** True if the CMS has this principal recorded as a MINOR at this fiduciary. */
+    private static boolean isChild(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = pool.getConnection();
+            ps = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND age_category = 'MINOR'");
+            ps.setObject(1, fiduciaryId); ps.setString(2, userId);
+            rs = ps.executeQuery();
+            return rs.next();
+        } finally { pool.cleanup(rs, ps, conn); }
+    }
+
     /** The content of the policy's live version, or null if it has none for this fiduciary. */
     private static JSONObject activePolicy(String policyId, UUID fiduciaryId) throws Exception {
         String version = PolicyVersion.resolveActive(policyId, fiduciaryId);
@@ -205,6 +217,16 @@ public class Wallet implements Action {
         if (!noChoice.isEmpty()) {
             res.put("success", false);
             res.put("message", "These purposes do not rest on consent and take no choice: " + String.join(", ", noChoice) + ".");
+            return res;
+        }
+
+        // DPDP s.9(3): no "yes" from a child for tracking, behavioural monitoring or targeted advertising.
+        java.util.List<String> restricted = org.tsicoop.dpdpcms.util.ChildRestriction.grantedAmong(org.tsicoop.dpdpcms.util.ChildRestriction.restricted(policy), dataPointConsents);
+        if (!restricted.isEmpty() && isChild(fiduciaryUuid, ctx.userId)) {
+            new Audit().logEventAsync(ctx.userId, fiduciaryUuid, Constants.SERVICE_TYPE_APP, null, "CHILD_RESTRICTED_REFUSED",
+                    "policy_id: " + policyId + ", purposes: " + String.join(", ", restricted));
+            res.put("success", false);
+            res.put("message", "These purposes involve tracking, behavioural monitoring or targeted advertising, which may not be done to a child: " + String.join(", ", restricted) + ".");
             return res;
         }
 

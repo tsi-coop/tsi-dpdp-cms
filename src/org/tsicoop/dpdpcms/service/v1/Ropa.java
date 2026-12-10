@@ -226,10 +226,11 @@ public class Ropa implements Action {
         String statusFilter    = (String) input.get("status");
         String legalBasisFilter = (String) input.get("legal_basis");
         String appIdStr        = (String) input.get("app_id");
+        boolean childOnly      = Boolean.TRUE.equals(input.get("child_restricted"));
         int page  = (input.get("page")  instanceof Long) ? ((Long) input.get("page")).intValue()  : 1;
         int limit = (input.get("limit") instanceof Long) ? ((Long) input.get("limit")).intValue() : 20;
 
-        JSONArray entries = listEntries(fiduciaryId, statusFilter, legalBasisFilter, appIdStr, page, limit);
+        JSONArray entries = listEntries(fiduciaryId, statusFilter, legalBasisFilter, appIdStr, childOnly, page, limit);
         OutputProcessor.send(res, HttpServletResponse.SC_OK, entries);
     }
 
@@ -280,6 +281,7 @@ public class Ropa implements Action {
                     ? "consent".equals(((JSONObject) o).get("legal_basis"))
                     : !basis.equals(((JSONObject) o).get("legal_basis")));
         }
+        if (Boolean.TRUE.equals(input.get("child_restricted"))) entries.removeIf(o -> !Boolean.TRUE.equals(((JSONObject) o).get("child_restricted")));
 
         res.setContentType("text/csv; charset=UTF-8");
         res.setHeader("Content-Disposition", "attachment; filename=\"ropa_export.csv\"");
@@ -288,7 +290,7 @@ public class Ropa implements Action {
         StringWriter sw = new StringWriter();
         CsvWriter csv = new CsvWriter(sw, ',');
         csv.writeRecord(new String[]{
-            "ID", "Activity Name", "Purpose", "Legal Basis", "S.7 Clause", "Basis Justification", "Data Categories",
+            "ID", "Activity Name", "Purpose", "Legal Basis", "S.7 Clause", "Basis Justification", "Restricted For Children", "Data Categories",
             "Data Subject Categories", "Retention Period Days", "Retention Start Event",
             "Processors", "Cross Border Transfers", "Security Measures",
             "Status", "Version", "Created At", "Active Consent Count", "Withdrawn Consent Count"
@@ -299,6 +301,7 @@ public class Ropa implements Action {
             csv.writeRecord(new String[]{
                 s(e, "id"), s(e, "activity_name"), s(e, "purpose"), s(e, "legal_basis"),
                 s(e, "s7_clause"), s(e, "basis_justification"),
+                Boolean.TRUE.equals(e.get("child_restricted")) ? "yes" : "no",
                 s(e, "data_categories"), s(e, "data_subject_categories"),
                 e.get("retention_period_days") != null ? e.get("retention_period_days").toString() : "",
                 s(e, "retention_start_event"), s(e, "processors"), s(e, "cross_border_transfers"),
@@ -513,7 +516,7 @@ public class Ropa implements Action {
         String sql = "SELECT id, fiduciary_id, app_id, activity_name, purpose, legal_basis, " +
                 "data_categories, data_subject_categories, retention_period_days, retention_start_event, " +
                 "processors, cross_border_transfers, security_measures, dpo_id, linked_policy_ids, " +
-                "source_purpose_id, status, version, created_at, updated_at, s7_clause, basis_justification FROM ropa_entries WHERE id = ?";
+                "source_purpose_id, status, version, created_at, updated_at, s7_clause, basis_justification, child_restricted FROM ropa_entries WHERE id = ?";
 
         PoolDB pool = new PoolDB();
         Connection conn = null;
@@ -531,12 +534,12 @@ public class Ropa implements Action {
     }
 
     private JSONArray listEntries(UUID fiduciaryId, String statusFilter, String legalBasisFilter,
-                                   String appIdStr, int page, int limit) throws SQLException {
+                                   String appIdStr, boolean childOnly, int page, int limit) throws SQLException {
         StringBuilder sql = new StringBuilder(
                 "SELECT r.id, r.fiduciary_id, r.app_id, r.activity_name, r.purpose, r.legal_basis, " +
                 "r.data_categories, r.data_subject_categories, r.retention_period_days, r.retention_start_event, " +
                 "r.processors, r.cross_border_transfers, r.security_measures, r.dpo_id, r.linked_policy_ids, " +
-                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, r.s7_clause, r.basis_justification, " +
+                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, r.s7_clause, r.basis_justification, r.child_restricted, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = TRUE) AS consent_count, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = FALSE) AS inactive_consent_count " +
                 "FROM ropa_entries r " +
@@ -561,6 +564,7 @@ public class Ropa implements Action {
             sql.append(" AND r.legal_basis = ?");
             params.add(legalBasisFilter);
         }
+        if (childOnly) sql.append(" AND r.child_restricted"); // purposes a child may not be given (DPDP s.9(3))
         if (appIdStr != null && !appIdStr.isEmpty()) {
             sql.append(" AND r.app_id = ?");
             try { params.add(UUID.fromString(appIdStr)); } catch (Exception ignored) {}
@@ -645,6 +649,7 @@ public class Ropa implements Action {
         e.put("updated_at",             rs.getTimestamp("updated_at").toInstant().toString());
         e.put("s7_clause",              rs.getString("s7_clause"));
         e.put("basis_justification",    rs.getString("basis_justification"));
+        e.put("child_restricted",       rs.getBoolean("child_restricted"));
         return e;
     }
 
@@ -676,7 +681,7 @@ public class Ropa implements Action {
         String sql = "SELECT r.id, r.fiduciary_id, r.app_id, r.activity_name, r.purpose, r.legal_basis, " +
                 "r.data_categories, r.data_subject_categories, r.retention_period_days, r.retention_start_event, " +
                 "r.processors, r.cross_border_transfers, r.security_measures, r.dpo_id, r.linked_policy_ids, " +
-                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, r.s7_clause, r.basis_justification, " +
+                "r.source_purpose_id, r.status, r.version, r.created_at, r.updated_at, r.s7_clause, r.basis_justification, r.child_restricted, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = TRUE) AS consent_count, " +
                 "COUNT(*) FILTER (WHERE c.consent_granted = FALSE) AS inactive_consent_count " +
                 "FROM ropa_entries r " +

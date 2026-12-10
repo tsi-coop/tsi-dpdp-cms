@@ -144,8 +144,11 @@ Sensitive Personal Data:
 
 Legal Basis (DPDP Act 2023):
   - Section 6 – Consent (users agree to personalisation during onboarding;
-    toggleable in Privacy Settings under "My Preferences")
-  - Legitimate use where consent not withdrawn
+    toggleable in Privacy Settings under "My Preferences"). Once consent is
+    withdrawn, personalisation stops: no legitimate use under Section 7
+    applies.
+  - Section 9(3) – Behavioural monitoring: never for a child, even with a
+    guardian's consent (purpose_personalisation is child_restricted).
 
 Data Processors:
   - AWS SageMaker – ML model training and inference (Mumbai region)
@@ -333,6 +336,8 @@ Sensitive Personal Data:
 Legal Basis (DPDP Act 2023):
   - Section 6 – Freely given, specific, informed consent via Consent
     Management Platform (CMP) displayed on first launch / first web visit
+  - Section 9(3) – Targeted advertising: never for a child, even with a
+    guardian's consent (purpose_advertising is child_restricted).
 
 Legal Basis (GDPR – EU users):
   - Art. 6(1)(a) – Consent via IAB TCF 2.2 compliant CMP
@@ -475,8 +480,11 @@ Personal Data Processed:
 Sensitive Personal Data: Variable – depends on user-submitted content
 
 Legal Basis (DPDP Act 2023):
-  - Section 7(a) – Performance of contract / statutory obligation
-  - Section 13 – Grievance redressal obligation of Data Fiduciary
+  - Section 7(a) – The user gives these details themselves to raise the
+    query or grievance, and has not objected. Confirm with counsel.
+  - Sections 8(10) and 13 – The Data Fiduciary must have a grievance
+    redressal mechanism and answer grievances.
+  - The DPDP Act has no performance-of-contract ground.
 
 Data Processors:
   - Freshdesk (Freshworks Inc., HQ: Chennai) – support ticket system
@@ -688,9 +696,13 @@ Personal Data Processed:
 Sensitive Personal Data: Variable
 
 Legal Basis (DPDP Act 2023):
-  - Section 7(f) – Processing necessary for performance of functions of the
-    State or legal obligations
-  - Section 17 – Exemptions for national security and public order
+  - Section 7(e) – Compliance with a judgment, decree or order (court and
+    law-enforcement orders).
+  - Section 7(d) – Duties under law to disclose information to the State
+    (IT Rules 2021, CERT-In directions).
+  - Section 17(1)(c) – May exempt processing to prevent, detect or
+    investigate offences. Confirm with counsel.
+  - (7(f) covers medical emergencies and does not apply here.)
 
 Data Processors: None (processed internally by Legal & Compliance team only)
 
@@ -735,9 +747,13 @@ Sensitive Personal Data:
   - Background verification results
 
 Legal Basis (DPDP Act 2023):
-  - Section 7(a) – Performance of employment contract
-  - Section 7(e) – Statutory obligations (PF Act, ESI Act, Income Tax Act,
-    Tamil Nadu Shops and Establishments Act 1947)
+  - Section 7(i) – Employment purposes, including PF, ESI and income-tax
+    filings and records under the Tamil Nadu Shops and Establishments Act
+    1947 (7(d) also covers the disclosures to the State).
+  - Job applicants who are not hired: consent (Section 6). Whether 7(i)
+    covers applicants is unsettled; confirm with counsel.
+  - The DPDP Act has no performance-of-contract ground; 7(e) covers court
+    orders, not statutory duties.
 
 Data Processors:
   - Darwinbox Technologies – HRMS (Hyderabad-based, India)
@@ -786,7 +802,11 @@ Personal Data Processed:
 Sensitive Personal Data: Financial identifiers (PAN, bank details)
 
 Legal Basis (DPDP Act 2023):
-  - Section 7(a) – Performance of B2B / freelance contract
+  - Section 6 – Consent of each vendor contact, partner contact and
+    freelancer at onboarding. 7(a) is arguable where they give their
+    details themselves for this purpose; 7(i) does not cover people who
+    are not employees. Confirm with counsel.
+  - The DPDP Act has no performance-of-contract ground.
 
 Data Processors:
   - Zoho CRM (Zoho Corporation, Chennai) – vendor contact management
@@ -828,9 +848,11 @@ Sensitive Personal Data:
     maximum protection classification
 
 Legal Basis (DPDP Act 2023):
-  - Section 6 – Consent (source initiates contact voluntarily)
-  - Journalistic purpose exemption under DPDP Act Rules and Programme for
-    the Protection of Journalistic Sources
+  - Section 6 – Consent (source initiates contact voluntarily).
+  - The DPDP Act, 2023 as passed has no exemption for journalistic
+    purposes (one in an earlier draft was dropped). Check with counsel
+    whether any later rule or notification applies. Source protection
+    rests on the safeguards in this record.
 
 Data Processors: None (SecureDrop is self-hosted; no third-party processors)
 

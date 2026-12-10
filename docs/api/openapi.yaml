@@ -209,6 +209,13 @@ paths:
         not be recorded again). The consent is noted in the audit log for the
         DPO to follow up.
 
+        **Tracking and targeted advertising:** for a child (stored as a MINOR,
+        sent with `is_minor: true`, or with a `verification_log_id`), a "yes"
+        for a purpose the policy marks `child_restricted` is refused with
+        `403`, even with a guardian's consent (DPDP s.9(3)); nothing is
+        recorded and the audit log notes `CHILD_RESTRICTED_REFUSED`. Send such
+        purposes as not granted.
+
         `erasure_request` returns `404` if the principal has no consent
         record with this fiduciary.
       operationId: consentOperation
@@ -1270,12 +1277,17 @@ components:
         active_policy_version: { type: string, description: "The policy's live version, with `reconsent_needed`." }
         reason:
           type: string
-          enum: [GUARDIAN_VERIFICATION_PENDING]
+          enum: [GUARDIAN_VERIFICATION_PENDING, RESTRICTED_FOR_CHILD, NOT_CONSENT_BASED]
           description: >-
-            Present when consent is recorded but must not be used yet: the
-            principal is a minor and the guardian's verification is pending
-            (DPDP s.9). Do not process. Such a refusal is not recorded as a
-            validation.
+            Why `consent_granted` is false although consent was recorded.
+            `GUARDIAN_VERIFICATION_PENDING`: the principal is a minor and the
+            guardian's verification is pending (DPDP s.9); do not process yet.
+            `RESTRICTED_FOR_CHILD`: the principal is a minor and the purpose is
+            `child_restricted` (tracking, behavioural monitoring or targeted
+            advertising, DPDP s.9(3)); never process it for this principal,
+            whatever was recorded. `NOT_CONSENT_BASED`: the purpose does not
+            rest on consent, so it is not gated on this call. A refusal is not
+            recorded as a validation.
       required: [success, consent_granted]
 
     WithdrawConsentRequest:

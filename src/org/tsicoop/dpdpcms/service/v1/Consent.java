@@ -15,6 +15,7 @@ import org.tsicoop.dpdpcms.util.ConsentMerge;
 import org.tsicoop.dpdpcms.util.ConsentPurposes;
 import org.tsicoop.dpdpcms.util.MinorConsentAudit;
 import org.tsicoop.dpdpcms.util.MinorGuard;
+import org.tsicoop.dpdpcms.util.ChildRestriction;
 import org.tsicoop.dpdpcms.util.PurposeLifecycleRules;
 import org.tsicoop.dpdpcms.util.WithdrawalImplications;
 import org.tsicoop.dpdpcms.util.PolicyVersion;
@@ -232,9 +233,22 @@ public class Consent implements Action {
                                 return;
                             }
                         }
+                        String storedAge = getStoredAgeCategory(fiduciaryId, userId);
+                        // DPDP s.9(3): a child is not tracked, monitored or targeted with ads, whatever the guardian says. A principal is a
+                        // child if stored as a MINOR, declared one now, or answered for by a guardian (verification_log_id).
+                        boolean child = Constants.AGE_MINOR.equalsIgnoreCase(storedAge) || Boolean.TRUE.equals(input.get("is_minor")) || verificationLogId != null;
+                        if (child) {
+                            List<String> restricted = ChildRestriction.grantedAmong(ChildRestriction.restricted(policy), dataPointConsents);
+                            if (!restricted.isEmpty()) {
+                                new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "CHILD_RESTRICTED_REFUSED",
+                                        "policy_id: " + policyId + ", purposes: " + String.join(", ", restricted));
+                                OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Consent not recorded: these purposes involve tracking, behavioural monitoring or targeted advertising, which may not be done to a child (DPDP Act s.9(3)), even with a guardian's consent: " + String.join(", ", restricted) + ". Send them as not granted.", req.getRequestURI());
+                                return;
+                            }
+                        }
                         // A minor's consent is accepted now; the guardian's verification may follow a few days later
                         // (record_parent_consent). Until it does the consent is noted in the audit log, and the Minor Consent Audit lists it.
-                        String minorProblem = MinorGuard.problem(getStoredAgeCategory(fiduciaryId, userId), hasVerifiedGuardianLog(verificationLogId, userId, fiduciaryId));
+                        String minorProblem = MinorGuard.problem(storedAge, hasVerifiedGuardianLog(verificationLogId, userId, fiduciaryId));
                         if (minorProblem != null) {
                             JSONObject warn = new JSONObject(); warn.put("problems", new JSONArray() {{ add(minorProblem); }}); warn.put("policy_id", policyId);
                             new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "CONSENT_CAPTURE_WARNING", warn.toJSONString());
@@ -622,7 +636,8 @@ public class Consent implements Action {
      * @throws SQLException
      */
     /** The purpose's type in the policy's active version, or in the version of the record if that no longer declares it. */
-    private static boolean isInformationOnly(Connection conn, UUID fiduciaryId, String policyId, String recordVersion, String purposeId) throws Exception {
+    /** The purpose as the policy in effect describes it: the live version, else the version of the record; null if neither has it. */
+    private static JSONObject purposeInEffect(Connection conn, UUID fiduciaryId, String policyId, String recordVersion, String purposeId) throws Exception {
         try (PreparedStatement p = conn.prepareStatement("SELECT policy_content::text FROM consent_policies WHERE id = ? AND fiduciary_id = ? " +
                 "AND (status = 'ACTIVE' OR version = ?) ORDER BY (status = 'ACTIVE') DESC, effective_date DESC")) {
             p.setString(1, policyId);
@@ -631,11 +646,11 @@ public class Consent implements Action {
             try (ResultSet r = p.executeQuery()) {
                 while (r.next()) {
                     JSONObject purpose = PolicyBlock.purpose(PolicyBlock.of((JSONObject) new JSONParser().parse(r.getString(1)), null), purposeId);
-                    if (purpose != null) return !LegalBasis.isConsent(purpose);
+                    if (purpose != null) return purpose;
                 }
             }
         }
-        return false;
+        return null;
     }
 
     private JSONObject validateConsent(String userId, String fiduciaryId, UUID appId, String requiredPurposeId) throws Exception {
@@ -706,12 +721,19 @@ public class Consent implements Action {
                             }
                         }
 
-                        // A child's consent counts for processing only once the guardian is verified (DPDP s.9).
+                        JSONObject inEffect = purposeInEffect(conn, UUID.fromString(fiduciaryId), capturedPolicyId, capturedPolicyVersion, requiredPurposeId);
+                        // A child's consent counts for processing only once the guardian is verified (DPDP s.9), and never for
+                        // tracking, behavioural monitoring or targeted advertising (s.9(3)), even if it was given before.
                         if (Boolean.TRUE.equals(granted)) {
                             try (PreparedStatement mp = conn.prepareStatement("SELECT age_category, verification_status FROM data_principal WHERE fiduciary_id = ? AND user_id = ?")) {
                                 mp.setObject(1, UUID.fromString(fiduciaryId)); mp.setString(2, userId);
                                 try (ResultSet mr = mp.executeQuery()) {
-                                    if (mr.next() && Constants.AGE_MINOR.equalsIgnoreCase(mr.getString(1)) && !"VERIFIED".equalsIgnoreCase(mr.getString(2))) {
+                                    boolean child = mr.next() && Constants.AGE_MINOR.equalsIgnoreCase(mr.getString(1));
+                                    if (child && ChildRestriction.isRestricted(inEffect)) {
+                                        granted = false;
+                                        result.put("reason", ChildRestriction.REASON);
+                                        result.put("message", "This principal is a child and this purpose involves tracking, behavioural monitoring or targeted advertising (DPDP Act s.9(3)). Do not process, whatever consent was recorded.");
+                                    } else if (child && !"VERIFIED".equalsIgnoreCase(mr.getString(2))) {
                                         granted = false;
                                         result.put("reason", "GUARDIAN_VERIFICATION_PENDING");
                                         result.put("message", "Consent is recorded, but this principal is a minor and the guardian's verification is pending. Do not process until it is verified.");
@@ -722,7 +744,7 @@ public class Consent implements Action {
                         }
 
                         // Processing that does not rest on consent must not be gated on it, whatever an earlier record says.
-                        if (isInformationOnly(conn, UUID.fromString(fiduciaryId), capturedPolicyId, capturedPolicyVersion, requiredPurposeId)) {
+                        if (inEffect != null && !LegalBasis.isConsent(inEffect)) {
                             granted = false;
                             result.put("reason", "NOT_CONSENT_BASED");
                             result.put("message", "This purpose does not rest on consent, so consent for it is never reported as granted.");

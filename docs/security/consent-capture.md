@@ -39,6 +39,10 @@ read it as such, so its values were left alone and the capture path went into th
   * `record_parent_consent` sets `VERIFIED`; from then on the same consent validates, with no need to record it again.
   * A MINOR's consent without a verified `verification_log_id` is also noted as a `CONSENT_CAPTURE_WARNING` and appears in the
     Minor Consent Audit (Principals page) until the consent is recorded again with the reference.
+  * Tracking, behavioural monitoring and targeted advertising (DPDP s.9(3)): for a child (stored MINOR, `is_minor: true`, or a
+    `verification_log_id`), a "yes" for a `child_restricted` purpose is refused with `403` and nothing is recorded (audit event
+    `CHILD_RESTRICTED_REFUSED`); `validate_consent` returns `reason: RESTRICTED_FOR_CHILD` for such a purpose, even for a "yes"
+    recorded before the principal was known to be a child. The wallet refuses it too; the widget takes no "yes" from a child at all.
   * What the CMS cannot know: a child your application never declares (`is_minor`) or verifies looks like an adult.
 * There is no setting for any of this: `CONSENT_CAPTURE_MODE` has been removed.
 

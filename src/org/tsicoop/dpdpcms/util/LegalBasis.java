@@ -16,6 +16,8 @@ public final class LegalBasis {
 
     public static final String FIELD = "legal_basis_type", CONSENT = "consent";
     public static final String CLAUSE = "legitimate_use_clause", JUSTIFICATION = "legitimate_use_justification";
+    /** Data the principal gave voluntarily: the one s.7 clause the right to erasure covers (DPDP s.12(1)). */
+    public static final String VOLUNTARILY_PROVIDED = "7(a)";
     public static final List<String> TYPES = List.of(CONSENT, "legitimate_use", "legal_obligation");
     /** The clauses of DPDP Act s.7, written as in the Act: 7(a) to 7(i). */
     public static final List<String> CLAUSES = List.of("7(a)", "7(b)", "7(c)", "7(d)", "7(e)", "7(f)", "7(g)", "7(h)", "7(i)");

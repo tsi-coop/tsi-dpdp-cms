@@ -43,6 +43,7 @@
         "description": "Analyzing your purchase patterns to suggest relevant products and send personalized festive offers.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": ["shopping_preferences", "browsing_history"],
         "recipients_or_third_parties": ["MoEngage", "GoogleAnalytics"],
         "retention_policy": "Until consent is withdrawn or 2 years of inactivity.",
@@ -134,6 +135,7 @@
         "description": "आपके खरीदारी के पैटर्न का विश्लेषण करके प्रासंगिक उत्पादों का सुझाव देना और व्यक्तिगत उत्सव प्रस्ताव भेजना।",
         "legal_basis": "सहमति (डीपीडीपी अधिनियम, धारा 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "खरीदारी की प्राथमिकताएं",
           "ब्राउज़िंग इतिहास"

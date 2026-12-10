@@ -2,7 +2,7 @@
 
 ### v0.6.2
 
-**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql`, `db/36_app_activation.sql`, `db/37_widget_integrations.sql` and `db/38_legal_basis_clause.sql` before you deploy
+**Upgrading.** Back up, stop the application and apply `db/29_personas.sql`, `db/30_retention_dates.sql`, `db/31_app_purposes.sql`, `db/32_ask_again.sql`, `db/33_widget.sql`, `db/34_visitor_transfer.sql`, `db/35_online_visitor.sql`, `db/36_app_activation.sql`, `db/37_widget_integrations.sql`, `db/38_legal_basis_clause.sql` and `db/39_child_restricted.sql` before you deploy
 ([steps](docs/guides/production-deployment-guide.md#upgrading-to-v062-from-v061)).
 
 **Scripts have moved:** `backup/` is now `scripts/`. Update cron or systemd entries to `scripts/backup.sh`, and move `backup/backup.env` to `scripts/backup.env`.
@@ -41,6 +41,18 @@ Purposes processed without consent now say which clause of s.7 they rely on and 
 - **RoPA registry:** shows the clause next to the legal basis and the justification in the details, flags a non-consent activity with no justification, and has a **Not consent (s.7 register)** filter. The CSV export adds "S.7 Clause" and "Basis Justification" columns and follows the legal-basis filter, so the filtered export is the register. The PDF export shows the clause and justification.
 - **Audit:** when a version goes live, one `LEGAL_BASIS_CHANGED` event is written for each purpose whose type or clause differs from the version it replaces.
 - **Upload:** warnings returned when a policy is uploaded (legal basis and persona) are now shown; before, they were dropped.
+
+**Erasure covers data given voluntarily (DPDP Act s.12(1))**
+
+- An erasure request now also raises purge requests for purposes resting on `legitimate_use_clause` `7(a)` (data the principal gave voluntarily), for the Apps linked to them. Before, it covered only consented purposes. Other s.7 clauses are unchanged. A purge request is a request: an App that must keep the data (still needed, or kept by law) reports it as usual, and the DPO can place a legal hold.
+
+**No tracking or targeted advertising for children (DPDP Act s.9(3))**
+
+- **Upgrading:** `db/39_child_restricted.sql` adds `ropa_entries.child_restricted` (default false; safe to run again).
+- **Policy JSON:** a purpose may be marked `"child_restricted": true`: it involves tracking, behavioural monitoring or targeted advertising. Missing means false, so nothing changes until a DPO marks a purpose in a new version. A marked purpose must rest on consent and be marked the same in every language, or the version cannot be sent for review; marking a mandatory purpose gives a warning (a child could then never use the service).
+- **Consent:** for a child (stored as a minor, sent with `is_minor: true`, or with a `verification_log_id`), `record_consent` and the wallet refuse a "yes" for a marked purpose, even with a guardian's consent, and audit `CHILD_RESTRICTED_REFUSED`. `validate_consent` answers `consent_granted: false` with `reason: RESTRICTED_FOR_CHILD` for a child, even for a "yes" recorded earlier. Adults are unaffected. No extra database read on `validate_consent`.
+- **RoPA registry:** a "Not for children" flag, a "Restricted for children" filter, and a "Restricted For Children" column in the CSV.
+- **Not yet:** the exemptions the Rules make from s.9(3); the CMS does not verify age, and protects only children the application declares.
 
 **Policies and asking again**
 - **Legal basis type:** a purpose may carry `legal_basis_type` (`consent`, `legitimate_use` or `legal_obligation`; missing means consent), the same in every language. A purpose not based on consent is shown for information, `validate_consent` returns `consent_granted: false` with `reason: NOT_CONSENT_BASED` for it, and linked Apps and the wallet cannot record a choice for it. Existing policies behave as before until the field is added.

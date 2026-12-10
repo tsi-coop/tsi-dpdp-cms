@@ -484,6 +484,7 @@ public class Policy implements Action {
 
     private static List<String> policyAdditionProblems(JSONObject policyContent) {
         List<String> problems = new java.util.ArrayList<>(LegalBasis.problems(policyContent));
+        problems.addAll(org.tsicoop.dpdpcms.util.ChildRestriction.problems(policyContent));
         problems.addAll(WidgetLabels.problems(policyContent));
         return problems;
     }
@@ -543,10 +544,11 @@ public class Policy implements Action {
         OutputProcessor.send(res, added ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK, out);
     }
 
-    /** Warnings that do not stop a draft: persona overlaps, and purposes resting on s.7 that do not say why. */
+    /** Warnings that do not stop a draft: persona overlaps, purposes resting on s.7 that do not say why, and child-restricted purposes marked mandatory. */
     private void addDraftWarnings(JSONObject output, UUID fiduciaryId, JSONObject policyContent) throws SQLException {
         List<String> warnings = new java.util.ArrayList<>(PersonaStore.draftWarnings(fiduciaryId, policyContent));
         warnings.addAll(LegalBasis.warnings(policyContent));
+        warnings.addAll(org.tsicoop.dpdpcms.util.ChildRestriction.warnings(policyContent));
         if (warnings.isEmpty()) return;
         JSONArray list = new JSONArray();
         list.addAll(warnings);

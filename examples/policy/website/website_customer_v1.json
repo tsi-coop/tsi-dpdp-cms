@@ -54,6 +54,7 @@
         "description": "Advertising cookies and pixels that measure how our ads perform and show you relevant ads on other platforms.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "cookie_identifiers",
           "ad_interaction",
@@ -76,6 +77,7 @@
         "description": "Using what you view while signed in to suggest things you may like.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "account_details",
           "pages_visited"

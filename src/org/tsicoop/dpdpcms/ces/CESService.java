@@ -10,6 +10,7 @@ import org.tsicoop.dpdpcms.service.v1.App;
 import org.tsicoop.dpdpcms.service.v1.Audit;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.util.ExpiryDates;
+import org.tsicoop.dpdpcms.util.LegalBasis;
 import org.tsicoop.dpdpcms.util.PrincipalLock;
 import org.tsicoop.dpdpcms.util.PolicyBlock;
 import org.tsicoop.dpdpcms.util.RetentionDue;
@@ -184,15 +185,19 @@ public class CESService {
 
 
     private void handleErasure(JSONObject recent, String principalId, String fiduciaryId, Timestamp newCESRun) throws Exception{
-        JSONObject consent = null;
         String purposeId = null;
         JSONArray consents = (JSONArray) recent.get("consents");
         System.out.println("[CES DEBUG] handleErasure: principal=" + principalId + " fiduciary=" + fiduciaryId
                 + " consentCount=" + consents.size() + " consents=" + consents.toJSONString());
-        Iterator<JSONObject> consentIt = consents.iterator();
-        while(consentIt.hasNext()){
-            consent = (JSONObject) consentIt.next();
-            purposeId = (String) consent.get("data_point_id");
+        // The purposes the principal consented to, and those resting on data they gave voluntarily (s.7(a)): DPDP s.12(1)
+        // gives the right to erasure for both. Such a purpose is never in the record, as it takes no choice. A purge
+        // request is only a request: data still needed for the purpose or kept by law is confirmed or held, not deleted.
+        List<String> purposeIds = new ArrayList<>();
+        for (Object o : consents) purposeIds.add((String) ((JSONObject) o).get("data_point_id"));
+        for (String id : voluntarilyProvided(recent, UUID.fromString(fiduciaryId))) if (!purposeIds.contains(id)) purposeIds.add(id);
+        Iterator<String> purposeIt = purposeIds.iterator();
+        while(purposeIt.hasNext()){
+            purposeId = purposeIt.next();
             // An explicit erasure request must be enforced immediately for every purpose the
             // principal had consented to -- it must not wait for consent_expiry/retention to
             // lapse (that gating belongs to handleRetentionPurge).
@@ -238,6 +243,33 @@ public class CESService {
                 new Audit().logEventAsync(principalId, UUID.fromString(fiduciaryId), "SYSTEM", null , "PURGE_INITIATION", auditContext.toJSONString());
             }
         }
+    }
+
+    /** The purposes of the record's policy version that rest on s.7(a), data the principal gave voluntarily. */
+    private List<String> voluntarilyProvided(JSONObject recent, UUID fiduciaryId) throws SQLException {
+        List<String> out = new ArrayList<>();
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            try (PreparedStatement p = conn.prepareStatement("SELECT policy_content::text FROM consent_policies WHERE id = ? AND version = ? AND fiduciary_id = ?")) {
+                p.setString(1, (String) recent.get("policy_id"));
+                p.setString(2, (String) recent.get("policy_version"));
+                p.setObject(3, fiduciaryId);
+                try (ResultSet r = p.executeQuery()) {
+                    if (!r.next()) return out;
+                    JSONObject block = PolicyBlock.of((JSONObject) new JSONParser().parse(r.getString(1)), null);
+                    for (String id : PolicyBlock.purposeIds(block)) {
+                        if (LegalBasis.VOLUNTARILY_PROVIDED.equals(LegalBasis.clause(PolicyBlock.purpose(block, id)))) out.add(id);
+                    }
+                } catch (ParseException e) {
+                    System.err.println("[CES] unreadable content of policy " + recent.get("policy_id") + ": " + e);
+                }
+            }
+        } finally {
+            pool.cleanup(null, null, conn);
+        }
+        return out;
     }
 
     private List<JSONObject> getAppIdsByPurpose(String userId, String fiduciaryId, String purposeId) throws SQLException {

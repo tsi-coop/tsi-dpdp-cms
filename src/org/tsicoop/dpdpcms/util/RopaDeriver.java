@@ -101,23 +101,24 @@ public class RopaDeriver {
                         filteredProcessors, filteredCrossBorder, retentionDays, retentionStartEvent);
                 if (lastId != null) snapshotInitialHistory(lastId);
             }
-            if (lastId != null) setBasisDetails(lastId, LegalBasis.clause(purpose), LegalBasis.justification(purpose));
+            if (lastId != null) setBasisDetails(lastId, LegalBasis.clause(purpose), LegalBasis.justification(purpose), ChildRestriction.isRestricted(purpose));
         }
         return lastId;
     }
 
     // --- Upsert helpers ---
 
-    /** The s.7 clause and justification of the purpose, both null for a consent purpose. */
-    private static void setBasisDetails(UUID entryId, String clause, String justification) throws SQLException {
+    /** The s.7 clause and justification of the purpose (both null for a consent purpose), and whether it is restricted for children. */
+    private static void setBasisDetails(UUID entryId, String clause, String justification, boolean childRestricted) throws SQLException {
         PoolDB pool = new PoolDB();
         Connection conn = null; PreparedStatement pstmt = null;
         try {
             conn = pool.getConnection();
-            pstmt = conn.prepareStatement("UPDATE ropa_entries SET s7_clause = ?, basis_justification = ? WHERE id = ?");
+            pstmt = conn.prepareStatement("UPDATE ropa_entries SET s7_clause = ?, basis_justification = ?, child_restricted = ? WHERE id = ?");
             pstmt.setString(1, clause);
             pstmt.setString(2, justification);
-            pstmt.setObject(3, entryId);
+            pstmt.setBoolean(3, childRestricted);
+            pstmt.setObject(4, entryId);
             pstmt.executeUpdate();
         } finally {
             pool.cleanup(null, pstmt, conn);

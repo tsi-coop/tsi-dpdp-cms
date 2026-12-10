@@ -74,7 +74,6 @@ evidence, or be unable to run it safely.
 
 **⚠ Gaps**
 
-- 🔴 **Baseline**: No flag or block for tracking, behavioural monitoring or targeted advertising aimed at children
 - 🔴 **Baseline**: The policy schema does not require the withdrawal route or complaint-to-Board statement
 - 🔴 **Baseline** (check): Whether principals are shown the DPO contact is not confirmed
 - 🔴 **Baseline** (decide): The open-ended consent and quarterly purpose review decisions (DD-01, DD-05) are not taken
@@ -122,13 +121,16 @@ evidence, or be unable to run it safely.
 
 - Declare a principal as a minor and record the guardian verification and its reference
 - Refuse validation of a minor's consent until the guardian is verified
+- Mark a purpose `child_restricted` (tracking, behavioural monitoring or targeted advertising, DPDP s.9(3)): a child's
+  "yes" for it is refused and audited, `validate_consent` answers `RESTRICTED_FOR_CHILD` for a child, and the RoPA shows
+  and filters "Not for children"
 - Review the Minor Consent Audit (OK, missing reference, reference mismatch) and export it
 
 **⚠ Gaps**
 
 - ⚪ **Out of scope**: The CMS does not verify age or guardian identity (a DigiLocker / API Setu integration is on the roadmap)
 - 🔴 **Baseline**: guardians of persons with disabilities are not modelled
-- 🔵 **Later**: the Rule exemptions for children's data are not modelled
+- 🔵 **Later**: the Rule exemptions for children's data are not modelled, including those from the s.9(3) restriction
 - 🔴 **Baseline**: Guardian `proof_metadata` is copied into the append-only audit log, where it cannot be erased
 
 ## Data Principal Rights & Grievances
@@ -155,7 +157,8 @@ evidence, or be unable to run it safely.
 **Stakeholders:** DPO; Operator; Data Processors
 
 - Raise purge requests on erasure, withdrawal, purpose closure or retention expiry, and remind the
-  principal before a retention-driven erasure
+  principal before a retention-driven erasure. An erasure also covers purposes resting on data the
+  principal gave voluntarily (s.7(a)), as DPDP s.12(1) does
 - Assign purges; processors report progress and confirm only their own app's purges
 - Record who confirmed a purge and the processor's claimed record count, and optionally flag overdue ones
 - Let a processor report a legal obligation to keep data
@@ -272,7 +275,7 @@ Cross-cutting items that do not belong to one feature area.
   per version, ask everyone again). Asking principals again, and enforcement, are the fiduciary's. Not built: a DPO
   count of principals on older versions
 - Retention-policy editor with an audit-log floor (P1, after D1)
-- Children's tracking and targeted-advertising flag; guardians of persons with disabilities
+- Guardians of persons with disabilities
 - Localised alerts
 - Structured breach fields and separate Board milestones
 - Database-enforced immutability of consent records

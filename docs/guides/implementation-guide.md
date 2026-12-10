@@ -251,6 +251,8 @@ LEGAL BASIS BY PURPOSE
 
 Approved versions are not checked again: a purpose with no type there still rests on consent, until the next version sets it.
 
+**Children: no tracking or targeted advertising (s.9(3)).** While deciding the basis, also mark every purpose that tracks, behaviourally monitors or targets advertising with `"child_restricted": true`, in every language, and note it in the blueprint (`Children : NOT FOR CHILDREN`). Such a purpose must rest on consent; avoid marking a mandatory one, since a child could then never use the service. For a child the CMS then refuses a "yes" for it, even with a guardian's consent, `validate_consent` answers `RESTRICTED_FOR_CHILD`, and the RoPA shows "Not for children". The CMS protects only children your applications declare (`is_minor` or a guardian verification). The exemptions the Rules make from s.9(3) are not modelled yet.
+
 ---
 
 ## 3. Technical Mapping & JSON Compilation

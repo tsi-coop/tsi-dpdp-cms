@@ -52,6 +52,10 @@ Your application runs the DigiLocker flow itself. Once the guardian has been ver
 - **`proof_metadata`:** the outcome and when it happened, nothing more. Keep Aadhaar numbers and document contents out of it.
 - **The rest of the flow is the same:** `link_user` with `MINOR`, then `record_consent` with the `verification_log_id`.
 
+## Tracking and targeted advertising are never for a child
+
+DPDP Act s.9(3) bars tracking, behavioural monitoring and targeted advertising directed at children, and a guardian's consent does not lift it. The DPO marks such purposes in the policy with `"child_restricted": true` (they must rest on consent). For a child, `record_consent` refuses a "yes" for them with `403` (audit event `CHILD_RESTRICTED_REFUSED`), and `validate_consent` answers `reason: RESTRICTED_FOR_CHILD`, even for a "yes" given before the principal was known to be a child. Leave these purposes off the child's consent screen, or send them as not granted. The exemptions that the Rules make from s.9(3) are not modelled yet.
+
 ## 2. The flow in your application
 
 Three calls for a child. The guardian's verification can take days, so the order is flexible: you may record the child's consent first (`record_consent` with `is_minor: true`, without the reference) and complete the guardian steps when they arrive. Until `record_parent_consent` verifies the guardian, `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING`, so a processing check that follows the guide cannot use the consent. Once verified, the same consent validates with no further call. For a complete audit trail, record consent again with the `verification_log_id` (name any one purpose; the child's other choices stand): until then the consent shows as "Missing reference". The usual order is:

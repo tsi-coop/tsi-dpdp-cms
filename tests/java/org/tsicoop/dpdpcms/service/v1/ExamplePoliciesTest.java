@@ -3,6 +3,7 @@ package org.tsicoop.dpdpcms.service.v1;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.junit.jupiter.api.Test;
+import org.tsicoop.dpdpcms.util.ChildRestriction;
 import org.tsicoop.dpdpcms.util.LegalBasis;
 
 import java.nio.charset.StandardCharsets;
@@ -24,7 +25,7 @@ class ExamplePoliciesTest {
     }
 
     @Test
-    void everyExamplePolicyCanBeSentForReviewAndSaysWhyForEachS7Purpose() throws Exception {
+    void everyExamplePolicyCanBeSentForReviewWithNoWarnings() throws Exception {
         List<Path> files = examples();
         assertFalse(files.isEmpty(), "no example policies found");
         List<String> failures = new ArrayList<>();
@@ -32,7 +33,8 @@ class ExamplePoliciesTest {
             JSONObject content = (JSONObject) new JSONParser().parse(Files.readString(f, StandardCharsets.UTF_8));
             JSONObject result = Policy.validatePolicyContent(content);
             if (!(Boolean) result.get("isValid")) failures.add(f + ": " + result.get("errors"));
-            List<String> warnings = LegalBasis.warnings(content);
+            List<String> warnings = new ArrayList<>(LegalBasis.warnings(content));
+            warnings.addAll(ChildRestriction.warnings(content));
             if (!warnings.isEmpty()) failures.add(f + ": " + warnings);
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));

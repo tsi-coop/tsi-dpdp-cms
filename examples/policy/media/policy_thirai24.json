@@ -37,6 +37,7 @@
         "description": "To curate your news feed and video playlist based on your viewing history, language preference, and geographic region. Includes serving regional editions (Tamil Nadu, Andhra Pradesh/Telangana, National).",
         "legal_basis": "Consent (DPDP Act, Section 6) — toggleable in Settings → Privacy → Personalised Feed",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -131,6 +132,7 @@
         "description": "To display relevant advertisements based on your content interests and approximate location, keeping Thirai24 free. Only pseudonymous segment IDs are shared with ad partners — no raw PII. Sensitive inferred data (political signals) is never used for ad targeting.",
         "legal_basis": "Consent (DPDP Act, Section 6) — via Consent Management Platform on first launch; withdrawable in Settings → Privacy → Personalised Ads",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -586,6 +588,7 @@
         "description": "உங்கள் பார்வை வரலாறு, மொழி விருப்பம் மற்றும் புவியியல் பகுதியின் அடிப்படையில் செய்தி ஊட்டம் மற்றும் வீடியோ பட்டியலை தனிப்பயனாக்க (தமிழ்நாடு, ஆந்திரா/தெலங்கானா, தேசிய பதிப்புகள் உட்பட).",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6) — அமைப்புகள் → தனியுரிமை → தனிப்பயன் ஊட்டம் இல் மாற்றலாம்",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -680,6 +683,7 @@
         "description": "திரை24 இலவசமாக இருக்க உங்கள் உள்ளடக்க ஆர்வங்கள் மற்றும் தோராயமான இடத்தின் அடிப்படையில் பொருத்தமான விளம்பரங்களை காட்ட. விளம்பர நிறுவனங்களுடன் மட்டுமே போலி பெயர் பகுதி ஐடிகள் பகிரப்படும் — நேரடி தனிப்பட்ட தகவல் இல்லை.",
         "legal_basis": "ஒப்புதல் (DPDP சட்டம், பிரிவு 6) — முதல் தொடக்கத்தில் ஒப்புதல் நிர்வாக தளம் மூலம்",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -955,6 +959,7 @@
         "description": "आपके देखने के इतिहास, भाषा प्राथमिकता और भौगोलिक क्षेत्र के आधार पर समाचार फ़ीड और वीडियो प्लेलिस्ट को वैयक्तिकृत करना।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6) — सेटिंग्स → गोपनीयता → वैयक्तिकृत फ़ीड में बदला जा सकता है",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -1049,6 +1054,7 @@
         "description": "थिरै24 को मुफ़्त रखने के लिए आपकी सामग्री रुचियों के आधार पर प्रासंगिक विज्ञापन दिखाना। विज्ञापन भागीदारों के साथ केवल छद्म नाम वाले सेगमेंट ID साझा किए जाते हैं — कोई कच्चा PII नहीं।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6) — पहली लॉन्च पर CMP के माध्यम से",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",
@@ -1318,6 +1324,7 @@
         "description": "మీ వీక్షణ చరిత్ర, భాషా ప్రాధాన్యత మరియు భౌగోళిక ప్రాంతం ఆధారంగా వార్తల ఫీడ్ మరియు వీడియో ప్లేలిస్ట్‌ను వ్యక్తిగతీకరించడానికి.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6) — సెట్టింగ్‌లు → గోపనీయత → వ్యక్తిగతీకరించిన ఫీడ్‌లో మార్చవచ్చు",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "video_watch_history",
           "article_read_history",
@@ -1412,6 +1419,7 @@
         "description": "థిరై24ని ఉచితంగా ఉంచడానికి మీ కంటెంట్ ఆసక్తులు మరియు అంచనా స్థానం ఆధారంగా సంబంధిత ప్రకటనలు చూపించడానికి. ప్రకటనదారులతో కేవలం సూడోనిమస్ సెగ్మెంట్ IDలు మాత్రమే పంచుకోబడతాయి.",
         "legal_basis": "సమ్మతి (DPDP చట్టం, సెక్షన్ 6) — మొదటి లాంచ్‌లో CMP ద్వారా",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "advertising_id",
           "ad_interaction",

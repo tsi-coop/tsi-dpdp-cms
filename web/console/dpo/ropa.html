@@ -162,6 +162,10 @@
                 <option value="vital_interest">Vital Interest</option>
                 <option value="legitimate_use">Legitimate Use</option>
             </select>
+            <select id="child-filter" onchange="loadEntries()" class="field-input max-w-[220px]" aria-label="Children">
+                <option value="">All purposes</option>
+                <option value="yes">Restricted for children (s.9(3))</option>
+            </select>
         </div>
 
         <div class="overflow-x-auto">
@@ -667,7 +671,7 @@
             const res = await fetch(API, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
-                body: JSON.stringify({ _func: 'list_entries', fiduciary_id: FIDUCIARY_ID, status, legal_basis: basis, limit: 50 })
+                body: JSON.stringify({ _func: 'list_entries', fiduciary_id: FIDUCIARY_ID, status, legal_basis: basis, child_restricted: document.getElementById('child-filter').value === 'yes', limit: 50 })
             });
             if (res.status === 401) { handleLogout(); return; }
             const data = await res.json();
@@ -779,7 +783,8 @@
     function basisCell(e) {
         const nonConsent = e.legal_basis && e.legal_basis !== 'consent';
         const missing = nonConsent && !e.basis_justification;
-        return esc(basisLabel(e)) + (missing ? '<div class="text-[10px] font-bold text-amber-700 mt-0.5" title="The policy gives no legitimate_use_justification for this purpose">NO JUSTIFICATION</div>' : '');
+        return esc(basisLabel(e)) + (missing ? '<div class="text-[10px] font-bold text-amber-700 mt-0.5" title="The policy gives no legitimate_use_justification for this purpose">NO JUSTIFICATION</div>' : '')
+            + (e.child_restricted ? '<div class="text-[10px] font-bold text-rose-700 mt-0.5" title="Tracking, behavioural monitoring or targeted advertising: never for a child (DPDP Act s.9(3))">NOT FOR CHILDREN</div>' : '');
     }
 
     function parseArr(val) {
@@ -809,7 +814,7 @@
             vab.onclick = async () => { const ok = await approveEntry(e.id, e.activity_name); if (ok) closeViewModal(); };
             document.getElementById('view-modal-title').textContent   = e.activity_name || 'Entry';
             document.getElementById('view-modal-subtitle').textContent = `ID: ${e.id} • Status: ${e.status} • v${e.version}`;
-            document.getElementById('v-legal-basis').textContent   = basisLabel(e);
+            document.getElementById('v-legal-basis').textContent   = basisLabel(e) + (e.child_restricted ? ' · not for children (s.9(3))' : '');
             const nonConsent = e.legal_basis && e.legal_basis !== 'consent';
             document.getElementById('v-justification-wrap').classList.toggle('hidden', !nonConsent);
             document.getElementById('v-justification').textContent  = e.basis_justification || 'Not given in the policy (legitimate_use_justification).';
@@ -902,7 +907,7 @@
         const res = await fetch(API, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
-            body: JSON.stringify({ _func: 'export_ropa', fiduciary_id: FIDUCIARY_ID, legal_basis: document.getElementById('basis-filter').value })
+            body: JSON.stringify({ _func: 'export_ropa', fiduciary_id: FIDUCIARY_ID, legal_basis: document.getElementById('basis-filter').value, child_restricted: document.getElementById('child-filter').value === 'yes' })
         });
         if (!res.ok) { alert('Export failed.'); return; }
         const blob = await res.blob();
@@ -994,7 +999,7 @@
                   <div class="entry-title">${e.activity_name}</div>
                   <div style="font-size:0.78rem;color:#64748b;margin-top:3px">v${e.version} &nbsp;·&nbsp; DPO: ${e.dpo_id||'-'}</div>
                 </div>
-                <div><span class="badge badge-active">ACTIVE</span> &nbsp;<span class="badge badge-consent">${esc(basisLabel(e).toUpperCase())}</span></div>
+                <div><span class="badge badge-active">ACTIVE</span> &nbsp;<span class="badge badge-consent">${esc(basisLabel(e).toUpperCase())}</span>${e.child_restricted ? ' &nbsp;<span class="badge" style="background:#ffe4e6;color:#9f1239">NOT FOR CHILDREN</span>' : ''}</div>
               </div>
 
               <div class="section-title">Purpose</div>

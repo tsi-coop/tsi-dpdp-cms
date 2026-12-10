@@ -42,7 +42,9 @@ class ConsentCaptureDbTest {
         sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", key, new PasswordHasher().hashPassword(SECRET), fid, app);
         policyId = "pol-" + UUID.randomUUID().toString().substring(0, 8);
         String purpose = "{\"id\":\"%s\",\"retention_start_event\":\"COLLECTION\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\"}";
-        String content = "{\"en\":{\"data_processing_purposes\":[" + String.format(purpose, "p1") + "," + String.format(purpose, "p2") + "]}}";
+        // p3 involves tracking or targeted advertising: never for a child (DPDP s.9(3))
+        String ads = "{\"id\":\"p3\",\"legal_basis_type\":\"consent\",\"child_restricted\":true,\"retention_start_event\":\"COLLECTION\",\"retention_duration_value\":1,\"retention_duration_unit\":\"YEARS\"}";
+        String content = "{\"en\":{\"data_processing_purposes\":[" + String.format(purpose, "p1") + "," + String.format(purpose, "p2") + "," + ads + "]}}";
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW() - interval '1 day', 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", policyId, fid, content);
     }
 
@@ -293,5 +295,32 @@ class ConsentCaptureDbTest {
         assertEquals("ADULT", scalar("SELECT age_category FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", adult, fid), "a declared MINOR is ignored too");
         assertNull(scalar("SELECT guardian_id FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", adult, fid));
         assertEquals(1, auditCount("LINK_USER_DECLARED_FIELDS_IGNORED", adult));
+    }
+
+    // ---- tracking, behavioural monitoring and targeted advertising (s.9(3)) ----
+    @Test
+    void aChildIsNeverGivenARestrictedPurposeEvenWithAVerifiedGuardian() throws Exception {
+        String child = user();
+        String log = parentalLog(child, "guardian-ads");
+        Call k = record(child, choices("p1", true, "p3", true), "verification_log_id", log);
+        assertEquals(403, k.status, k.out.toString());
+        assertTrue(k.out.toString().contains("p3"), k.out.toString());
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM consent_records WHERE user_id = ?", child), "nothing recorded");
+        assertEquals(1, auditCount("CHILD_RESTRICTED_REFUSED", child));
+        assertEquals(201, record(child, choices("p1", true, "p3", false), "verification_log_id", log).status, "a no is fine");
+        Call declared = record(user(), choices("p3", true), "is_minor", Boolean.TRUE);
+        assertEquals(403, declared.status, "a child declared by the application, too");
+    }
+
+    @Test
+    void anAdultIsUnaffectedButAChildIsRefusedAtValidationEvenForAnEarlierYes() throws Exception {
+        String u = user();
+        assertEquals(201, record(u, choices("p1", true, "p3", true)).status);
+        assertEquals(Boolean.TRUE, validate(u, "p3").json().get("consent_granted"), "an adult may be given it");
+        parentalLog(u, "guardian-late"); // now known to be a child
+        Call v = validate(u, "p3");
+        assertEquals(Boolean.FALSE, v.json().get("consent_granted"), v.out.toString());
+        assertEquals("RESTRICTED_FOR_CHILD", v.json().get("reason"));
+        assertEquals(Boolean.TRUE, validate(u, "p1").json().get("consent_granted"), "other purposes still count");
     }
 }

@@ -96,6 +96,7 @@
         "description": "Advertising cookies and pixels that measure how our ads perform and show you relevant ads on other platforms.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "cookie_identifiers",
           "ad_interaction",
@@ -355,6 +356,7 @@
         "description": "विज्ञापन कुकीज़ और पिक्सेल जो हमारे विज्ञापनों का प्रदर्शन मापते हैं और अन्य प्लेटफ़ॉर्म पर प्रासंगिक विज्ञापन दिखाते हैं।",
         "legal_basis": "सहमति (DPDP अधिनियम, धारा 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "कुकी पहचानकर्ता",
           "विज्ञापन सहभागिता",

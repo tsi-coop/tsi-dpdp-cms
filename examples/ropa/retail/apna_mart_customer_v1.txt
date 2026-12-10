@@ -43,6 +43,8 @@ LEGAL BASIS BY PURPOSE
 
   purpose_personalized_offers
     Basis         : CONSENT
+    Children      : NOT FOR CHILDREN (s.9(3): tracking, behavioural
+                    monitoring or targeted advertising)
 
   Counsel review : [NAME, DATE]
 

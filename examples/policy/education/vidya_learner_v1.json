@@ -43,6 +43,7 @@
         "description": "Using your past learning behavior to suggest relevant supplementary materials and advanced courses.",
         "legal_basis": "Consent (DPDP Act, Section 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": ["search_history", "interest_tags", "learning_patterns"],
         "recipients_or_third_parties": [],
         "retention_policy": "Until consent is withdrawn or 2 years of inactivity.",
@@ -171,6 +172,7 @@
         "description": "प्रासंगिक पूरक सामग्री और उन्नत पाठ्यक्रमों का सुझाव देने के लिए आपके पिछले सीखने के व्यवहार का उपयोग करना।",
         "legal_basis": "सहमति (डीपीडीपी अधिनियम, धारा 6(1)(a))",
         "legal_basis_type": "consent",
+        "child_restricted": true,
         "data_categories_involved": [
           "खोज इतिहास",
           "रुचि टैग",

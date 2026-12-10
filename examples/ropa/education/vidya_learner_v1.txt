@@ -43,6 +43,8 @@ LEGAL BASIS BY PURPOSE
 
   purpose_ai_recommendations
     Basis         : CONSENT
+    Children      : NOT FOR CHILDREN (s.9(3): tracking, behavioural
+                    monitoring or targeted advertising)
 
   purpose_scholarship_alerts
     Basis         : CONSENT

@@ -385,7 +385,8 @@ mvn test
   and justification, "ask everyone again" through activation, what `get_active_consent` says needs an answer, non-consent
   purposes in `validate_consent` and the wallet) needs the same database variables, `db/32` and `db/38`.
 - `ExamplePoliciesTest` checks that every policy under `examples/policy` passes the checks a new version meets on upload,
-  with no legal-basis warnings. It needs no database.
+  with no warnings. It needs no database. `ChildRestrictionTest` covers the `child_restricted` rules, and
+  `ConsentCaptureDbTest` the refusals for a child (it needs `db/39`, like every test that derives a RoPA).
 - `WidgetDbTest` (widget set-up and activation, what the public widget API takes and refuses, withdrawals, retries,
   concurrent saves, limits, children,
   anonymous visitor retention, the preview and dashboard counts) needs the same database variables
