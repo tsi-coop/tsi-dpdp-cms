@@ -289,7 +289,14 @@
         if (p.retention_policy) h += '<li><strong>Retention:</strong> ' + esc(p.retention_policy) + '</li>';
         h += '</ul>';
       });
+      if (c.data_principal_rights_summary) h += '<h2>Your rights</h2><p>' + esc(c.data_principal_rights_summary) + '</p>';
+      // How to withdraw, how to complain to the Board, and whom to contact (DPDP s.5(1), s.8(9); Rules r.3(c), r.9).
+      if (c.withdrawal_info) h += '<p>' + esc(c.withdrawal_info) + '</p>';
+      var url = c.links && c.links.withdraw_consent_url;
+      if (url && /^https?:\/\//i.test(url)) h += '<p><a href="' + esc(url) + '">' + esc(url) + '</a></p>';
       h += '<p><a href="#" data-dpdp-open>Change or withdraw your consent</a></p>';
+      if (c.board_complaint_info) h += '<p>' + esc(c.board_complaint_info) + '</p>';
+      if (c.grievance_redressal_info) h += '<h2>Contact</h2><p>' + esc(c.grievance_redressal_info) + '</p>';
       el.innerHTML = h;
     }
     if (state.content) draw(); else ready.then(draw);

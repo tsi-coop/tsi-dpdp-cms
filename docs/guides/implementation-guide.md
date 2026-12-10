@@ -406,13 +406,18 @@ The engineers turn the DPO's text blueprint into a JSON file. It has strict data
 }
 ```
 
-> What the notice must say (DPDP s.5(1), Rules r.3(c)). Each language block needs three things:
+> What the notice must say (DPDP s.5(1), s.8(9), Rules r.3(c) and r.9). Each language block needs four things:
 >
 > - `withdrawal_info`: how to withdraw consent, as easily as it was given;
 > - `links.withdraw_consent_url`: the page where it is done, such as your App's settings, the CMS rights dashboard, or the website's preference centre. The same address in every language;
-> - `board_complaint_info`: that the person may complain to the Data Protection Board, and how.
+> - `board_complaint_info`: that the person may complain to the Data Protection Board, and how;
+> - `grievance_redressal_info`: the business contact of your DPO, or of the person who answers questions about personal data. Give an email address or a phone number. Without one, the upload shows a warning.
 >
-> A draft without them is saved with a warning. The version cannot be sent for review until every language has all three. Versions approved earlier are not checked again. The CMS checks that the texts are there, not that they are true. The link must work, and withdrawing must really be as easy as consenting. The widget shows both. The rights dashboard shows the Board statement on its grievance tab. Your own screens should show both wherever you ask for consent.
+> A draft without them is saved with a warning. The version cannot be sent for review until every language has all four. Versions approved earlier are not checked again. The CMS checks that the texts are there, not that they are true. The link must work, and withdrawing must really be as easy as consenting.
+>
+> Where they are shown. The widget shows all of them. The rights dashboard shows the DPO contact on its Grievances and My Rights tabs, and the Board statement on Grievances. Replies to grievances and rights requests carry the contact as `dpo_contact`. Your own screens should show the texts wherever you ask for consent.
+>
+> Notifications. The CMS does not add the DPO contact to notification texts. Each reply to a person who uses their rights must give it, so add it yourself. Go to Settings -> Notification Messages and put the contact in each grievance and rights request message.
 
 > About the legal basis fields. `legal_basis_type` drives what the CMS does. `legal_basis` is only the text people read. Every purpose of a new version needs a type. A `legitimate_use` or `legal_obligation` purpose also needs its `legitimate_use_clause`, one of `7(a)` to `7(i)`. Without these, the version cannot be sent for review. `legitimate_use_justification` is strongly expected; without it, the upload shows a warning. Credit scoring and loan servicing are consent purposes marked mandatory for the service. The DPDP Act has no contractual-necessity ground, and s.7(b) is about the State. See [Legal basis for each purpose](#step-3-legal-basis-for-each-purpose-consent-or-s7). The bases in this guide and in `examples/` have not been legally reviewed.
 

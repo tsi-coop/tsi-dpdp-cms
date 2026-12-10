@@ -900,6 +900,7 @@
                 <button class="btn-primary" onclick="openRightsForm('ACCESS')">Request a copy of my data</button>
                 <button class="btn-primary" onclick="openRightsForm('CORRECTION')">Request a correction</button>
             </div>
+            ${dpoContactNote()}
             <div id="rights-form-container" style="display:none;">
                 <div class="grievance-form">
                     <h3 id="rights-form-title" style="margin:0 0 6px;font-size:0.875rem;font-weight:700;color:#1e293b;"></h3>
@@ -1061,6 +1062,14 @@
             <div style="margin-top:4px;color:#64748b;">Raise your complaint here first: the Board normally hears it once this process is complete.</div></div>`;
     }
 
+    /** The DPO's contact, as the policy gives it (DPDP s.8(9), Rule 9). */
+    function dpoContactNote() {
+        const said = currentLangContent && currentLangContent.grievance_redressal_info;
+        if (!said) return '';
+        return `<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:0.8rem;color:#475569;">
+            <strong style="color:#1e293b;">Contact our DPO.</strong> ${esc(said)}</div>`;
+    }
+
     function renderGrievanceView(area, list) {
         let rows = list.length === 0
             ? `<tr><td colspan="5" style="text-align:center;padding:40px;color:#64748b;font-style:italic;">No grievances submitted yet.</td></tr>`
@@ -1080,6 +1089,7 @@
                 </div>
                 <button class="btn-primary" onclick="toggleGrievanceForm()" id="new-grievance-btn">+ New Complaint</button>
             </div>
+            ${dpoContactNote()}
             ${boardComplaintNote()}
             <div id="grievance-form-container" style="display:none;">
                 <div class="grievance-form">

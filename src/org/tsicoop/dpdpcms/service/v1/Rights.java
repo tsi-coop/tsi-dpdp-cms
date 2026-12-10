@@ -163,7 +163,7 @@ public class Rights implements Action {
         Timestamp due = days == null ? null : Timestamp.from(Instant.now().plusSeconds(days * 24L * 3600L));
 
         PoolDB pool = new PoolDB(); Connection conn = null;
-        String id, reference; UUID dpo = null;
+        String id, reference, contact; UUID dpo = null;
         try {
             conn = pool.getConnection();
             try (PreparedStatement s = conn.prepareStatement("SELECT nextval('rights_request_reference_seq')"); ResultSet r = s.executeQuery()) {
@@ -179,11 +179,14 @@ public class Rights implements Action {
                 ins.setString(5, description.trim()); ins.setTimestamp(6, due); ins.setObject(7, dpo); ins.setString(8, channel);
                 try (ResultSet ir = ins.executeQuery()) { ir.next(); id = ir.getString(1); }
             }
+            contact = org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, fiduciaryId, userId, (String) input.get("language"));
         } finally { pool.cleanup(null, null, conn); }
 
         JSONObject out = new JSONObject();
         out.put("success", true); out.put("request_id", id); out.put("reference_number", reference);
         out.put("type", type); out.put("status", "NEW"); out.put("due_date", due == null ? null : due.toInstant().toString());
+        // Every reply to a person using their rights gives the DPO's contact (s.8(9), Rule 9).
+        out.put("dpo_contact", contact);
         OutputProcessor.send(res, 201, out);
 
         new Audit().logEventAsync(userId, fiduciaryId, c.isStaff() ? Constants.SERVICE_TYPE_DPO_CONSOLE : Constants.SERVICE_TYPE_APP, null,
@@ -235,6 +238,7 @@ public class Rights implements Action {
             }
             // The DPO's view carries the data map; the principal's does not.
             if (c.isStaff()) out.put("data_map", buildDataMap(conn, row.fiduciaryId, row.userId));
+            out.put("dpo_contact", org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, row.fiduciaryId, row.userId, (String) input.get("language")));
             OutputProcessor.send(res, 200, out);
         } finally { pool.cleanup(null, null, conn); }
     }

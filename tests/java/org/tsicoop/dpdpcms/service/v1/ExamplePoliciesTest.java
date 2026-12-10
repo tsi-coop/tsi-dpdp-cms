@@ -38,6 +38,7 @@ class ExamplePoliciesTest {
             if (!forReview.isEmpty()) failures.add(f + ": " + forReview);
             List<String> warnings = new ArrayList<>(LegalBasis.warnings(content));
             warnings.addAll(ChildRestriction.warnings(content));
+            warnings.addAll(NoticeRoutes.warnings(content));
             if (!warnings.isEmpty()) failures.add(f + ": " + warnings);
         }
         assertTrue(failures.isEmpty(), String.join("\n", failures));

@@ -146,7 +146,7 @@ Three rules matter:
 - Use `purpose_site_essential` only for what is truly needed. The banner gives it no switch. Never put analytics or ads under it.
 - Give each purpose a `legal_basis_type`: `consent`, `legitimate_use` or `legal_obligation`. It is required on every purpose of a new version. A purpose not based on consent also names its s.7 clause. Such a purpose is shown for information only. The banner records no choice for it and runs its tagged scripts. `validate_consent` never reports it as consented, so don't gate it on that call. The sample has none. "Website security and operation" is not an s.7 ground, so `purpose_site_essential` rests on consent and is mandatory. The banner shows it as always on, with no switch, and records it as granted, even on Reject all.
 
-The notice must also say how to withdraw consent, with a link, and how to complain to the Data Protection Board. The policy carries these in `withdrawal_info`, `links.withdraw_consent_url` and `board_complaint_info`. The CMS will not send a version for review without them.
+The notice must also say how to withdraw consent, with a link, how to complain to the Data Protection Board, and whom to contact. The policy carries these in `withdrawal_info`, `links.withdraw_consent_url`, `board_complaint_info` and `grievance_redressal_info`. The CMS will not send a version for review without them.
 
 > These are sample templates, not legal advice. Your DPO or counsel must review the legal bases (in particular, mandatory consent for essential cookies), retention periods, processors and the Hindi text before use.
 
@@ -268,7 +268,7 @@ Build the full notice from the same published policy: purposes, legal basis, dat
 </script>
 ```
 
-This notice is built from the policy's structure. It does not replace the text your DPO may need, such as the grievance officer's contact, how to withdraw, how to complain to the Board, transfers abroad and children's data. Add that text around the container. The policy's `withdrawal_info`, `board_complaint_info` and `grievance_redressal_info` hold most of it.
+This notice is built from the policy's structure. It shows the rights summary, how to withdraw, how to complain to the Board, and the DPO's contact, from the policy's own texts. It does not cover everything your DPO may need, such as transfers abroad and children's data. Add that text around the container.
 
 > Checkpoint: the page lists every purpose in your policy.
 

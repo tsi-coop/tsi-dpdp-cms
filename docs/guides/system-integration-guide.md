@@ -236,11 +236,13 @@ A policy names the people it covers in `data_subject_categories`. Each fiduciary
 - A persona may belong to only one active policy.
 - A visitor persona needs a policy of its own.
 
-### Withdrawal route and Board statement in the notice
+### Withdrawal route, Board statement and DPO contact in the notice
 
-Every language block of a policy carries `withdrawal_info`, `links.withdraw_consent_url` and `board_complaint_info` (DPDP s.5(1) and Rules r.3(c)). The CMS will not send a version for review without them. `get_policy` and `get_active_policy` return them with the rest of the notice.
+Every language block of a policy carries `withdrawal_info`, `links.withdraw_consent_url`, `board_complaint_info` and `grievance_redressal_info` (DPDP s.5(1), s.8(9) and Rules r.3(c), r.9). The CMS will not send a version for review without them. `get_policy` and `get_active_policy` return them with the rest of the notice.
 
 Wherever your App asks for consent, show the withdrawal text with its link, and the Board statement. The page at `withdraw_consent_url` must make withdrawing as easy as consenting: one screen, no extra sign-ups. Call `withdraw_consent` from it. The hosted widget and the rights dashboard already show these texts.
+
+`grievance_redressal_info` is the DPO's contact. Publish it where people can find it in your App, such as the privacy or help screen. Every reply to a person who uses their rights must also give it. So `submit_grievance`, `get_grievance`, `submit_rights_request` and `get_rights_request` return it as `dpo_contact`. Show it with the reply. Pass `language`, such as `hi`, to get it in the person's language. It comes from the policy behind the person's consent, or from the latest live policy if they have none. It is `null` if the policy gives none.
 
 ### Legal basis of a purpose
 

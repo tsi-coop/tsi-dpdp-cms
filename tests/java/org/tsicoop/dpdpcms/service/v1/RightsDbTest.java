@@ -44,7 +44,8 @@ class RightsDbTest {
         // data-map fixtures for U1
         sql("INSERT INTO consent_validations (fiduciary_id, app_id, user_id, purpose_id, status) VALUES (?, ?, ?, 'p1', 'VALID')", fid, app, U1);
         String pol = "pol-" + UUID.randomUUID().toString().substring(0, 8);
-        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW(), 'ACTIVE', 'IN', '{\"en\":{}}'::jsonb, NOW(), NOW())", pol, fid);
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW(), 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pol, fid,
+                "{\"en\":{\"grievance_redressal_info\":\"" + TestNotice.CONTACT + "\"}}");
         sql("INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, data_point_consents, is_active_consent) VALUES (uuid_generate_v4(), ?, ?, ?, '1', NOW(), 'IN', 'en', 'CONSENT_GIVEN', 'CONSENT_GIVEN', 'x', '[{\"data_point_id\":\"p1\",\"consent_granted\":true}]'::jsonb, TRUE)", U1, fid, pol);
         sql("INSERT INTO ropa_entries (id, fiduciary_id, activity_name, purpose, legal_basis, status, source_purpose_id) VALUES (uuid_generate_v4(), ?, 'Newsletter', 'Send updates', 'consent', 'active', 'p1')", fid);
     }
@@ -98,6 +99,7 @@ class RightsDbTest {
         assertTrue(((String) j.get("reference_number")).matches("RR-\\d{4}-\\d{6}"));
         assertEquals("NEW", j.get("status"));
         assertNull(j.get("due_date"), "no deadline until one is configured");
+        assertEquals(TestNotice.CONTACT, j.get("dpo_contact"), "the reply gives the DPO's contact (s.8(9), Rule 9)");
         assertEquals(dpoId, scalar("SELECT assigned_dpo_user_id::text FROM rights_requests WHERE id = ?::uuid", j.get("request_id")));
         assertEquals("PRINCIPAL_PORTAL", scalar("SELECT channel FROM rights_requests WHERE id = ?::uuid", j.get("request_id")));
         assertEquals("0", scalar("SELECT COUNT(*)::text FROM notifications WHERE recipient_id = ? AND notification_type = 'RIGHTS_REQUEST_SUBMITTED_NOTIFICATION' AND fiduciary_id = ? AND message_snapshot IS NULL", U1, fid), "a fiduciary with no stored template still gets the built-in text, never a blank");
@@ -121,6 +123,9 @@ class RightsDbTest {
         Call own = call(body("_func", "get_rights_request", "request_id", mine), principal(fid, U1));
         assertEquals(200, own.status, own.out.toString());
         assertNull(own.json().get("data_map"), "the principal does not get the DPO's data map");
+        assertEquals(TestNotice.CONTACT, own.json().get("dpo_contact"), "reading it back also gives the DPO's contact");
+        Call u2 = call(body("_func", "submit_rights_request", "type", "ACCESS", "description", "Please give me a copy of my data."), principal(fid, U2));
+        assertEquals(TestNotice.CONTACT, u2.json().get("dpo_contact"), "no consent of their own: the fiduciary's live policy gives it");
     }
 
     @Test

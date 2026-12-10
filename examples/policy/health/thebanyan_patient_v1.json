@@ -127,6 +127,7 @@
     "cross_border_transfers": [],
     "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
     "board_complaint_info": "If you are not satisfied with how we resolve your grievance, you may complain to the Data Protection Board of India, in the manner the Board publishes.",
+    "grievance_redressal_info": "Data Protection Officer: dpo@thebanyan.example | Helpline: 1800-000-0000.",
     "links": { "withdraw_consent_url": "https://thebanyan.example/privacy/consents" }
   },
   "ta": {
@@ -256,6 +257,7 @@
     "cross_border_transfers": [],
     "withdrawal_info": "நீங்கள் ஒப்புதல் அளித்த அதே எளிமையுடன், எந்த நேரத்திலும் உங்கள் ஒப்புதலைத் திரும்பப் பெறலாம்: இங்கே கொடுக்கப்பட்டுள்ள இணைப்பைப் பயன்படுத்தவும், அல்லது குறைகளுக்காகக் கொடுக்கப்பட்டுள்ள தொடர்புக்கு எழுதவும். ஒப்புதலைத் திரும்பப் பெறுவது, அதற்கு முன் செய்யப்பட்ட செயலாக்கத்தைப் பாதிக்காது.",
     "board_complaint_info": "உங்கள் குறையை நாங்கள் தீர்த்த விதத்தில் நீங்கள் திருப்தி அடையவில்லை என்றால், இந்திய தரவுப் பாதுகாப்பு வாரியம் வெளியிடும் முறையில் வாரியத்திடம் புகார் அளிக்கலாம்.",
+    "grievance_redressal_info": "தரவு பாதுகாப்பு அதிகாரி: dpo@thebanyan.example | உதவி எண்: 1800-000-0000.",
     "links": { "withdraw_consent_url": "https://thebanyan.example/privacy/consents" }
   },
   "hi": {
@@ -385,6 +387,7 @@
     "cross_border_transfers": [],
     "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",
     "board_complaint_info": "यदि आप हमारे द्वारा आपकी शिकायत के समाधान से संतुष्ट नहीं हैं, तो आप भारतीय डेटा संरक्षण बोर्ड द्वारा प्रकाशित तरीके से बोर्ड के पास शिकायत कर सकते हैं।",
+    "grievance_redressal_info": "डेटा संरक्षण अधिकारी: dpo@thebanyan.example | हेल्पलाइन: 1800-000-0000.",
     "links": { "withdraw_consent_url": "https://thebanyan.example/privacy/consents" }
   }
 }

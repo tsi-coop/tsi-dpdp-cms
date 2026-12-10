@@ -8,7 +8,7 @@ Upgrading
 - The backup scripts moved from `backup/` to `scripts/`. Update your cron or systemd entries, and move `backup/backup.env` to `scripts/backup.env`.
 - The DPO must now activate every App before its API key works. Apps already connected stay active, marked not reviewed.
 - One ID per persona is enforced. Recording consent is refused (`409`) when the ID already holds a "yes" under another live policy.
-- New policy versions are checked more strictly: a legal basis type on every purpose, an s.7 clause where it is not consent, and the withdrawal and Board texts in every language. Live versions keep working.
+- New policy versions are checked more strictly: a legal basis type on every purpose, an s.7 clause where it is not consent, and the withdrawal, Board and DPO contact texts in every language. Live versions keep working.
 
 What's new
 
@@ -19,6 +19,7 @@ What's new
 - Asking again. The DPO can ask everyone again when a policy changes. The API says who still needs to answer, and one webhook is sent per version.
 - Legitimate uses (s.7). A purpose not based on consent names its s.7 clause and the reason. The RoPA doubles as the legitimate-use register.
 - The notice. It must say how to withdraw consent, with a link, and how to complain to the Data Protection Board (s.5(1)).
+- DPO contact (s.8(9)). Every policy must give the DPO's contact. The rights dashboard shows it, and replies to grievances and rights requests include it.
 - Children (s.9(3)). A purpose that tracks or targets ads can be marked as not for children. A child's "yes" for it is refused, even with a guardian's consent.
 - Erasure. An erasure request now also reaches data the person gave of their own accord (s.7(a)).
 - Retention. Several fixes to how retention dates are counted and applied. Purposes found overdue at the upgrade wait for the DPO to confirm.

@@ -41,7 +41,8 @@ class GrievanceDbTest {
         dpoEmail = operator("DPO", fid); dpoId = scalar("SELECT id::text FROM operators WHERE email_hmac = " + DbEncryption.HMAC, dpoEmail, DbEncryption.key());
         opEmail = operator("OPERATOR", fid); opId = scalar("SELECT id::text FROM operators WHERE email_hmac = " + DbEncryption.HMAC, opEmail, DbEncryption.key());
         String pol = "pol-" + UUID.randomUUID().toString().substring(0, 8);
-        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW(), 'ACTIVE', 'IN', '{\"en\":{}}'::jsonb, NOW(), NOW())", pol, fid);
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW(), 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pol, fid,
+                "{\"en\":{\"grievance_redressal_info\":\"" + TestNotice.CONTACT + "\"}}");
         consentOfUser1 = UUID.randomUUID().toString();
         sql("INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, data_point_consents, is_active_consent) VALUES (?::uuid, ?, ?, ?, '1', NOW(), 'IN', 'en', 'CONSENT_GIVEN', 'CONSENT_GIVEN', 'x', '[]'::jsonb, TRUE)", consentOfUser1, USER1, fid, pol);
     }
@@ -126,6 +127,7 @@ class GrievanceDbTest {
         JSONObject j = k.json();
         assertTrue(((String) j.get("reference_number")).matches("GRV-\\d{4}-\\d{6}"), (String) j.get("reference_number"));
         assertEquals("API_INTEGRATION", j.get("channel"));
+        assertEquals(TestNotice.CONTACT, j.get("dpo_contact"), "the reply gives the DPO's contact (s.8(9), Rule 9)");
         assertEquals(dpoId, scalar("SELECT assigned_dpo_user_id::text FROM grievances WHERE id = ?::uuid", j.get("grievance_id")), "routed to the DPO, not the plain operator");
         assertEquals(j.get("reference_number"), scalar("SELECT reference_number FROM grievances WHERE id = ?::uuid", j.get("grievance_id")));
         // two submissions never share a reference
@@ -238,5 +240,14 @@ class GrievanceDbTest {
         Call view = call(body("_func", "get_grievance", "grievance_id", g), principal(fid, USER1));
         assertEquals(200, view.status, view.out.toString());
         assertEquals(4L, view.json().get("feedback_rating"));
+        assertEquals(TestNotice.CONTACT, view.json().get("dpo_contact"), "reading it back also gives the DPO's contact");
+    }
+
+    @Test
+    void aFiduciaryWithNoPolicyContactRepliesWithNone() throws Exception {
+        Call k = call(body("_func", "submit_grievance", "user_id", USER1, "fiduciary_id", fidOther.toString(), "type", "OTHER", "subject", "s", "description", "d"), apiKeyCred(keyOther));
+        assertEquals(201, k.status, k.out.toString());
+        assertTrue(k.json().containsKey("dpo_contact"));
+        assertNull(k.json().get("dpo_contact"), "nothing is invented when the policy has no contact");
     }
 }

@@ -546,13 +546,14 @@ public class Policy implements Action {
         OutputProcessor.send(res, added ? HttpServletResponse.SC_CREATED : HttpServletResponse.SC_OK, out);
     }
 
-    /** Warnings that do not stop a draft: persona overlaps, purposes resting on s.7 that do not say why, and child-restricted purposes marked mandatory, and a missing withdrawal route or Board statement (refused only when sent for review). */
+    /** Warnings that do not stop a draft: persona overlaps, purposes resting on s.7 that do not say why, and child-restricted purposes marked mandatory, a missing withdrawal route, Board statement or DPO contact (refused only when sent for review), and a contact with no email address or phone number. */
     private void addDraftWarnings(JSONObject output, UUID fiduciaryId, JSONObject policyContent) throws SQLException {
         List<String> warnings = new java.util.ArrayList<>(PersonaStore.draftWarnings(fiduciaryId, policyContent));
         warnings.addAll(LegalBasis.warnings(policyContent));
         warnings.addAll(org.tsicoop.dpdpcms.util.ChildRestriction.warnings(policyContent));
         // Needed before the version is sent for review, not to save a draft.
         for (String w : org.tsicoop.dpdpcms.util.NoticeRoutes.problems(policyContent)) warnings.add(w + " Needed before the version is sent for review.");
+        warnings.addAll(org.tsicoop.dpdpcms.util.NoticeRoutes.warnings(policyContent));
         if (warnings.isEmpty()) return;
         JSONArray list = new JSONArray();
         list.addAll(warnings);

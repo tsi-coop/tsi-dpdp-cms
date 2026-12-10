@@ -105,7 +105,7 @@ public class Grievance implements Action {
                     break;
 
                 case "get_grievance":
-                    handleGetGrievance(grievanceId, loginUserId, callerRole, res, req);
+                    handleGetGrievance(grievanceId, loginUserId, callerRole, (String) input.get("language"), res, req);
                     break;
 
                 case "list_grievances":
@@ -248,6 +248,8 @@ public class Grievance implements Action {
                 out.put("reference_number", referenceNumber);
                 out.put("channel", channel);
                 out.put("due_date", dueDate.toInstant().toString());
+                // Every reply to a person using their rights gives the DPO's contact (s.8(9), Rule 9).
+                out.put("dpo_contact", org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, fiduciaryId, userId, (String) input.get("language")));
                 OutputProcessor.send(res, 201, out);
                 success = true;
             }
@@ -360,7 +362,7 @@ public class Grievance implements Action {
         }
     }
 
-    private void handleGetGrievance(UUID id, UUID loginUserId, String callerRole, HttpServletResponse res, HttpServletRequest req) throws SQLException {
+    private void handleGetGrievance(UUID id, UUID loginUserId, String callerRole, String language, HttpServletResponse res, HttpServletRequest req) throws SQLException {
         PoolDB pool = new PoolDB();
         Connection conn = null;
         PreparedStatement pstmt = null;
@@ -408,6 +410,7 @@ public class Grievance implements Action {
                     g.put("feedback_at", rs.getTimestamp("feedback_at").toInstant().toString());
                 }
                 g.put("files", listAttachmentMetadata(conn, id));
+                g.put("dpo_contact", org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, grievanceFiduciaryId, rs.getString("user_id"), language));
                 try {
                     g.put("communication_log", new JSONParser().parse(rs.getString("communication_log")));
                     g.put("attachments", new JSONParser().parse(rs.getString("attachments")));

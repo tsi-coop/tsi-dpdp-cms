@@ -386,7 +386,7 @@ mvn test
   purposes in `validate_consent` and the wallet) needs the same database variables, `db/32` and `db/38`.
 - `LifecycleSanityDbTest` runs one principal through the whole life of the Apna Mart sample policy, with the same calls the console and an App make: upload, review, RoPA approval, going live, App link, consent (including the child and s.7 refusals), checks, withdrawal, erasure, and the purge requests the DPO sees. It needs the same database variables and `db/38` and `db/39`. Run it after every change.
 - `ExamplePoliciesTest` checks that every policy under `examples/policy` passes the checks a new version meets on upload,
-  with no warnings. It needs no database. `ChildRestrictionTest` covers the `child_restricted` rules, `NoticeRoutesTest` the withdrawal route and Board statement, and
+  with no warnings. It needs no database. `ChildRestrictionTest` covers the `child_restricted` rules, `NoticeRoutesTest` the withdrawal route, Board statement and DPO contact, `DpoContactTest` the contact given in replies, and
   `ConsentCaptureDbTest` the refusals for a child (it needs `db/39`, like every test that derives a RoPA).
 - `WidgetDbTest` (widget set-up and activation, what the public widget API takes and refuses, withdrawals, retries,
   concurrent saves, limits, children,
