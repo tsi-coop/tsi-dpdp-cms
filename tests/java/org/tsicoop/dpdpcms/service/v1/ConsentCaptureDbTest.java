@@ -322,5 +322,16 @@ class ConsentCaptureDbTest {
         assertEquals(Boolean.FALSE, v.json().get("consent_granted"), v.out.toString());
         assertEquals("RESTRICTED_FOR_CHILD", v.json().get("reason"));
         assertEquals(Boolean.TRUE, validate(u, "p1").json().get("consent_granted"), "other purposes still count");
+        Call upper = validate(u, "P3");
+        assertEquals(Boolean.FALSE, upper.json().get("consent_granted"), "a mis-cased ID must not get round the child block: " + upper.out);
+        assertNull(upper.json().get("reason"), "it finds no consent at all, so no restriction reason either");
+    }
+
+    @Test
+    void purposeIdsMatchExactlyInValidation() throws Exception {
+        String u = user();
+        assertEquals(201, record(u, choices("p1", true)).status);
+        assertEquals(Boolean.TRUE, validate(u, "p1").json().get("consent_granted"));
+        assertEquals(Boolean.FALSE, validate(u, "P1").json().get("consent_granted"), "IDs are compared exactly, as when recording consent and closing a purpose");
     }
 }

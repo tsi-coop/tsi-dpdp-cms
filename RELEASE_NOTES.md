@@ -9,6 +9,7 @@ Upgrading
 - The DPO must now activate every App before its API key works. Apps already connected stay active, marked not reviewed.
 - One ID per persona is enforced. Recording consent is refused (`409`) when the ID already holds a "yes" under another live policy.
 - New policy versions are checked more strictly: a legal basis type on every purpose, an s.7 clause where it is not consent, and the withdrawal, Board and DPO contact texts in every language. Live versions keep working.
+- `validate_consent` now matches purpose IDs exactly, capitals included. An App that sends another spelling gets "not granted". Before, such an ID could skip the children and legal basis checks.
 
 What's new
 

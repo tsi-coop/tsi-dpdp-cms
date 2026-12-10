@@ -83,9 +83,9 @@ Closing records the state. It does not edit the published policy.
 
 Other versions of the same policy no longer count as a publishing conflict. Migration `db/28_one_live_policy_version.sql` makes the database itself refuse a second live version of a policy. Only a DPO or ADMIN can revise. Repeating it returns the existing draft.
 
-## Decisions assumed
+## Decisions
 
-The plan said to decide DD-01 and DD-05 (open-ended consent, plus a named quarterly purpose review) before turning off any expiry handling. Nothing here turns expiry handling off. The purpose lifecycle is what a quarterly review would use to close a purpose. The review itself (who, when, what is recorded) is a process decision that stays with you.
+The plan proposed open-ended consent with a named quarterly purpose review (DD-01, DD-05). This was not adopted, in 0.6.2. Consent keeps expiring at the end of each purpose's retention period, and the person is told 5 days before. The Act asks for no fixed review. The DPO closes a purpose with the lifecycle above when it is no longer needed (s.8(7)). See [Accepted Differences](../specs/features.md#accepted-differences).
 
 ## Not done
 

@@ -440,6 +440,8 @@ Both IDs must hold their consent under the same policy. If the anonymous ID's co
 { "_func": "validate_consent", "user_id": "c-98a7b6c5", "required_purpose_id": "purpose_marketing_offers" }
 ```
 
+Send `required_purpose_id` exactly as the policy spells it, capitals included. `Purpose_Marketing_Offers` is a different ID, and the answer is `consent_granted: false`.
+
 A quick yes-or-no check: is this purpose granted now? Call it from your processor before you act on the data, not just once when consent is collected. Every successful check is recorded (the `consent_validations` table). That record later decides which Apps are told when this person's data must be purged (see section 8).
 
 ## 7. User Rights & Dashboard

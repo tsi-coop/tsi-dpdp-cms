@@ -710,7 +710,9 @@ public class Consent implements Action {
                             consent = (JSONObject) it.next();
                             // Check if the specific required purpose ID is present and set to TRUE
                             purposeId = (String)consent.get("data_point_id");
-                            if(purposeId.equalsIgnoreCase(requiredPurposeId)) {
+                            // Exact match, like recording consent and closing a purpose: a mis-cased ID must not
+                            // find the consent while missing the purpose's rules (child block, legal basis).
+                            if(purposeId.equals(requiredPurposeId)) {
                                 granted = (Boolean) consent.get("consent_granted");
                                 // This purpose's own expiry only (it used to carry over from the previous data point). A
                                 // date alone is accepted, and an expiry that cannot be read counts as expired.
@@ -1844,7 +1846,7 @@ public class Consent implements Action {
             if (purposes == null) return true;
             for (Object o : purposes) {
                 JSONObject p = (JSONObject) o;
-                if (!purposeId.equalsIgnoreCase((String) p.get("id"))) continue;
+                if (!purposeId.equals(p.get("id"))) continue;
                 Object rtp = p.get("recipients_or_third_parties");
                 if (!(rtp instanceof JSONArray) || ((JSONArray) rtp).isEmpty()) return true;
                 for (Object r : (JSONArray) rtp) {

@@ -1306,7 +1306,7 @@ components:
         _func: { type: string, enum: [validate_consent] }
         user_id: { type: string }
         fiduciary_id: { type: string, format: uuid }
-        required_purpose_id: { type: string, example: "purpose_marketing_offers" }
+        required_purpose_id: { type: string, example: "purpose_marketing_offers", description: "Exactly as the policy spells it, capitals included. Another spelling is not granted." }
       required: [_func, user_id, required_purpose_id]
 
     ValidateConsentResponse:

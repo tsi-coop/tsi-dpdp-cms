@@ -82,9 +82,6 @@ Stakeholders: DPO
 
 ⚠ Gaps
 
-- 🔴 Baseline (check): Whether principals are shown the DPO contact is not confirmed
-- 🔴 Baseline (decide): The open-ended consent and quarterly purpose review decisions (DD-01, DD-05) are not taken
-- 🔴 Baseline: Purpose ID comparison differs in case sensitivity between closed-purpose checks and consent validation
 
 ## Consent Capture & Validation
 
@@ -264,7 +261,7 @@ Cross-cutting items that do not belong to one feature area.
 |---|---|---|---|
 | F1 | P1 | Stop copying guardian proof into the audit log; decide separately about rows already written | New audit rows carry the verification log ID only, and a test asserts it |
 | F2 | P2 | Show grievance reference, channel, attachments and feedback in the DPO console | Visible and checked in a browser |
-| F3 | P2 | Settle one rule for comparing purpose IDs | Mixed-case and closed-purpose tests pass |
+| F3 | P2 | ~~Settle one rule for comparing purpose IDs~~ (done in 0.6.2: exact match everywhere) | Mixed-case and closed-purpose tests pass |
 | F4 | P2 | Test per-principal erasure scope and review the erasure edge cases | Regression cases P7-01, P8-01 and P8-02 each have a test or a recorded reason they cannot occur |
 | F5 | P2 | ~~Require the withdrawal route and complaint-to-Board statement in the policy schema~~ (done in 0.6.2); ~~require and show the DPO contact~~ (done in 0.6.2) | A policy without them is flagged or refused; display checked in a browser |
 | F6 | P2 | Require a grievance reference or written reason for console withdrawal or erasure | The reason is audited as an operator action |
@@ -291,8 +288,7 @@ Cross-cutting items that do not belong to one feature area.
 | # | Priority | Decision |
 |---|---|---|
 | D1 | P1 | The 7-year retention floor: which records it applies to |
-| D2 | P1 | Open-ended consent and a named quarterly purpose review (DD-01, DD-05): owner and what the review records |
-| D3 | P2 | With counsel: erasure or pseudonymisation of the CMS's own copies, and erasure of audit records |
+| D2 | P2 | With counsel: erasure or pseudonymisation of the CMS's own copies, and erasure of audit records |
 
 ## Accepted Differences
 
@@ -301,6 +297,11 @@ reveal are parked; the capture path is stored in `capture_mechanism`, not `conse
 required for each purpose named, not every declared purpose; a minor's consent is recorded before guardian
 verification but does not validate until verified; only the processor's claimed purge count is stored;
 closing a purpose always erases.
+
+Consent expires at the end of each purpose's retention period. It does not stay open until withdrawn. There is
+no fixed quarterly purpose review: the Act asks for none. The DPO closes a purpose when it is no longer needed
+(s.8(7)), and the person is told 5 days before their consent expires. This was decided in 0.6.2, in place of the
+open-ended consent and quarterly review proposals (DD-01, DD-05).
 
 ## What the CMS Does Not Do
 
