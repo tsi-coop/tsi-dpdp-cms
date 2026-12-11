@@ -1,237 +1,143 @@
 # TSI DPDP CMS - Features
 
-TSI DPDP CMS is a self-hosted, open-source consent management system for India's DPDP Act, 2023. It
-publishes multilingual notices, captures and validates consent, handles Data Principal rights, erasure and
-breach intimation, and keeps a tamper-evident audit trail, for a single Data Fiduciary or for many
-isolated tenants.
+TSI DPDP CMS is a self-hosted, open-source consent management system for India's DPDP Act, 2023. It publishes multilingual notices, captures and validates consent, handles Data Principal rights, erasure and breach intimation, and keeps a tamper-evident audit trail. It serves one Data Fiduciary, or many as isolated tenants.
 
-This document describes release v0.6.2. The "⚠ Gaps" lists show what is missing or partial in each area. This document is
-the record of gaps. The ratings read what is built at feature level. They are not legal advice; counsel should confirm
-the provisions and when they come into force.
+This document lists what is built, as of release v0.6.2. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
 
-## How Gaps Are Marked
+## Contents
 
-Each gap is marked 🔴. A gap is listed when, without it, an organisation using the CMS could miss a DPDP duty
-the CMS claims to support, hold wrong or unprotected evidence, or be unable to run it safely. This is a proposed
-scoping view, not an agreed roadmap.
+- [Platform and access](#platform-and-access)
+- [Policy, notice and RoPA](#policy-notice-and-ropa)
+- [Consent capture and validation](#consent-capture-and-validation)
+- [Children's data](#childrens-data)
+- [Data Principal rights and grievances](#data-principal-rights-and-grievances)
+- [Erasure, retention and legal holds](#erasure-retention-and-legal-holds)
+- [Breach management](#breach-management)
+- [Audit, evidence and reporting](#audit-evidence-and-reporting)
+- [Integration and notifications](#integration-and-notifications)
+- [Evaluation and demonstrations](#evaluation-and-demonstrations)
+- [Known gaps](#known-gaps)
 
-P1 and P2 give the order of work: P1 first. A gap with no priority is not yet scheduled. A gap marked
-Later comes after the others. Where a gap says *decide*, a decision comes before any build.
+## Platform and access
 
-## Platform & Access
+For: Admin, and the DPO for their own team.
 
-Stakeholders: Admin; DPO (own fiduciary's operators)
+- First-run setup with a one-time setup token.
+- Onboard Data Fiduciaries, verify domain ownership through DNS, and deactivate them.
+- Register Apps: a fiduciary's systems and its Data Processors. Each App is a website, walk-in desk, mobile app or other system. A website App lists its web addresses.
+- Issue, deactivate and revoke API keys, each with its own permission scopes.
+- The DPO activates every App before its key works. A deactivated App takes no new consent; withdrawals, erasure and purges continue. Apps connected before an upgrade stay active, marked "not reviewed".
+- A website App can use the hosted widget, its own banner through the API, or both. Each is switched on and off separately.
+- Four roles: Admin, DPO, Operator and Auditor. The Admin adds DPOs and Auditors; the DPO adds Operators. The Auditor is read-only, and the console shows it so.
+- Every DPO, Operator and Auditor is bound to one fiduciary. Refusals are audited as `ACCESS_DENIED`.
+- Two-step sign-in (TOTP), required in production for the Admin, DPO and Auditor. Sessions expire and can be revoked. Logins are rate-limited.
+- Account recovery with a Master Recovery Key.
+- White-labelling: `BRAND_NAME` rebrands the console, rights portal, tour and report footers.
 
-- Complete first-run setup with a one-time setup token
-- Onboard Data Fiduciaries, verify domain ownership through DNS, and deactivate them
-- Register Apps (Data Fiduciary systems and Data Processors) and issue, deactivate and revoke API keys with
-  permission scopes; mark each App as website, walk-in desk, mobile or other and list a website's web addresses
-- A website App has two separate switches, the hosted widget and its own banner (the App's API key); either may be activated or deactivated at any time, to move from one approach to the other. Apps -> Manage opens a first screen offering both routes, each with its own short wizard and its own Deactivate
-- The DPO activates every App before its key works; a deactivated App takes no new consent while withdrawals,
-  erasure and purges continue. Apps connected before the upgrade stay active, marked "not reviewed"
-- Create, edit and deactivate console users with four built-in roles (Admin, DPO, Operator, Auditor); the
-  Auditor is read-only
-- Bind every DPO, Operator and Auditor to their own fiduciary; refusals are audited as `ACCESS_DENIED`
-- Protect operator logins with TOTP MFA (mandatory in production for Admin, DPO and Auditor), expiring and
-  revocable sessions, and login rate limits
-- Recover an account with a Master Recovery Key
-- Rebrand the console, rights portal, tour and report footers with `BRAND_NAME`
+## Policy, notice and RoPA
 
-⚠ Gaps
+For: DPO.
 
-- 🔴 Later: Console accessibility (WCAG-AA)
+- Versioned, multilingual JSON policies. Each purpose has a legal basis, a mandatory flag and a retention period.
+- Personas: a list of valid personas per fiduciary, with one live policy per persona. `online_visitor` and `offline_visitor` are built in.
+- Legal basis per purpose: consent, legitimate use or legal obligation. A purpose not based on consent is shown for information and offers no choice.
+- Legitimate uses (s.7): such a purpose names its clause, 7(a) to 7(i), and why it applies. A version is refused if a purpose has no legal basis, or a non-consent purpose has no clause. A missing reason gets a warning. The RoPA's "Not consent (s.7 register)" filter and CSV export form the legitimate-use register. A change of basis at go-live is audited.
+- Required notice content (s.5(1), s.8(9), Rules r.3(c) and r.9): each language says how to withdraw consent, how to complain to the Data Protection Board, and how to reach the DPO. A version cannot go for review without them.
+- Replies to grievances and rights requests carry the DPO's contact.
+- Publishing: a policy goes live once its RoPA activities are approved, and the previous version is archived. One version is live at a time.
+- RoPA: activities are derived from the policy, checked for completeness, approved singly or in bulk, retired, and exported as CSV.
+- Purpose closure: a guided flow withdraws consents, revises the policy, publishes and approves. A closed purpose can be reopened. Closing a purpose always erases its data.
 
-## Policy, Notice & RoPA
+## Consent capture and validation
 
-Stakeholders: DPO
+For: Data Principals, through the fiduciary's own applications; fiduciary and processor systems.
 
-- Create versioned, multilingual JSON policies declaring purposes, legal basis, mandatory flags and
-  retention
-- Keep a list of valid personas per fiduciary; a policy names its persona, one live policy per persona, with
-  `online_visitor` and `offline_visitor` built in
-- Mark a purpose's `legal_basis_type` (consent, legitimate use or legal obligation); purposes not based on
-  consent are shown for information and take no choice
-- A purpose not based on consent names its DPDP Act s.7 clause (`legitimate_use_clause`, 7(a) to 7(i)) and says why
-  (`legitimate_use_justification`). A new version is refused if a purpose has no type or a non-consent purpose has no
-  clause; a missing justification is a warning. The RoPA registry carries both, its "Not consent (s.7 register)" filter
-  and CSV are the legitimate-use register, and a change of basis at go-live is audited (`LEGAL_BASIS_CHANGED`)
-- Each language of a notice says how to withdraw consent, with a link (`withdrawal_info`,
-  `links.withdraw_consent_url`), and how to complain to the Data Protection Board (`board_complaint_info`),
-  as DPDP s.5(1) and Rules r.3(c) ask, and the DPO's contact (`grievance_redressal_info`, s.8(9) and Rules r.9).
-  A draft without them gets a warning; a version cannot be sent for review without them. A contact with no email
-  address or phone number gets a warning. The widget shows them all, and the rights dashboard shows the DPO contact
-  and the Board statement
-- Replies to grievances and rights requests carry the DPO's contact (`dpo_contact`). Notification texts do not add
-  it; the DPO adds it under Settings -> Notification Messages
-- Publish a policy for review; it goes live when its RoPA activities are approved, and the old version is
-  archived. Only one version of a policy is live at a time
-- Derive RoPA activities from a policy, check completeness, approve them singly or in bulk, retire them,
-  and export the register as CSV
-- Close a purpose through a guided flow (withdraw consents, revise the policy, publish, approve) and reopen
-  it later. Closing a purpose always erases its data
+- Fetch the active policy and show its notice in the person's language.
+- Record consent for all, some or one purpose. Other choices keep their original version and expiry.
+- Evidence with every record: how it was captured, the observed address and user agent, what the caller claimed, and the record it replaced.
+- Validate consent in real time before processing. Expired, withdrawn or unverified consent is refused.
+- Opaque principal IDs: integrations send a customer number or UUID, not an email address or phone number. The CMS stores principal IDs as plain text. With opaque IDs, its records identify no one by themselves.
+- Link an anonymous visitor to a signed-in user.
+- Preview what a withdrawal will mean, then withdraw.
+- Ask everyone again after a policy change, with a reason. Consent checks return `reconsent_needed`, and the fiduciary's webhook gets one `policy_reconsent_required` event per version.
+- Link an App to a policy and chosen purposes, so it reads and records only those.
+- Hosted website widget: one script tag, no backend and no API key. It provides the banner, preference centre and script blocking from the live `online_visitor` policy.
+- Google Consent Mode: the DPO maps each purpose to Google's consent types. The web team adds a Tag Manager template, or one tag before the widget.
+- A reference banner, preference centre and privacy page for websites with their own backend.
+- Anonymous website visitors can be deleted after a DPO-set period without activity: at least 365 days, off by default.
 
-## Consent Capture & Validation
+## Children's data
 
-Stakeholders: Data Principals (through the fiduciary's application); Fiduciary and Processor systems
+For: fiduciary applications, which record it; the DPO and Auditor, who review it.
 
-- Fetch the active policy and render its notice in the principal's language
-- Record consent for all, some or one purpose; other choices are carried over with their original version
-  and expiry
-- Keep evidence with each record: capture mechanism, observed address and user agent, what the caller
-  claimed, and the record it superseded
-- Validate consent in real time before processing; expired, withdrawn or unverified consent is refused
-- Link an anonymous visitor to a signed-in user
-- Preview the consequences of a withdrawal, then withdraw
-- Integrate a website with the reference consent banner, preference centre and privacy page in
-  `examples/integration/website-consent`
-- Add the hosted consent widget to a website with one script tag, no backend and no API key: banner,
-  preference centre and script gating from the live `online_visitor` policy; the DPO sets it up and activates
-  it under Apps -> Manage -> Hosted widget (`examples/integration/website-widget`)
-- Tell Google tags what a visitor chose (Google Consent Mode, for Google Tag Manager, Analytics and Ads): the DPO maps
-  each purpose to Google's consent types in the widget setup; the web team adds a Tag Manager template to the container
-  (no change to the website's pages) or one tag before the widget (0.6.2)
-- Delete anonymous website visitors after a DPO-set period without activity (at least 365 days; off by default)
-- Ask everyone again for a new policy version, with a reason; `get_active_consent` with an App key returns
-  `reconsent`, `validate_consent` returns `reconsent_needed`, and the fiduciary's webhook gets one
-  `policy_reconsent_required` event per version (the fiduciary asks its principals again)
-- Link an App (not a website) to a policy and chosen purposes, so it reads and records only those
+- Mark a person as a minor, and record the guardian's verification and its reference.
+- A minor's consent is not valid until the guardian is verified.
+- Purposes marked `child_restricted` (tracking, behavioural monitoring or targeted advertising, s.9(3)): a child's "yes" is refused and audited, checks answer `RESTRICTED_FOR_CHILD`, and the RoPA marks them "Not for children".
+- The Minor Consent Audit shows each record as OK, missing a reference, or mismatched, and can be exported.
 
-⚠ Gaps
+## Data Principal rights and grievances
 
-- 🔴 Later: The widget serves anonymous visitors only: no rights requests, grievances or children's consent for
-  signed-in users
-- 🔴 Later: The Tag Manager template is not yet tested in a real container or listed in the Community Template Gallery
+For: Data Principals; the DPO; Operators, for the items assigned to them.
 
-## Children's Data
+- An evaluation rights portal: sign in with a one-time code, view and manage consents and their history.
+- Access and correction requests (s.11, s.12), with a reference number, assignment, outcome and optional deadline. The DPO sees where the person's data lives: apps, purposes and RoPA entries.
+- Erasure requests.
+- Nominations (s.14). Contact details are encrypted, and masked for the DPO.
+- Grievances, with a reference number, channel, attachments and feedback on the resolution.
+- The DPO assigns, delegates, resolves and escalates grievances.
 
-Stakeholders: Fiduciary applications (record), DPO and Auditor (review)
+## Erasure, retention and legal holds
 
-- Declare a principal as a minor and record the guardian verification and its reference
-- Refuse validation of a minor's consent until the guardian is verified
-- Mark a purpose `child_restricted` (tracking, behavioural monitoring or targeted advertising, DPDP s.9(3)): a child's
-  "yes" for it is refused and audited, `validate_consent` answers `RESTRICTED_FOR_CHILD` for a child, and the RoPA shows
-  and filters "Not for children"
-- Review the Minor Consent Audit (OK, missing reference, reference mismatch) and export it
+For: DPO; Operators; Data Processors.
 
-⚠ Gaps
+- Purge requests are raised on erasure, withdrawal, purpose closure or the end of retention. An erasure also covers purposes resting on data the person gave voluntarily (s.7(a)), as s.12(1) requires.
+- Consent expires at the end of each purpose's retention period. The person is told 5 days before.
+- Purges are assigned. Each processor reports progress and confirms only its own App's purges.
+- Who confirmed each purge, and the processor's record count, are kept. Overdue purges can be flagged.
+- A processor can report a legal duty to keep data.
+- Time-bound legal holds, with a written reason. Deferred purges resume when the hold ends.
 
-- 🔴 Guardians of persons with disabilities are not modelled
-- 🔴 P1: Guardian `proof_metadata` is copied into the append-only audit log, where it cannot be erased.
-  Stop copying it; decide separately about rows already written
-- 🔴 Later: The Rule exemptions for children's data are not modelled, including those from the s.9(3) restriction
+## Breach management
 
-## Data Principal Rights & Grievances
+For: DPO.
 
-Stakeholders: Data Principals; DPO; Operator (assigned items)
+- Report a breach, with configurable breach types.
+- Notify the people affected, entered on screen or uploaded as a CSV file.
+- Track the deadlines for people and for the Board (72 hours by default), with countdowns and alerts.
+- Record the Board intimation and its reference.
+- Download the Information report (interim while open) and the Action report as PDFs.
 
-- Sign in to the evaluation rights portal with an OTP; view and manage consents and history
-- Request access or correction (s.11, s.12), tracked with a reference number, assignment, outcome and
-  optional deadline; the DPO sees a data map of apps, purposes and RoPA entries
-- Request erasure
-- Nominate a person (s.14); contact details are stored encrypted and masked for the DPO
-- Raise a grievance with reference number, channel, attachments and feedback on resolution
-- DPO assigns, delegates, resolves and escalates grievances
+## Audit, evidence and reporting
 
-⚠ Gaps
+For: DPO, Auditor and Admin.
 
-- 🔴 P2: The DPO console does not show the grievance reference number, channel, attachments or feedback
-- 🔴 P2: A console withdrawal or erasure does not require a grievance reference or written reason
+- An append-only, hash-chained audit ledger. Search it, and verify the chain on demand; a daily job also verifies it.
+- Append-only consent records: each change adds a record linked to the one it replaces, and is also written to the audit ledger.
+- Evidence certificates with a cryptographic trail and attestation, from the Legal Evidence Center.
+- DPO and Admin dashboards.
+- Background CSV exports: consents, principals, compliance, grievances, audit, parental consent, minor guardian audit, notification log, admin logs and RoPA.
 
-## Erasure, Retention & Legal Holds
+## Integration and notifications
 
-Stakeholders: DPO; Operator; Data Processors
+For: developers at Data Fiduciaries and Processors; the DPO, for configuration.
 
-- Raise purge requests on erasure, withdrawal, purpose closure or retention expiry, and remind the
-  principal before a retention-driven erasure. An erasure also covers purposes resting on data the
-  principal gave voluntarily (s.7(a)), as DPDP s.12(1) does
-- Let consent expire at the end of each purpose's retention period; the person is told 5 days before
-- Assign purges; processors report progress and confirm only their own app's purges
-- Record who confirmed a purge and the processor's claimed record count, and optionally flag overdue ones
-- Let a processor report a legal obligation to keep data
-- Place time-bound legal holds with a written reason; deferred purges resume when the hold ends
+- A client REST API, described in an OpenAPI spec, used with API keys or principal tokens.
+- HMAC-signed webhooks for notifications, purges and one-time codes, with a delivery log and retries.
+- Polling for notifications and purge requests, as the reconciliation path.
+- Editable notification message templates.
+- Guides for website, chatbot and voice helpline integration.
 
-⚠ Gaps
+## Evaluation and demonstrations
 
-- 🔴 P1, decide, then build: No retention-policy editor or 7-year audit floor setting; retention comes from
-  the policy and RoPA. First decide which records the 7-year floor applies to
-- 🔴 P2, decide with counsel: Whether the CMS erases or pseudonymises its own copies, and how audit records are erased, are open
-  legal decisions
-- 🔴 P2: Edge cases in erasure (metadata scrub ordering, re-key tokens, de-identify path, legal-hold race,
-  grievance attachments) are listed for review; per-principal scope tests are missing
-- 🔴 `consent_records` is append-only by the CMS's code, not by a database rule. Add the rule after the decision on
-  erasing the CMS's own copies, because that decision changes what the rule must allow
+For: evaluators.
 
-## Breach Management
+- A tour at `/tour`: 18 cards to try each module, in the order of the "in action" video.
+- A demo kit for a sample bookshop, Sunrise Books, in `examples/demo/sunrise-books`: the values, files and sample customers the tour and video use.
+- Sample policies and RoPAs for several sectors, in `examples/`.
+- Illustrations of ideas built on the CMS: voice consent (Sarvam AI) and the DPDP Wallet.
 
-Stakeholders: DPO
+The rights portal and the parental consent page are evaluation aids. The parental consent demo uses a placeholder one-time code.
 
-- Report a breach, with configurable breach types
-- Notify affected principals, entered inline or bulk-uploaded by CSV
-- Track the principal and Board deadlines (72 hours by default) with countdowns and alerts
-- Record the Board intimation and its reference
-- Download the Information report (interim while open) and the Action report as PDFs
+## Known gaps
 
-⚠ Gaps
-
-- 🔴 Nature, location, likely impact, mitigation and person responsible are not structured fields
-- 🔴 Only one Board milestone is recorded, not initial intimation and detailed report separately
-- 🔴 No breach response runbook
-
-## Audit, Evidence & Reporting
-
-Stakeholders: DPO, Auditor, Admin
-
-- Search the append-only, hash-chained audit ledger and verify the chain on demand; a daily job verifies it
-- Keep consent records append-only: each change adds a new record linked to the one it replaces, and every
-  consent action is also written to the audit ledger
-- Generate evidence certificates with a cryptographic trail and attestation (Legal Evidence Center)
-- View the DPO and Admin dashboards
-- Run background CSV exports: consent, principals, compliance, grievances, audit, parental consent, minor
-  guardian audit, notification log, admin logs and RoPA
-
-⚠ Gaps
-
-- 🔴 P2: no restore test that recomputes the audit chain
-- 🔴 The audit chain's latest hash is not sent outside the database each day, so a rebuilt chain would not be caught
-- 🔴 No job compares active consent records with their audit entries
-- 🔴 Consent events reach the audit log about every 2 minutes, not at once, so a crash can lose them
-- 🔴 Later: No access report
-
-## Integration & Notifications
-
-Stakeholders: Developers at Data Fiduciaries and Processors; DPO (configuration)
-
-- Use the client REST API, described in an OpenAPI spec, with API keys or principal tokens
-- Receive HMAC-signed webhooks for notifications, purges and OTPs, with a delivery log and retry
-- Poll for notifications and purge requests as the reconciliation path
-- Edit notification message templates
-- Follow the guides for chatbot, voice helpline and website integration
-
-⚠ Gaps
-
-- 🔴 New alert texts are English only
-- 🔴 P2: Webhooks have no host allow-list, validated-IP-only connection or redirect refusal
-- 🔴 Later: Console functions are not fully covered by the OpenAPI spec
-
-## Evaluation & Demonstrations
-
-Stakeholders: Evaluators
-
-- Follow the guided tour: policy configuration, consent verification, system integration, parental consent,
-  voice consent (Sarvam AI) and the DPDP Wallet
-- Start from sample policies and RoPAs for several sectors in `examples/`
-
-These are illustrations, not production features. The parental consent demo uses a placeholder OTP.
-
-## Security & Operations Gaps
-
-Cross-cutting items that do not belong to one feature area.
-
-| Area | Gap | Mark |
-|---|---|---|
-| Monitoring | No alerts for bulk reads, repeated audit reads or failed logins; no `/healthz` or job heartbeat | 🔴 P2 |
-| Web hardening | Output escaping review, CSV formula injection and strict JSON rejection remain | 🔴 P2 |
-| Supply chain | No dependency scan or SBOM | 🔴 P2 |
-| Database account | The app uses a database account that can change tables and switch off triggers; the default Docker setup uses `tsi_admin`, which owns the tables | 🔴 |
-| Key rotation | `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting | 🔴 |
-| Assurance | No external penetration test; several ISMS documents are not written | 🔴 |
+What is missing or partial, in order of priority: [gaps.md](gaps.md).

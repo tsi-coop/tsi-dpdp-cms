@@ -12,6 +12,8 @@ The two videos below show what it does and how it works.
 - [Functionality overview](https://youtu.be/n9zM8ZFAKk8), 4 minutes: what the CMS does, and for whom.
 - [TSI DPDP CMS in action](https://youtu.be/9M1tdKYvz3M), 10 minutes: every module, step by step.
 
+For the full list of what it does, see [Features](docs/specs/features.md).
+
 ## Before You Start
 
 - It is built for technology teams. Engineers are needed to deploy it, connect it to applications (consent capture, consent checks, purge handling, webhooks), set secrets and TLS, and write a policy and RoPA. The consoles are for the DPO and operators, once the technical team has set it up. Business and legal teams should expect to work through their technology team or an integrator.

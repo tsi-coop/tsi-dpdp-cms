@@ -11,7 +11,7 @@ Send opaque principal IDs, such as a customer number or a UUID, not email addres
 
 An opaque ID identifies nobody by itself. But it is still personal data, because you can link it to a person. So the CMS relies on your deployment to protect it, on disk and on the network.
 
-Principal IDs are stored as plain text in the database and the audit log. The CMS does not encrypt them in those columns. Doing so is parked by decision (see `docs/specs/features.md`).
+Principal IDs are stored as plain text in the database and the audit log. The CMS does not encrypt them in those columns. By decision, it relies on opaque IDs instead, as above. See [Choosing the principal ID](../guides/system-integration-guide.md#choosing-the-principal-id).
 
 ## 2. Application secrets
 
