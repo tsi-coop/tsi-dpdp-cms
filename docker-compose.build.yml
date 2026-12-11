@@ -11,9 +11,9 @@
 
 services:
   jetty_app:
-    # A fixed local name, so a source build is never tagged as the community image.
-    # This takes precedence over IMAGE_NAME in .env.
-    image: tsicoop/tsi-dpdp-cms:0.6.2-dev
+    # A fixed local name, with no version and no tsicoop/ prefix, so a source build is never
+    # tagged as, or pushed over, the community image. This takes precedence over IMAGE_NAME in .env.
+    image: tsi-dpdp-cms:source
     build:
       context: .
       dockerfile: Dockerfile
