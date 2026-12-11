@@ -244,6 +244,14 @@
 </main>
 
 <script>
+    function esc(s) {
+        if (s == null) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+    }
+    // A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+    // enough there: the browser decodes &#x27; back to ' before the script runs.
+    function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
+
     const API_URL_DASHBOARD = '/api/v1/admin/admindash';
     const AUTH_TOKEN = localStorage.getItem('authToken');
     const FIDUCIARY_ID = localStorage.getItem('fiduciary_id');
@@ -326,14 +334,14 @@
                     const isOverdue = g.days_left < 0;
                     return `
                         <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="px-4 py-3 font-mono text-xs text-slate-500">...${g.grievance_id.slice(-8)}</td>
-                            <td class="px-4 py-3 font-bold text-slate-700">${g.type.replace(/_/g, ' ')}</td>
-                            <td class="px-4 py-3 text-slate-500">${new Date(g.submission_timestamp).toLocaleDateString()}</td>
+                            <td class="px-4 py-3 font-mono text-xs text-slate-500">...${esc(g.grievance_id.slice(-8))}</td>
+                            <td class="px-4 py-3 font-bold text-slate-700">${esc(g.type.replace(/_/g, ' '))}</td>
+                            <td class="px-4 py-3 text-slate-500">${esc(new Date(g.submission_timestamp).toLocaleDateString())}</td>
                             <td class="px-4 py-3 font-semibold ${isOverdue ? 'text-red-600' : 'text-slate-600'}">
-                                ${isOverdue ? Math.abs(g.days_left) + ' days OVERDUE' : g.days_left + ' days left'}
+                                ${esc(isOverdue ? Math.abs(g.days_left) + ' days OVERDUE' : g.days_left + ' days left')}
                             </td>
                             <td class="px-4 py-3">
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-100 text-blue-700">${g.status}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-blue-100 text-blue-700">${esc(g.status)}</span>
                             </td>
                         </tr>
                     `;
@@ -375,8 +383,8 @@
         const clock = (label, remainingSeconds) => {
             const overdue = remainingSeconds < 0;
             return overdue
-                ? `<div><span class="text-xs text-slate-500">${label}</span> <span class="font-black text-red-600">OVERDUE by ${formatDuration(-remainingSeconds)}</span></div>`
-                : `<div><span class="text-xs text-slate-500">${label}</span> <span class="font-semibold ${remainingSeconds < 6 * 3600 ? 'text-amber-600' : 'text-slate-600'}">${formatDuration(remainingSeconds)} left</span></div>`;
+                ? `<div><span class="text-xs text-slate-500">${esc(label)}</span> <span class="font-black text-red-600">OVERDUE by ${formatDuration(-remainingSeconds)}</span></div>`
+                : `<div><span class="text-xs text-slate-500">${esc(label)}</span> <span class="font-semibold ${remainingSeconds < 6 * 3600 ? 'text-amber-600' : 'text-slate-600'}">${formatDuration(remainingSeconds)} left</span></div>`;
         };
         tbody.innerHTML = breachDeadlines.map(b => {
             // Two clocks: telling the affected principals (while the incident is OPEN) and informing the Data Protection Board
@@ -399,8 +407,8 @@
                 <tr class="${rowOverdue ? 'bg-red-50' : 'hover:bg-slate-50'} transition-colors">
                     <td class="px-4 py-3 font-bold text-slate-700"><a href="breach.html" class="hover:underline">${escHtml(b.title)}</a></td>
                     <td class="px-4 py-3 text-xs font-black uppercase">${escHtml(b.severity)}</td>
-                    <td class="px-4 py-3 text-slate-500">${new Date(b.detected_at).toLocaleString()}</td>
-                    <td class="px-4 py-3 text-slate-500">${shownDeadline ? new Date(shownDeadline).toLocaleString() : '\u2014'}</td>
+                    <td class="px-4 py-3 text-slate-500">${esc(new Date(b.detected_at).toLocaleString())}</td>
+                    <td class="px-4 py-3 text-slate-500">${esc(shownDeadline ? new Date(shownDeadline).toLocaleString() : '\u2014')}</td>
                     <td class="px-4 py-3">${cells.join('') || '<span class="text-slate-400">\u2014</span>'}</td>
                 </tr>`;
         }).join('');

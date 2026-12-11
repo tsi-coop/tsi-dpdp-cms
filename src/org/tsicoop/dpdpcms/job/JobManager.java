@@ -61,6 +61,7 @@ public class JobManager implements ServletContextListener {
     }
 
     private void checkAndExecuteJobs() {
+        Heartbeat.beat();
         try {
             scheduleNightlyFullRun();
             runDailyAuditVerification();
@@ -71,6 +72,7 @@ public class JobManager implements ServletContextListener {
             runDailyVisitorRetention();
             processNextPendingJob();
             new Audit().logEvents();
+            runFailedLoginCheck();
         } catch (Exception e) {
             System.err.println("[JobManager] Periodic run failed: " + e.getMessage());
         }
@@ -99,6 +101,22 @@ public class JobManager implements ServletContextListener {
             try (ResultSet rs = pstmt.executeQuery()) {
                 return rs.next();
             }
+        }
+    }
+
+    /** Every cycle: alert when failed logins pass FAILED_LOGIN_ALERT_THRESHOLD in 15 minutes (see SecurityAlerts). */
+    private void runFailedLoginCheck() {
+        PoolDB pool = null;
+        Connection conn = null;
+        try {
+            pool = new PoolDB();
+            conn = pool.getConnection();
+            org.tsicoop.dpdpcms.util.SecurityAlerts.checkFailedLogins(conn,
+                    org.tsicoop.dpdpcms.util.SecurityAlerts.threshold(System.getenv("FAILED_LOGIN_ALERT_THRESHOLD")), java.time.LocalDateTime.now());
+        } catch (Exception e) {
+            System.err.println("[JobManager] Failed-login check failed: " + e.getMessage());
+        } finally {
+            if (pool != null && conn != null) pool.cleanup(null, null, conn);
         }
     }
 
@@ -568,7 +586,7 @@ public class JobManager implements ServletContextListener {
             // Write Rows
             while (rs.next()) {
                 for (int i = 1; i <= cols; i++) {
-                    String val = rs.getString(i);
+                    String val = org.tsicoop.dpdpcms.util.CsvSafe.cell(rs.getString(i)); // no spreadsheet formulas
                     pw.print((val == null ? "" : "\"" + val.replace("\"", "\"\"") + "\"") + (i < cols ? "," : ""));
                 }
                 pw.println();

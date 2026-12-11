@@ -284,8 +284,8 @@
 
         return `
             <div class="flex flex-col gap-0.5">
-                <span class="actor-tag ${tagClass}">${type}</span>
-                <span class="text-[9px] font-mono text-gray-400 truncate max-w-[120px]" title="${id}">ID: ${id || 'N/A'}</span>
+                <span class="actor-tag ${tagClass}">${esc(type)}</span>
+                <span class="text-[9px] font-mono text-gray-400 truncate max-w-[120px]" title="${esc(id)}">ID: ${esc(id || 'N/A')}</span>
             </div>
         `;
     }
@@ -310,14 +310,14 @@
 
         row.innerHTML = `
             <td class="px-4 py-3 whitespace-nowrap">
-                <p class="text-sm font-semibold text-gray-700">${new Date(log.timestamp).toLocaleDateString()}</p>
-                <p class="text-[10px] text-gray-400 font-bold uppercase">${new Date(log.timestamp).toLocaleTimeString()}</p>
+                <p class="text-sm font-semibold text-gray-700">${esc(new Date(log.timestamp).toLocaleDateString())}</p>
+                <p class="text-[10px] text-gray-400 font-bold uppercase">${esc(new Date(log.timestamp).toLocaleTimeString())}</p>
             </td>
             <td class="px-4 py-3 whitespace-nowrap">
                 <span class="text-sm font-mono text-gray-600 bg-gray-100 px-2 py-0.5 rounded">${esc(log.user_id)}</span>
             </td>
             <td class="px-4 py-3 whitespace-nowrap">
-                <span class="text-[11px] font-bold px-2 py-1 rounded border ${actionClass}">${log.audit_action}</span>
+                <span class="text-[11px] font-bold px-2 py-1 rounded border ${actionClass}">${esc(log.audit_action)}</span>
             </td>
             <td class="px-4 py-3 whitespace-nowrap">${getActorTag(log.service_type, log.service_id)}</td>
             <td class="px-4 py-3 min-w-[300px]">
@@ -366,7 +366,7 @@
 
         } catch (error) {
             console.error("Audit load error:", error);
-            tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-500 font-bold">Failed to load audit trail: ${error.message}</td></tr>`;
+            tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-500 font-bold">Failed to load audit trail: ${esc(error.message)}</td></tr>`;
         }
     }
 

@@ -278,11 +278,11 @@
                         <p class="font-bold text-slate-800 text-sm">${esc(p.name)}</p>
                         <p class="text-[10px] text-slate-500 mt-1">${esc(p.description)}</p>
                     </div>
-                    <input type="checkbox" id="check-${p.id}" ${p.is_mandatory_for_service ? 'checked disabled' : (notForChildren ? 'disabled' : 'checked')}
+                    <input type="checkbox" id="check-${esc(p.id)}" ${esc(p.is_mandatory_for_service ? 'checked disabled' : (notForChildren ? 'disabled' : 'checked'))}
                         class="w-5 h-5 rounded border-slate-300 text-teal-600 focus:ring-teal-500">
                 </div>
                 <div class="flex gap-2 mt-3">
-                    <span class="text-[8px] font-black uppercase bg-white border px-1.5 py-0.5 rounded text-slate-400">Retention: ${p.retention_duration_value} ${p.retention_duration_unit}</span>
+                    <span class="text-[8px] font-black uppercase bg-white border px-1.5 py-0.5 rounded text-slate-400">Retention: ${esc(p.retention_duration_value)} ${esc(p.retention_duration_unit)}</span>
                     ${notForChildren ? '<span class="text-[8px] font-black uppercase bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded">Not for children (s.9(3))</span>' : ''}
                 </div>
             `;

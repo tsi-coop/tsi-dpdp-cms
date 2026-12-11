@@ -318,7 +318,7 @@
                         <div class="flex items-center gap-2 mt-0.5 flex-wrap">
                             <span class="text-[7px] font-black uppercase px-1.5 py-0.5 rounded ${statusColor}">${esc(statusLabel)}</span>
                             ${personaText ? `<span class="text-[8px] font-black text-teal-600 uppercase">${esc(personaText)}</span><span class="text-slate-200">&middot;</span>` : ''}
-                            <span class="text-[9px] text-slate-400 font-bold">${f.consents.filter(c => c.status === 'GRANTED').length} Active Purposes</span>
+                            <span class="text-[9px] text-slate-400 font-bold">${esc(f.consents.filter(c => c.status === 'GRANTED').length)} Active Purposes</span>
                         </div>
                     </div>
                 </div>
@@ -427,7 +427,7 @@
                     <p class="text-[10px] text-slate-400 mt-1 italic leading-tight">${esc(p.description || '')}</p>
                     ${p.information_only ? '<p class="text-[8px] font-black text-slate-500 uppercase mt-1">For your information: not based on consent</p>' : (p.is_mandatory_for_service ? '<p class="text-[8px] font-black text-amber-600 uppercase mt-1">Required for service</p>' : '')}
                 </div>
-                ${p.information_only ? '' : `<input type="checkbox" class="grant-consent-chk w-5 h-5 accent-teal-700 mt-1 shrink-0" value="${esc(p.id)}" data-name="${esc(p.name)}" ${p.is_mandatory_for_service ? 'checked disabled' : ''}>`}
+                ${p.information_only ? '' : `<input type="checkbox" class="grant-consent-chk w-5 h-5 accent-teal-700 mt-1 shrink-0" value="${esc(p.id)}" data-name="${esc(p.name)}" ${esc(p.is_mandatory_for_service ? 'checked disabled' : '')}>`}
             `;
             consentsList.appendChild(row);
         });
@@ -454,7 +454,7 @@
             f.audit.slice().reverse().forEach(log => {
                 const entry = document.createElement('div');
                 entry.className = "relative mb-6";
-                entry.innerHTML = `<div class="absolute -left-[19px] top-1 w-2.5 h-2.5 rounded-full ring-4 ring-slate-50 ${log.phase === 'ERASURE' ? 'bg-red-500' : 'bg-teal-500'}"></div><div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm transition-all hover:border-teal-200"><div class="flex justify-between items-start mb-2"><span class="text-[7px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase">${esc(log.phase)}</span><span class="text-[8px] text-slate-400 font-mono">${esc(log.time)}</span></div><p class="text-[10px] font-bold text-slate-700 leading-tight">${esc(log.action)}</p><div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-50"><span class="text-[8px] text-slate-400 font-black uppercase tracking-widest flex items-center gap-1">ACTOR: ${esc(log.actor)}</span><span class="text-[8px] font-black text-teal-600 uppercase italic">${esc(log.status)}</span></div></div>`;
+                entry.innerHTML = `<div class="absolute -left-[19px] top-1 w-2.5 h-2.5 rounded-full ring-4 ring-slate-50 ${esc(log.phase === 'ERASURE' ? 'bg-red-500' : 'bg-teal-500')}"></div><div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm transition-all hover:border-teal-200"><div class="flex justify-between items-start mb-2"><span class="text-[7px] font-black bg-slate-100 text-slate-500 px-2 py-0.5 rounded uppercase">${esc(log.phase)}</span><span class="text-[8px] text-slate-400 font-mono">${esc(log.time)}</span></div><p class="text-[10px] font-bold text-slate-700 leading-tight">${esc(log.action)}</p><div class="flex items-center justify-between mt-3 pt-2 border-t border-slate-50"><span class="text-[8px] text-slate-400 font-black uppercase tracking-widest flex items-center gap-1">ACTOR: ${esc(log.actor)}</span><span class="text-[8px] font-black text-teal-600 uppercase italic">${esc(log.status)}</span></div></div>`;
                 list.appendChild(entry);
             });
         });

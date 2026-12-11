@@ -304,6 +304,9 @@
         if (s == null) return '';
         return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
     }
+    // A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+    // enough there: the browser decodes &#x27; back to ' before the script runs.
+    function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
     // --- Configuration ---
     const API_URL_KEYS = '/api/v1/admin/apikey';
     const API_URL_FIDUCIARIES_LIST = '/api/v1/admin/fiduciary';
@@ -366,7 +369,7 @@
         default:
           colorClass = 'bg-gray-100 text-gray-800';
       }
-      return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${status}</span>`;
+      return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${esc(status)}</span>`;
     }
 
     function getFiduciaryName(id) {
@@ -386,16 +389,16 @@
         
         const actionsHtml = `
             ${showRevoke ?
-                `<button class="text-red-600 hover:text-red-900 font-medium text-sm" onclick="revokeKey('${key.key_id}')">Revoke</button>`
+                `<button class="text-red-600 hover:text-red-900 font-medium text-sm" onclick="revokeKey(${jsArg(key.key_id)})">Revoke</button>`
                 : `<span class="text-gray-500 text-xs">Revoked</span>`}
         `;
 
         row.innerHTML = `
-            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">...${keyHashSuffix}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">...${esc(keyHashSuffix)}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${esc(getFiduciaryName(key.fiduciary_id))}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${esc(targetEntity)}</td>
             <td class="px-4 py-3 text-sm text-gray-600">
-                ${key.permissions ? key.permissions.join(', ') : 'None'}
+                ${esc(key.permissions ? key.permissions.join(', ') : 'None')}
             </td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">${createStatusBadge(key.status)}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">

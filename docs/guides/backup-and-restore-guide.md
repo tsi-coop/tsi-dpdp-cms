@@ -74,10 +74,28 @@ consent_records: 7 rows
 audit_logs: 84 rows
 ...
   app.enc_key: set
+Recomputing the audit chain in the restored copy...
+  rows checked        : 84
+  rows verified       : 84
+  link-only (legacy)  : 0
+  breaks              : 0
+  first break         : none
+  RESULT: INTACT
 Verification complete - backup is restorable.
 ```
 
 What to check: the row counts should be close to what you see in the system, and `app.enc_key: set` must be there. If the last line is not `Verification complete`, the backup is not usable. Do not rely on it.
+
+The audit chain lines come from recomputing every audit entry's hash in the restored copy. `RESULT: INTACT` means the audit log in the backup is exactly as the CMS wrote it. If an entry was changed or removed, the check names the first broken row and the drill stops before `Verification complete`. Do not restore that backup live until you know why. Rows written before v0.6 are checked for their link only, and are counted as `link-only (legacy)`.
+
+To run the same check on the live database at any time, or to see how it works row by row:
+
+```bash
+./scripts/verify-audit-chain.sh            # the live database
+./scripts/verify-audit-chain.sh --show 3   # also walks through the first 3 rows
+```
+
+It only reads. It exits 0 when the chain is intact and 1 when it is broken.
 
 ---
 

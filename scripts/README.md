@@ -4,7 +4,8 @@
 |---|---|
 | `db-migrate.sh <number>` | Lists the migrations from that number on, and asks you to type `MIGRATE`. Then it stops the application, backs up the database, and applies the migrations in order. It stops at the first error and leaves the application stopped. `--yes` skips the question. The number must be 18 or more. |
 | `backup.sh` | Backs up the database, the report files and, if you choose, the secrets. |
-| `restore.sh` | Lists backups, proves that one restores, restores it into the live system, or recovers the secrets. |
+| `restore.sh` | Lists backups, proves that one restores (including the audit chain check below), restores it into the live system, or recovers the secrets. |
+| `verify-audit-chain.sh` | Recomputes the audit ledger's hash chain and says whether it is intact. Read-only. `--show N` walks through the first N rows step by step. `--container <name>` checks another database container. The check itself is `audit-chain-check.sql`. |
 | `db-common.sh` | Used by the others. Not run directly. |
 
 `db-migrate.sh` and `restore.sh --live` take a safety backup first. It goes to `LOCAL_BACKUP_DIR` as `<database>_before_*.sql.gz`. It holds the database only, and is not encrypted. Keep it private, and delete it when you no longer need it.

@@ -296,7 +296,7 @@
         if (policies.length > 1) {
             const pills = policies.map(p => {
                 const isActive = p.policy_id === activePolicyEntry.policy_id;
-                return `<button onclick="selectPolicy('${esc(p.policy_id)}')" aria-pressed="${isActive}" style="padding:6px 16px;border-radius:20px;font-size:0.8rem;font-weight:700;cursor:pointer;border:2px solid ${isActive ? 'var(--tsi-primary)' : '#e2e8f0'};background:${isActive ? 'var(--tsi-primary)' : 'white'};color:${isActive ? 'white' : '#475569'};transition:all 0.2s;">${esc(p.title || p.policy_id)}</button>`;
+                return `<button onclick="selectPolicy(${jsArg(p.policy_id)})" aria-pressed="${isActive}" style="padding:6px 16px;border-radius:20px;font-size:0.8rem;font-weight:700;cursor:pointer;border:2px solid ${isActive ? 'var(--tsi-primary)' : '#e2e8f0'};background:${isActive ? 'var(--tsi-primary)' : 'white'};color:${isActive ? 'white' : '#475569'};transition:all 0.2s;">${esc(p.title || p.policy_id)}</button>`;
             }).join('');
             // Only claim we've scoped to the persona when every remaining policy actually
             // carries that tag -- if none matched, portal.js fell back to the unfiltered
@@ -376,7 +376,7 @@
             const checked = isClosed ? false : (existingPrefs[p.id] !== undefined ? existingPrefs[p.id] : p.is_mandatory_for_service);
             const disabled = (p.is_mandatory_for_service || isClosed) ? 'disabled' : '';
             return `
-            <div class="toggle-row ${p.is_mandatory_for_service ? 'mandatory' : ''}" style="${isClosed ? 'opacity:0.7;' : ''}">
+            <div class="toggle-row ${esc(p.is_mandatory_for_service ? 'mandatory' : '')}" style="${isClosed ? 'opacity:0.7;' : ''}">
                 <div style="flex:1;padding-right:16px;">
                     <div style="font-weight:700;font-size:0.875rem;color:#1e293b;">${esc(p.name)}</div>
                     <div class="purpose-desc">${esc(p.description || '')}</div>
@@ -390,7 +390,7 @@
             </div>`;
         }).join('');
 
-        let langOptions = langs.map(l => `<option value="${l}" ${l === currentLang ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('');
+        let langOptions = langs.map(l => `<option value="${esc(l)}" ${l === currentLang ? 'selected' : ''}>${esc(l.toUpperCase())}</option>`).join('');
 
         area.innerHTML = `
             <div id="save-success" class="success-banner" role="status" aria-live="polite">Your consent preferences have been saved.</div>
@@ -687,7 +687,7 @@
             let color = granted ? '#15803d' : '#b91c1c';
             purposeHtml += `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#f8fafc;border-radius:6px;border:1px solid #e2e8f0;margin-bottom:8px;">
                 <span style="font-weight:700;font-size:0.8rem;color:#1e293b;">${esc(item.purpose_agreed_to || item.data_point_id)}</span>
-                <span style="font-weight:800;font-size:0.75rem;color:${color};">${label}</span>
+                <span style="font-weight:800;font-size:0.75rem;color:${color};">${esc(label)}</span>
             </div>`;
         });
 
@@ -733,14 +733,14 @@
             listEl.innerHTML = '<p style="color:#64748b;font-size:0.85rem;text-align:center;padding:12px;">No eligible purposes found for withdrawal.</p>';
         } else {
             listEl.innerHTML = eligible.map(p => `
-                <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;cursor:${p.active ? 'pointer' : 'default'};opacity:${p.active ? '1' : '0.55'};">
+                <label style="display:flex;align-items:flex-start;gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;cursor:${esc(p.active ? 'pointer' : 'default')};opacity:${esc(p.active ? '1' : '0.55')};">
                     <input type="checkbox" class="withdraw-purpose-chk" value="${esc(p.id)}"
-                        ${p.active ? 'checked' : 'disabled'}
-                        style="margin-top:2px;width:15px;height:15px;accent-color:var(--tsi-primary);cursor:${p.active ? 'pointer' : 'not-allowed'};">
+                        ${esc(p.active ? 'checked' : 'disabled')}
+                        style="margin-top:2px;width:15px;height:15px;accent-color:var(--tsi-primary);cursor:${esc(p.active ? 'pointer' : 'not-allowed')};">
                     <span>
                         <span style="display:block;font-weight:700;font-size:0.85rem;color:#1e293b;">${esc(p.name)}</span>
-                        <span style="font-size:0.7rem;color:${p.active ? (p.mandatory ? '#b45309' : '#15803d') : '#64748b'};">
-                            ${p.active ? (p.mandatory ? 'Active · Required for service' : 'Active') : 'Already Withdrawn'}
+                        <span style="font-size:0.7rem;color:${esc(p.active ? (p.mandatory ? '#b45309' : '#15803d') : '#64748b')};">
+                            ${esc(p.active ? (p.mandatory ? 'Active · Required for service' : 'Active') : 'Already Withdrawn')}
                         </span>
                     </span>
                 </label>
@@ -834,7 +834,7 @@
                 <td style="color:#64748b;">${esc(n.nominee_contact)}</td>
                 <td style="color:#64748b;">${esc(formatTimestamp(n.valid_from).split(',')[0])} \u2013 ${until}</td>
                 <td>${getStatusBadge(n.status)}</td>
-                <td>${current ? `<button style="background:none;border:none;color:#b91c1c;font-weight:600;cursor:pointer;font-size:0.75rem;" onclick="revokeNomination('${esc(n.nomination_id)}')">Revoke</button>` : ''}</td>
+                <td>${current ? `<button style="background:none;border:none;color:#b91c1c;font-weight:600;cursor:pointer;font-size:0.75rem;" onclick="revokeNomination(${jsArg(n.nomination_id)})">Revoke</button>` : ''}</td>
             </tr>`;
         }).join('');
     }
@@ -878,7 +878,7 @@
                     ? esc(formatTimestamp(r.due_date).split(',')[0]) + (r.overdue ? ' <span style="color:#b91c1c;font-weight:700;">(overdue)</span>' : '')
                     : '<span style="color:#94a3b8;">Not set</span>';
                 const complain = (r.status === 'REJECTED' || r.overdue)
-                    ? `<button class="btn-link" style="background:none;border:none;color:#0f766e;font-weight:600;cursor:pointer;padding:0;font-size:0.75rem;" onclick="complainAboutRequest('${esc(r.request_id)}')">Raise a complaint about this request</button>`
+                    ? `<button class="btn-link" style="background:none;border:none;color:#0f766e;font-weight:600;cursor:pointer;padding:0;font-size:0.75rem;" onclick="complainAboutRequest(${jsArg(r.request_id)})">Raise a complaint about this request</button>`
                     : '';
                 return `<tr>
                     <td style="font-family:monospace;font-size:0.75rem;color:#64748b;">${esc(r.reference_number)}</td>
@@ -1040,7 +1040,7 @@
             <select id="fb-${esc(r.grievance_id)}" style="font-size:0.75rem;padding:2px;">
                 <option value="5">5 – very good</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1 – poor</option>
             </select>
-            <button style="background:none;border:none;color:#0f766e;font-weight:600;cursor:pointer;font-size:0.75rem;" onclick="sendFeedback('${esc(r.grievance_id)}')">Send</button></span>`;
+            <button style="background:none;border:none;color:#0f766e;font-weight:600;cursor:pointer;font-size:0.75rem;" onclick="sendFeedback(${jsArg(r.grievance_id)})">Send</button></span>`;
     }
 
     async function sendFeedback(grievanceId) {

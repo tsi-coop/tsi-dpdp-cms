@@ -193,11 +193,11 @@
     function renderPersonaPills(section) {
         section.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;" role="group" aria-label="You are logging in as">${
             personaList.map(p => `<button type="button" class="persona-pill" data-persona-id="${esc(p.id)}"
-                aria-pressed="${p.id === selectedPersonaId}"
+                aria-pressed="${esc(p.id === selectedPersonaId)}"
                 style="padding:8px 18px;border-radius:20px;font-size:0.85rem;font-weight:700;cursor:pointer;
-                border:2px solid ${p.id === selectedPersonaId ? 'var(--tsi-primary)' : '#e2e8f0'};
-                background:${p.id === selectedPersonaId ? 'var(--tsi-primary)' : 'white'};
-                color:${p.id === selectedPersonaId ? 'white' : '#475569'};transition:all 0.2s;">${esc(p.label)}</button>`).join('')
+                border:2px solid ${esc(p.id === selectedPersonaId ? 'var(--tsi-primary)' : '#e2e8f0')};
+                background:${esc(p.id === selectedPersonaId ? 'var(--tsi-primary)' : 'white')};
+                color:${esc(p.id === selectedPersonaId ? 'white' : '#475569')};transition:all 0.2s;">${esc(p.label)}</button>`).join('')
         }</div>`;
         section.querySelectorAll('.persona-pill').forEach(btn => {
             btn.addEventListener('click', () => selectPersona(btn.dataset.personaId));

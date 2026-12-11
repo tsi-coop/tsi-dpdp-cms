@@ -178,6 +178,11 @@ else
   read_backup | docker exec -i "$CHK" psql -U "$POSTGRES_USER" -d verify -v ON_ERROR_STOP=1 -q >/dev/null
   apply_enc_key "$CHK" verify "$POSTGRES_USER"
   run_checks "$CHK" verify "$POSTGRES_USER"
+  log "Recomputing the audit chain in the restored copy..."
+  CHAIN_OUT="$("$SCRIPT_DIR/verify-audit-chain.sh" --container "$CHK" --db verify --user "$POSTGRES_USER" 2>&1)" && CHAIN_RC=0 || CHAIN_RC=$?
+  echo "$CHAIN_OUT" | sed -n '/^rows checked/,$p' | sed 's/^/  /'
+  echo "$CHAIN_OUT" | grep '^BREAK' | sed 's/^/  /' || true
+  [ "$CHAIN_RC" -eq 0 ] || die "the audit chain in this backup is not intact (see above). Do not restore it live without finding out why."
 
   if [ -n "$UPLOADS_FILE" ]; then
     UCHK="$(mktemp -d)"

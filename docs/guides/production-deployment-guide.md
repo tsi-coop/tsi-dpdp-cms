@@ -295,6 +295,19 @@ ss -tlnp | grep 5432
 
 *Database on a different server:* from a machine that is not the application server, `nc -zv <db-host> 5432` should fail to connect.
 
+5. The app reports itself healthy:
+
+```bash
+docker compose ps jetty_app
+curl -s http://localhost:8080/healthz
+```
+
+> After about 90 seconds the status should show `(healthy)`, and `/healthz` should answer `{"status":"ok","database":"ok","scheduler":"ok","daily_jobs":"ok"}`.
+
+`/healthz` needs no login and shows nothing but these four words. Point your uptime monitor at it. It answers 503 when the database does not respond, when the background job scheduler has not run for 15 minutes, or when a daily job (nightly compliance run, audit chain check, nomination sweep, visitor retention) is more than 2 days behind. Docker marks the container `unhealthy` after three failed checks.
+
+The CMS also raises a security alert when failed logins across all users reach `FAILED_LOGIN_ALERT_THRESHOLD` (default 20) within 15 minutes. Wrong passwords and wrong second-factor codes both count. The alert is an audit entry `SECURITY_ALERT`, a log line that starts with `[SECURITY_ALERT]`, and a red banner on the admin dashboard for 24 hours. It is raised at most once every 15 minutes. To be told at once, have your log tool watch for that prefix.
+
 If every request shows an error page, run `docker compose logs jetty_app | tail -30`. The line `The server does not support SSL` means the database does not have SSL on. *Database in Docker:* Step 3's Postgres settings were not applied, so run `docker compose up -d` again and repeat check 2. *Database on a different server:* turn SSL on there (Step 2c). If the log shows `Connection refused`, `timed out` or `no pg_hba.conf entry`, the firewall, `listen_addresses` or the `pg_hba.conf` line is blocking the application server.
 
 ### Step 6: Create the admin account
@@ -419,7 +432,7 @@ Put the database on a private subnet with no public IP, reachable only from the 
 
 ### Step 5: Start, create the admin, and check
 
-Start the application as in Step 3. Check the log for `Service started in production environment`. Then create the admin account and set each organisation's OTP mode, exactly as in Docker Step 6 (open `/console/setup/init.html` with your `TSI_BOOTSTRAP_TOKEN`).
+Start the application as in Step 3. Check the log for `Service started in production environment`, and that `curl -s http://localhost:8080/healthz` answers `"status":"ok"` (see Docker Step 5, check 5). Then create the admin account and set each organisation's OTP mode, exactly as in Docker Step 6 (open `/console/setup/init.html` with your `TSI_BOOTSTRAP_TOKEN`).
 
 > Checkpoint: you can sign in to the console over `https://`.
 
@@ -542,7 +555,7 @@ done
 - `db/28` allows only one live version per policy. It stops with a message if a policy already has two ACTIVE versions (archive the older one, then run it again).
 - `db/18` makes the audit trail append-only and numbers the existing rows; on a large audit table allow a few minutes. Take the backup first.
 - Before you deploy, make sure `.env` has real secrets: production now refuses to start on a placeholder, or a `JWT_SECRET` shorter than 32 characters.
-- Optional settings (all described in `production.env`; leave them unset for the defaults): `MFA_ENFORCE`, `TOKEN_TTL_MINUTES`, `TRUSTED_PROXY`, `WIDGET_APP_PER_MINUTE`, `WIDGET_ADDRESS_PER_MINUTE`, `WIDGET_ADDRESS_NEW_VISITORS_PER_HOUR`, `WIDGET_DAILY_NEW_VISITORS`, `ACCESS_SLA_DAYS`, `CORRECTION_SLA_DAYS`, `PURGE_COMPLETION_SLA_DAYS`, `POLICY_CACHE_TTL_SECONDS`. If you run behind nginx or another proxy, set `TRUSTED_PROXY` to its address.
+- Optional settings (all described in `production.env`; leave them unset for the defaults): `MFA_ENFORCE`, `TOKEN_TTL_MINUTES`, `TRUSTED_PROXY`, `WIDGET_APP_PER_MINUTE`, `WIDGET_ADDRESS_PER_MINUTE`, `WIDGET_ADDRESS_NEW_VISITORS_PER_HOUR`, `WIDGET_DAILY_NEW_VISITORS`, `ACCESS_SLA_DAYS`, `CORRECTION_SLA_DAYS`, `PURGE_COMPLETION_SLA_DAYS`, `POLICY_CACHE_TTL_SECONDS`, `WEBHOOK_ALLOWED_HOSTS`, `FAILED_LOGIN_ALERT_THRESHOLD`. Set `WEBHOOK_ALLOWED_HOSTS` to the hosts your Apps receive webhooks on. If you run behind nginx or another proxy, set `TRUSTED_PROXY` to its address.
 
 After upgrading to v0.6, check:
 

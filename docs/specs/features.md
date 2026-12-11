@@ -33,6 +33,9 @@ For: Admin, and the DPO for their own team.
 - Two-step sign-in (TOTP), required in production for the Admin, DPO and Auditor. Sessions expire and can be revoked. Logins are rate-limited.
 - Account recovery with a Master Recovery Key.
 - White-labelling: `BRAND_NAME` rebrands the console, rights portal, tour and report footers.
+- A `/healthz` endpoint for Docker and uptime monitors. It checks the database, the job scheduler and the daily jobs.
+- Request bodies must be one JSON object, with each key once and nothing after it. Anything else gets a 400.
+- The console and rights portal escape every value they show. Exported CSV values cannot start a spreadsheet formula.
 
 ## Policy, notice and RoPA
 
@@ -116,7 +119,9 @@ For: DPO.
 
 For: DPO, Auditor and Admin.
 
+- A security alert when failed logins pass a threshold in 15 minutes: an audit entry, a log line and a banner on the admin dashboard.
 - An append-only, hash-chained audit ledger. Search it, and verify the chain on demand; a daily job also verifies it.
+- `scripts/verify-audit-chain.sh` recomputes the chain outside the app, from the raw rows, and can show each step. The restore drill runs it on every backup it checks.
 - Append-only consent records: each change adds a record linked to the one it replaces, and is also written to the audit ledger.
 - Evidence certificates with a cryptographic trail and attestation, from the Legal Evidence Center.
 - DPO and Admin dashboards.
@@ -128,6 +133,7 @@ For: developers at Data Fiduciaries and Processors; the DPO, for configuration.
 
 - A client REST API, described in an OpenAPI spec, used with API keys or principal tokens.
 - HMAC-signed webhooks for notifications, purges and one-time codes, with a delivery log and retries.
+- Webhooks go only to public HTTPS addresses. Each delivery connects to the address it checked, never follows a redirect, and can be limited to listed hosts (`WEBHOOK_ALLOWED_HOSTS`).
 - Polling for notifications and purge requests, as the reconciliation path.
 - Editable notification message templates.
 - Guides for website, chatbot and voice helpline integration.

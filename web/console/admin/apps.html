@@ -316,6 +316,9 @@
         if (s == null) return '';
         return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
     }
+    // A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+    // enough there: the browser decodes &#x27; back to ' before the script runs.
+    function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
     // --- Configuration ---
     // Assuming API structure based on FiduciaryService and convention
     const API_URL_APPS = '/api/v1/admin/app';
@@ -364,7 +367,7 @@
             case 'REVOKED': colorClass = 'bg-red-100 text-red-800'; break;
             default: colorClass = 'bg-gray-100 text-gray-800';
         }
-        return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${status}</span>`;
+        return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${esc(status)}</span>`;
     }
 
     // Function to get Fiduciary Name from ID (for display purposes)
@@ -383,7 +386,7 @@
 
         const actionsHtml = `
             ${showDeactivate ?
-                `<button class="text-indigo-600 hover:text-indigo-900 font-medium text-sm mr-2" onclick="editApp('${app.app_id}', '${app.fiduciary_id}')">Edit</button><button class="text-red-600 hover:text-red-900 font-medium text-sm" onclick="deactivateApp('${app.app_id}', '${app.fiduciary_id}')">Deactivate</button>`
+                `<button class="text-indigo-600 hover:text-indigo-900 font-medium text-sm mr-2" onclick="editApp(${jsArg(app.app_id)}, ${jsArg(app.fiduciary_id)})">Edit</button><button class="text-red-600 hover:text-red-900 font-medium text-sm" onclick="deactivateApp(${jsArg(app.app_id)}, ${jsArg(app.fiduciary_id)})">Deactivate</button>`
                 : `<span class="text-gray-500 text-xs">Access Suspended</span>`}
         `;
 
@@ -391,7 +394,7 @@
             <td class="px-4 py-3 text-sm font-medium text-gray-900 break-words">${esc(app.name) || 'N/A'}<div class="text-xs font-normal text-gray-400">${esc(app.app_type === 'walkin_desk' ? 'walk-in desk' : app.app_type)}</div></td>
             <td class="px-4 py-3 text-sm text-gray-600 break-words">${esc(getFiduciaryName(app.fiduciary_id))}</td>
             <td class="px-4 py-3 text-sm text-gray-600">${esc(app.processing_purposes) || 'N/A'}</td>
-            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${app.dpa_reference || 'N/A'}</td>
+            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-600">${esc(app.dpa_reference || 'N/A')}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">${createStatusBadge(app.status)}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">
                 ${actionsHtml}

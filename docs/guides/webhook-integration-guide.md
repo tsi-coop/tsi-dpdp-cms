@@ -289,7 +289,11 @@ function verifyWebhook(rawBody, signatureHeader, secret) {
 
 Your webhook address must use HTTPS. The CMS refuses other addresses when you save them.
 
-The CMS also looks up your host name. It refuses the address if the name points to a loopback, link-local, private, multicast or any-local address. Link-local covers cloud metadata addresses such as `169.254.169.254`. It checks when you save, and again before every delivery, in case the DNS answer changes. Use an HTTPS address that resolves publicly.
+The CMS also looks up your host name. It refuses the address if any address the name points to is not on the public internet: loopback, private (including IPv6 `fc00::/7`), link-local, carrier NAT (`100.64.0.0/10`), multicast, documentation, benchmarking or reserved ranges, or an IPv6 address that wraps one of these. Link-local covers cloud metadata addresses such as `169.254.169.254`. It checks when you save, and again before every delivery. Each delivery connects to the exact address it checked, so a DNS answer that changes in between cannot send it elsewhere. The certificate is still checked against your host name. Use an HTTPS address that resolves publicly.
+
+The CMS does not follow redirects. A `3xx` answer counts as a failed delivery, and is retried like any other failure. Give the final address, not one that redirects.
+
+If the operator has set `WEBHOOK_ALLOWED_HOSTS`, your host must be on that list, both when you save and when the CMS sends. Ask them to add it.
 
 ## 6. Setting Up a Webhook
 

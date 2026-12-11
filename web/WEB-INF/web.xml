@@ -101,6 +101,16 @@
 		<dispatcher>FORWARD</dispatcher>
 	</filter-mapping>
 
+	<!-- Health check for Docker and uptime monitors: no login, ok/failed only (see HealthServlet). -->
+	<servlet>
+		<servlet-name>health</servlet-name>
+		<servlet-class>org.tsicoop.dpdpcms.framework.HealthServlet</servlet-class>
+	</servlet>
+	<servlet-mapping>
+		<servlet-name>health</servlet-name>
+		<url-pattern>/healthz</url-pattern>
+	</servlet-mapping>
+
 	<!--
       Jetty's bundled webdefault-ee10.xml (merged into every webapp ahead of
       this file) sets dirAllowed=true on the "default" servlet, so any

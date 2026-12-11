@@ -160,6 +160,22 @@ public class AdminDash implements Action {
             metrics.put("active_fiduciaries", getSimpleCount(conn, pool, "SELECT COUNT(*) FROM fiduciaries WHERE status IN ('ACTIVE', 'PENDING')"));
             metrics.put("active_processors", getSimpleCount(conn, pool, "SELECT COUNT(*) FROM apps WHERE status = 'ACTIVE'"));
             metrics.put("failed_purges", getSimpleCount(conn, pool, "SELECT COUNT(*) FROM purge_requests WHERE status = 'PURGE_FAILED'"));
+            // Security alerts in the last 24 hours, newest first (shown as a banner).
+            org.json.simple.JSONArray alerts = new org.json.simple.JSONArray();
+            try (java.sql.PreparedStatement ps = conn.prepareStatement(
+                    "SELECT \"timestamp\", context_details FROM audit_logs WHERE audit_action = ? AND \"timestamp\" > ? ORDER BY seq DESC LIMIT 5")) {
+                ps.setString(1, org.tsicoop.dpdpcms.util.Constants.ACTION_SECURITY_ALERT);
+                ps.setTimestamp(2, java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusHours(24)));
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        JSONObject al = new JSONObject();
+                        al.put("time", rs.getTimestamp(1).toLocalDateTime().toString());
+                        al.put("details", rs.getString(2));
+                        alerts.add(al);
+                    }
+                }
+            }
+            metrics.put("security_alerts", alerts);
         } finally {
             if (pool != null && conn != null) pool.cleanup(null, null, conn);
         }

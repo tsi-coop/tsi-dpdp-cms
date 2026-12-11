@@ -312,6 +312,9 @@ function esc(s) {
     if (s == null) return '';
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
 }
+// A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+// enough there: the browser decodes &#x27; back to ' before the script runs.
+function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
 const API_URL = '/api/v1/admin/fiduciary';
 const AUTH_TOKEN = localStorage.getItem('authToken');
 const USER_NAME = localStorage.getItem('username');
@@ -382,7 +385,7 @@ async function openVerifyDnsModal(id) {
 
     currentDnsVerifyFiduciaryId = fiduciary.fiduciary_id;
     document.getElementById('dns-txt-record-output').textContent =
-        `Host: ${fiduciary.cms_cname}    Value: dpdp-verify=${fiduciary.dns_txt_record_token}`;
+        `Host: ${esc(fiduciary.cms_cname)}    Value: dpdp-verify=${esc(fiduciary.dns_txt_record_token)}`;
     setValidationStatusText(fiduciary.domain_validation_status || 'PENDING');
     dnsVerifyModalOverlay.style.display = 'flex';
 }
@@ -411,7 +414,7 @@ function createStatusBadge(status) {
         default:
             colorClass = 'bg-gray-100 text-gray-800';
     }
-    return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${status}</span>`;
+    return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${esc(status)}</span>`;
 }
 
 function createFiduciaryRow(fiduciary) {
@@ -422,12 +425,12 @@ function createFiduciaryRow(fiduciary) {
     const needsDnsVerification = (fiduciary.domain_validation_status || 'PENDING') !== 'VALIDATED';
 
     const actionsHtml = `
-        <button class="text-indigo-600 hover:text-indigo-900 font-medium text-sm mr-2" onclick="editFiduciary('${fiduciary.fiduciary_id}')">Edit</button>
+        <button class="text-indigo-600 hover:text-indigo-900 font-medium text-sm mr-2" onclick="editFiduciary(${jsArg(fiduciary.fiduciary_id)})">Edit</button>
         ${needsDnsVerification ?
-            `<button class="text-teal-600 hover:text-teal-900 font-medium text-sm mr-2" onclick="openVerifyDnsModal('${fiduciary.fiduciary_id}')">Verify DNS</button>`
+            `<button class="text-teal-600 hover:text-teal-900 font-medium text-sm mr-2" onclick="openVerifyDnsModal(${jsArg(fiduciary.fiduciary_id)})">Verify DNS</button>`
             : ''}
         ${showDeactivate ?
-            `<button class="text-red-600 hover:text-red-900 font-medium text-sm" onclick="deactivateFiduciary('${fiduciary.fiduciary_id}')">Deactivate</button>`
+            `<button class="text-red-600 hover:text-red-900 font-medium text-sm" onclick="deactivateFiduciary(${jsArg(fiduciary.fiduciary_id)})">Deactivate</button>`
             : `<span class="text-gray-500 text-xs">Access Suspended</span>`}
     `;
 

@@ -8,11 +8,6 @@ import org.tsicoop.dpdpcms.util.Constants;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import java.net.InetAddress;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -64,12 +59,9 @@ public class WebhookDispatcher {
             r -> { Thread t = new Thread(r, "webhook-dispatch"); t.setDaemon(true); return t; },
             (r, executor) -> System.err.println("[WebhookDispatcher] Delivery queue full -- dropping a webhook task."));
 
-    private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
-            .executor(DELIVERY_EXECUTOR)
-            .connectTimeout(Duration.ofSeconds(5))
-            .build();
-
-    private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
+    // Sent by WebhookSender: to the checked address only, never following a redirect.
+    private static final int CONNECT_TIMEOUT_MS = 5_000;
+    private static final int READ_TIMEOUT_MS = 10_000;
 
     /** Total sends per delivery: the first attempt plus MAX_ATTEMPTS - 1 retries. */
     static final int MAX_ATTEMPTS = 6;
@@ -134,16 +126,12 @@ public class WebhookDispatcher {
         return envelope.toJSONString();
     }
 
-    private static HttpRequest buildRequest(String url, String secret, String body, UUID deliveryId, int attemptNumber) throws Exception {
-        return HttpRequest.newBuilder()
-                .uri(URI.create(url))
-                .header("Content-Type", "application/json")
-                .header("X-TSI-Signature", "sha256=" + hmacSha256Hex(body, secret))
-                .header("X-TSI-Delivery-Id", deliveryId.toString())
-                .header("X-TSI-Delivery-Attempt", Integer.toString(attemptNumber))
-                .timeout(REQUEST_TIMEOUT)
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
+    private static java.util.Map<String, String> signedHeaders(String secret, String body, UUID deliveryId, int attemptNumber) throws Exception {
+        java.util.Map<String, String> h = new java.util.LinkedHashMap<>();
+        h.put("X-TSI-Signature", "sha256=" + hmacSha256Hex(body, secret));
+        h.put("X-TSI-Delivery-Id", deliveryId.toString());
+        h.put("X-TSI-Delivery-Attempt", Integer.toString(attemptNumber));
+        return h;
     }
 
     // ---------------------------------------------------------------------------------------
@@ -153,23 +141,19 @@ public class WebhookDispatcher {
     private static void sendOnce(JSONObject config, String fiduciaryId, String category, String eventType, UUID deliveryId, String body) {
         try {
             String webhookUrl = (String) config.get("webhook_url");
-            // Re-validate at dispatch time (not just at config-save time in Notification.java) --
-            // defense against DNS rebinding between when the URL was saved and now.
-            if (!isSafeWebhookUrl(webhookUrl)) {
-                logDeliveryFailure(fiduciaryId, category, eventType, "Webhook URL failed safety check (private/internal host).");
-                return;
-            }
-            HttpRequest request = buildRequest(webhookUrl, (String) config.get("secret"), body, deliveryId, 1);
-            HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.discarding())
-                    .thenAccept(response -> {
-                        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                            logDeliveryFailure(fiduciaryId, category, eventType, "HTTP " + response.statusCode());
-                        }
-                    })
-                    .exceptionally(e -> {
-                        logDeliveryFailure(fiduciaryId, category, eventType, e.getMessage());
-                        return null;
-                    });
+            // Checked again at send time, and the connection goes to the address checked here (WebhookSender).
+            WebhookSender.Target target;
+            try { target = WebhookSender.check(webhookUrl, WebhookSender.allowList()); }
+            catch (WebhookSender.Refused r) { logDeliveryFailure(fiduciaryId, category, eventType, r.getMessage()); return; }
+            java.util.Map<String, String> headers = signedHeaders((String) config.get("secret"), body, deliveryId, 1);
+            DELIVERY_EXECUTOR.execute(() -> {
+                try {
+                    int status = WebhookSender.post(target, headers, body, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+                    if (status < 200 || status >= 300) logDeliveryFailure(fiduciaryId, category, eventType, "HTTP " + status);
+                } catch (Exception e) {
+                    logDeliveryFailure(fiduciaryId, category, eventType, e.getMessage());
+                }
+            });
         } catch (Exception e) {
             logDeliveryFailure(fiduciaryId, category, eventType, e.getMessage());
         }
@@ -199,21 +183,20 @@ public class WebhookDispatcher {
                 return;
             }
             String webhookUrl = (String) config.get("webhook_url");
-            if (!isSafeWebhookUrl(webhookUrl)) {
-                recordOutcome(d, false, null, "Webhook URL failed safety check (private/internal host).");
-                return;
-            }
-            HttpRequest request = buildRequest(webhookUrl, (String) config.get("secret"), d.body, d.id, d.attempts + 1);
-            HTTP_CLIENT.sendAsync(request, HttpResponse.BodyHandlers.discarding())
-                    .whenComplete((response, error) -> {
-                        if (error != null) {
-                            recordOutcome(d, false, null, abbreviate(error.getMessage() != null ? error.getMessage() : error.toString()));
-                        } else if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                            recordOutcome(d, true, response.statusCode(), null);
-                        } else {
-                            recordOutcome(d, false, response.statusCode(), "HTTP " + response.statusCode());
-                        }
-                    });
+            WebhookSender.Target target;
+            try { target = WebhookSender.check(webhookUrl, WebhookSender.allowList()); }
+            catch (WebhookSender.Refused r) { recordOutcome(d, false, null, abbreviate(r.getMessage())); return; }
+            java.util.Map<String, String> headers = signedHeaders((String) config.get("secret"), d.body, d.id, d.attempts + 1);
+            DELIVERY_EXECUTOR.execute(() -> {
+                try {
+                    int status = WebhookSender.post(target, headers, d.body, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
+                    if (status >= 200 && status < 300) recordOutcome(d, true, status, null);
+                    else if (status >= 300 && status < 400) recordOutcome(d, false, status, "HTTP " + status + ": redirects are not followed");
+                    else recordOutcome(d, false, status, "HTTP " + status);
+                } catch (Exception e) {
+                    recordOutcome(d, false, null, abbreviate(e.getMessage() != null ? e.getMessage() : e.toString()));
+                }
+            });
         } catch (Exception e) {
             recordOutcome(d, false, null, abbreviate(e.getMessage() != null ? e.getMessage() : e.toString()));
         }
@@ -383,33 +366,17 @@ public class WebhookDispatcher {
     }
 
     /**
-     * Rejects webhook URLs that could be used for SSRF: non-HTTPS schemes, and hosts
-     * that resolve to loopback/link-local/site-local/multicast/any-local addresses
-     * (this covers the 169.254.169.254 cloud metadata endpoint via the link-local
-     * range). Used both at config-save time (Notification.java) and again here at
-     * dispatch time, since DNS can change between the two.
+     * True if a webhook may be sent to this URL now: HTTPS, a host on the allow-list (WEBHOOK_ALLOWED_HOSTS, if set),
+     * and every address of the host on the public internet. See WebhookSender.check for the reason when it is not.
      */
     public static boolean isSafeWebhookUrl(String url) {
-        if (url == null || url.isEmpty()) return false;
-        try {
-            URI uri = URI.create(url);
-            if (!"https".equalsIgnoreCase(uri.getScheme())) {
-                return false;
-            }
-            String host = uri.getHost();
-            if (host == null || host.isEmpty()) {
-                return false;
-            }
-            for (InetAddress addr : InetAddress.getAllByName(host)) {
-                if (addr.isLoopbackAddress() || addr.isLinkLocalAddress() || addr.isSiteLocalAddress()
-                        || addr.isMulticastAddress() || addr.isAnyLocalAddress()) {
-                    return false;
-                }
-            }
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+        return webhookUrlProblem(url) == null;
+    }
+
+    /** Why a webhook may not be sent to this URL, or null if it may. */
+    public static String webhookUrlProblem(String url) {
+        try { WebhookSender.check(url, WebhookSender.allowList()); return null; }
+        catch (WebhookSender.Refused r) { return r.getMessage(); }
     }
 
     private static String hmacSha256Hex(String data, String secret) throws Exception {

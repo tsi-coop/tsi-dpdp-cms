@@ -439,7 +439,7 @@
         } else if (isActive === false) {
              colorClass = 'bg-gray-200 text-gray-600'; // Archived/Inactive
         }
-        return `<span class="px-3 py-1 text-xs font-bold rounded-full uppercase ${colorClass}">${s.replace(/_/g, ' ')}</span>`;
+        return `<span class="px-3 py-1 text-xs font-bold rounded-full uppercase ${colorClass}">${esc(s.replace(/_/g, ' '))}</span>`;
     }
 
     function createHistoryRow(record, userId) {
@@ -507,9 +507,9 @@
             }
             const flagged = (s.missing_log || 0) + (s.log_mismatch || 0);
             summaryEl.innerHTML = `${s.minor_principals} minor principal(s), ${s.consents} consent record(s): ` +
-                `<span class="text-green-700">${s.ok} OK</span>, ` +
-                `<span class="${s.missing_log ? 'text-red-600 font-bold' : ''}">${s.missing_log} missing guardian reference</span>, ` +
-                `<span class="${s.log_mismatch ? 'text-red-600 font-bold' : ''}">${s.log_mismatch} reference mismatch</span>.`;
+                `<span class="text-green-700">${esc(s.ok)} OK</span>, ` +
+                `<span class="${esc(s.missing_log ? 'text-red-600 font-bold' : '')}">${esc(s.missing_log)} missing guardian reference</span>, ` +
+                `<span class="${esc(s.log_mismatch ? 'text-red-600 font-bold' : '')}">${esc(s.log_mismatch)} reference mismatch</span>.`;
             if (flagged === 0) {
                 body.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-green-700">Every consent from a flagged minor carries a consistent guardian reference.</td></tr>';
                 return;
@@ -518,11 +518,11 @@
                 <tr>
                     <td class="px-4 py-2 font-mono text-xs">${esc(f.principal)}</td>
                     <td class="px-4 py-2">${esc(f.policy_id)} <span class="text-xs text-slate-400">v${esc(f.policy_version)}</span></td>
-                    <td class="px-4 py-2 whitespace-nowrap">${new Date(f.consent_timestamp).toLocaleString()}</td>
-                    <td class="px-4 py-2">${f.active ? 'Yes' : 'No'}</td>
-                    <td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-100 text-red-800">${f.finding === 'MISSING_LOG' ? 'Missing reference' : 'Reference mismatch'}</span></td>
+                    <td class="px-4 py-2 whitespace-nowrap">${esc(new Date(f.consent_timestamp).toLocaleString())}</td>
+                    <td class="px-4 py-2">${esc(f.active ? 'Yes' : 'No')}</td>
+                    <td class="px-4 py-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-100 text-red-800">${esc(f.finding === 'MISSING_LOG' ? 'Missing reference' : 'Reference mismatch')}</span></td>
                 </tr>`).join('') +
-                (flagged > data.findings.length ? `<tr><td colspan="5" class="p-3 text-center text-xs text-slate-500">Showing the ${data.findings.length} most recent of ${flagged} findings - export the full list for the rest.</td></tr>` : '');
+                (flagged > data.findings.length ? `<tr><td colspan="5" class="p-3 text-center text-xs text-slate-500">Showing the ${esc(data.findings.length)} most recent of ${esc(flagged)} findings - export the full list for the rest.</td></tr>` : '');
         } catch (e) {
             console.error("Could not load the minor consent audit", e);
             summaryEl.textContent = 'Could not load the minor consent audit.';

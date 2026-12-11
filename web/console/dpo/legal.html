@@ -282,6 +282,9 @@
         if (s == null) return '';
         return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
     }
+    // A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+    // enough there: the browser decodes &#x27; back to ' before the script runs.
+    function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
 
     // --- Setup & Connectivity ---
     const API_URL = ENV_SERVER_URL + '/api/v1/admin/legal';
@@ -314,12 +317,12 @@
                 }
                 tbody.innerHTML = list.map(c => `
                     <tr class="hover:bg-teal-50/30 transition-colors group">
-                        <td class="py-4 px-2 font-mono text-[11px] text-slate-500">...${c.id.slice(-12).toUpperCase()}</td>
+                        <td class="py-4 px-2 font-mono text-[11px] text-slate-500">...${esc(c.id.slice(-12).toUpperCase())}</td>
                         <td class="py-4 px-2 font-bold text-slate-700 text-xs">${esc(c.principal_id)}</td>
-                        <td class="py-4 px-2 text-slate-600 font-medium text-xs underline decoration-dotted">${c.case_ref || 'GENERAL_TRACE'}</td>
-                        <td class="py-4 px-2 text-slate-400 text-[10px] font-bold">${new Date(c.timestamp).toLocaleString()}</td>
+                        <td class="py-4 px-2 text-slate-600 font-medium text-xs underline decoration-dotted">${esc(c.case_ref || 'GENERAL_TRACE')}</td>
+                        <td class="py-4 px-2 text-slate-400 text-[10px] font-bold">${esc(new Date(c.timestamp).toLocaleString())}</td>
                         <td class="py-4 px-2 text-right">
-                            <button onclick="viewCertificate('${c.id}')" class="bg-slate-100 text-slate-600 px-3 py-1 rounded-lg font-black hover:bg-teal-600 hover:text-white text-[9px] uppercase tracking-tighter transition-all">Open Viewer</button>
+                            <button onclick="viewCertificate(${jsArg(c.id)})" class="bg-slate-100 text-slate-600 px-3 py-1 rounded-lg font-black hover:bg-teal-600 hover:text-white text-[9px] uppercase tracking-tighter transition-all">Open Viewer</button>
                         </td>
                     </tr>
                 `).join('');
@@ -369,9 +372,9 @@
             const trailBody = document.getElementById('view-trail-body');
             trailBody.innerHTML = (data.evidence_trail || []).map(t => `
                 <tr class="hover:bg-slate-50">
-                    <td class="p-2 font-mono text-slate-500">${t.ts}</td>
-                    <td class="p-2 font-black text-slate-800 uppercase tracking-tighter">${t.act}${t.policy_id ? `<div class="font-mono font-normal normal-case tracking-normal text-[10px] text-slate-500">policy ${t.policy_id} &middot; version ${t.policy_version || '(unversioned)'}</div>` : ''}</td>
-                    <td class="p-2 font-mono text-teal-700 break-all border-l border-slate-100">${t.hash}</td>
+                    <td class="p-2 font-mono text-slate-500">${esc(t.ts)}</td>
+                    <td class="p-2 font-black text-slate-800 uppercase tracking-tighter">${esc(t.act)}${t.policy_id ? `<div class="font-mono font-normal normal-case tracking-normal text-[10px] text-slate-500">policy ${esc(t.policy_id)} &middot; version ${esc(t.policy_version || '(unversioned)')}</div>` : ''}</td>
+                    <td class="p-2 font-mono text-teal-700 break-all border-l border-slate-100">${esc(t.hash)}</td>
                 </tr>
             `).join('');
 

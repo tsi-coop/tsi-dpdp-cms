@@ -288,14 +288,14 @@ public class InterceptingFilter implements Filter {
         // --- Authentication & Authorization ---
         try {
             InputProcessor.processInput(req, res);
-            JSONObject inputJson = InputProcessor.getInput(req); // InputProcessor should parse and set this
-            String func = (String) inputJson.get("_func");
-
-            // Basic TSI Framework Validations
-            if (inputJson == null) { // Should not happen if InputProcessor.validate passed
-                OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Missing JSON request body.", uri);
+            JSONObject inputJson = InputProcessor.getInput(req); // null when the body is not one valid JSON object
+            if (inputJson == null) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request",
+                        "The request body is not valid JSON. Send one JSON object, with each key once.", uri);
                 return;
             }
+            Object funcValue = inputJson.get("_func");
+            String func = funcValue instanceof String ? (String) funcValue : null;
             if (func == null || func.trim().isEmpty()) {
                 OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Missing required '_func' attribute in input JSON.", uri);
                 return;

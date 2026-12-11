@@ -142,9 +142,10 @@ public class Notification implements Action {
                         return;
                     }
                     if (rejectIfNotOwnFiduciary(fiduciaryId, loginUserId, req, res)) return;
-                    if (!WebhookDispatcher.isSafeWebhookUrl(webhookUrl)) {
+                    String urlProblem = WebhookDispatcher.webhookUrlProblem(webhookUrl);
+                    if (urlProblem != null) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request",
-                                "'webhook_url' must be HTTPS and must not resolve to a private/internal/loopback address.", req.getRequestURI());
+                                urlProblem + " A webhook URL must be HTTPS, on a public internet address, and on WEBHOOK_ALLOWED_HOSTS if that is set.", req.getRequestURI());
                         return;
                     }
                     boolean enabled = !Boolean.FALSE.equals(input.get("enabled"));

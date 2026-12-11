@@ -161,6 +161,13 @@
     -->
   </div>
 
+  <!-- Security alerts from the last 24 hours (failed-login spikes); hidden when there are none. -->
+  <div id="security-alerts" class="hidden mb-6 p-4 rounded-lg border border-red-300 bg-red-50 text-sm text-red-800" role="alert">
+    <p class="font-bold mb-1">Security alert</p>
+    <ul id="security-alerts-list" class="list-disc pl-5 space-y-1"></ul>
+    <p class="mt-2 text-red-700">Check the audit log for LOGIN_FAILURE and MFA_FAILED entries around these times.</p>
+  </div>
+
   <!-- Metric Widgets Section -->
   <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
     <div id="metric-fiduciaries" class="card p-5 border-l-4 border-green-500 hover:shadow-md transition duration-200 cursor-pointer">
@@ -332,8 +339,24 @@
                     document.getElementById('metric-fiduciaries-value').textContent = m.active_fiduciaries ?? '0';
                     document.getElementById('metric-processors-value').textContent = m.active_processors ?? '0';
                     document.getElementById('metric-purge-value').textContent = m.failed_purges ?? '0';
+                    showSecurityAlerts(m.security_alerts || []);
                 }
             } catch (error) { console.error("Metrics load failed", error); }
+        }
+
+        function showSecurityAlerts(alerts) {
+            const box = document.getElementById('security-alerts');
+            if (!alerts.length) { box.classList.add('hidden'); return; }
+            document.getElementById('security-alerts-list').innerHTML = alerts.map(a => {
+                let d = {};
+                try { d = JSON.parse(a.details || '{}'); } catch (e) { }
+                const when = new Date(a.time).toLocaleString();
+                const what = d.kind === 'FAILED_LOGINS'
+                    ? `${d.count} failed logins in ${d.window_minutes} minutes (alert level ${d.threshold})`
+                    : 'Security alert';
+                return `<li>${esc(when)}: ${esc(what)}</li>`;
+            }).join('');
+            box.classList.remove('hidden');
         }
 
         async function loadRecentAuditActivity() {

@@ -21,10 +21,6 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Audit and evidence | No restore test that recomputes the audit chain. |
-| Integration | Webhooks have no host allow-list, do not connect only to validated addresses, and do not refuse redirects. |
-| Monitoring | No alerts for bulk reads, repeated audit reads or failed logins. No `/healthz` endpoint or job heartbeat. |
-| Web hardening | Output escaping review, CSV formula injection, and strict rejection of malformed JSON remain. |
 | Supply chain | No dependency scan and no SBOM. |
 
 ## Not yet scheduled
@@ -52,5 +48,5 @@ None open.
 | Consent capture | The website widget serves anonymous visitors only. Signed-in users get no rights requests, grievances or children's consent through it. |
 | Consent capture | The Google Tag Manager template is not yet tested in a real container, nor listed in the Community Template Gallery. |
 | Children's data | The Rules' exemptions for children's data are not modelled, including exemptions from the s.9(3) restriction. |
-| Audit and evidence | No access report. |
+| Audit and evidence | No access report. Reads are not recorded, so there are no alerts for bulk reads or repeated audit reads. |
 | Integration | The OpenAPI spec does not yet cover all console functions. |

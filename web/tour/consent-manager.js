@@ -1,3 +1,9 @@
+// Escapes a value for HTML text or a quoted attribute.
+function esc(s) {
+    if (s == null) return '';
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+}
+
 /**
  * TSI DPDP CMS consent widget
  * Version: 1.3 (Identity Consolidation Update)
@@ -36,7 +42,7 @@ function displayCustomModal(title, bodyHtml, actionButtonHtml = '') {
         <div style="position: fixed; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 3000;" id="custom-message-modal-overlay">
             <div style="background-color: white; padding: 25px; border-radius: 8px; max-width: 500px; width: 90%; max-height: 90vh; overflow-y: auto; font-family: Arial, sans-serif; color: #333; position: relative;">
                 <button style="position: absolute; top: 10px; right: 10px; background: none; border: none; font-size: 1.5em; cursor: pointer; color: #888;" onclick="document.getElementById('custom-message-modal-overlay').remove();">&times;</button>
-                <h2 style="color:#006A67; margin-top:0;">${title}</h2>
+                <h2 style="color:#006A67; margin-top:0;">${esc(title)}</h2>
                 <div style="font-size: 0.95em; margin-top: 15px; line-height: 1.5;">${bodyHtml}</div>
                 <div style="margin-top:20px;">${actionButtonHtml}</div>
             </div>
@@ -53,7 +59,7 @@ function initiateLinkPrincipalFlow() {
     const existingPrincipal = localStorage.getItem('tsi_dpdp_cms_principal_id');
 
     if (existingPrincipal) {
-        displayCustomModal("Account Already Linked", `This session is already associated with Data Principal: <strong>${existingPrincipal}</strong>. No further linking required.`);
+        displayCustomModal("Account Already Linked", `This session is already associated with Data Principal: <strong>${esc(existingPrincipal)}</strong>. No further linking required.`);
         return;
     }
 
@@ -65,7 +71,7 @@ function initiateLinkPrincipalFlow() {
 
             <label style="display:block; font-size:0.8em; font-weight:bold; margin-bottom:5px; color:#555;">Email Address (Authenticated ID)</label>
             <input type="email" id="link-user-email" style="width:100%; padding:10px; border:1px solid #ccc; border-radius:6px; box-sizing: border-box;" placeholder="email@example.com">
-            <p style="font-size: 0.75em; color: #888; margin-top: 8px;">Your current ID: <strong>${anonymousUserId || 'Pending'}</strong></p>
+            <p style="font-size: 0.75em; color: #888; margin-top: 8px;">Your current ID: <strong>${esc(anonymousUserId || 'Pending')}</strong></p>
         </div>
     `;
 
@@ -110,7 +116,7 @@ function initiateLinkPrincipalFlow() {
                 // Persist the linked identity
                 localStorage.setItem('tsi_dpdp_cms_principal_id', email);
                 displayCustomModal("Identity Linked!", `<div style="text-align:center;">
-                    <p>Successfully linked <strong>${anonymousUserId}</strong> to <strong>${email}</strong>.</p>
+                    <p>Successfully linked <strong>${esc(anonymousUserId)}</strong> to <strong>${esc(email)}</strong>.</p>
                     <p style="color: #28a745; font-weight:bold; margin-top:10px;">Audit trail updated for compliance.</p>
                 </div>`);
             } else {
@@ -247,11 +253,11 @@ function renderCookieBanner() {
     if (!currentLanguageContent || !cookieBanner) return;
     const btn = currentLanguageContent.buttons || {};
     cookieBanner.innerHTML = `
-        <p style="margin:0;">${currentLanguageContent.general_purpose_description || 'We process data to provide better services.'}.</p>
+        <p style="margin:0;">${esc(currentLanguageContent.general_purpose_description || 'We process data to provide better services.')}.</p>
         <div style="display:flex; gap:10px; margin-top:10px;">
-            <button id="accept-all-btn" style="background:#006A67; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer;">${btn.accept_all || 'Accept All'}</button>
-            <button id="reject-all-btn" style="background:#666; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer;">${btn.reject_all_non_essential || 'Reject Non-Essential'}</button>
-            <button id="manage-prefs-btn" style="background:transparent; border:1px solid #ccc; color:white; padding:8px 15px; border-radius:5px; cursor:pointer;">${btn.manage_preferences || 'Preferences'}</button>
+            <button id="accept-all-btn" style="background:#006A67; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer;">${esc(btn.accept_all || 'Accept All')}</button>
+            <button id="reject-all-btn" style="background:#666; color:white; border:none; padding:8px 15px; border-radius:5px; cursor:pointer;">${esc(btn.reject_all_non_essential || 'Reject Non-Essential')}</button>
+            <button id="manage-prefs-btn" style="background:transparent; border:1px solid #ccc; color:white; padding:8px 15px; border-radius:5px; cursor:pointer;">${esc(btn.manage_preferences || 'Preferences')}</button>
         </div>
     `;
     document.getElementById('accept-all-btn').onclick = handleAcceptAll;
@@ -264,19 +270,19 @@ function renderPreferenceCenter() {
     if (!currentLanguageContent || !preferenceCenterContent) return;
     let html = `
         <div style="display:flex; justify-content:flex-end;"><button onclick="closePreferenceCenter()" style="border:none; background:none; font-size:1.5rem; cursor:pointer; color:#888;">&times;</button></div>
-        <h2 style="color:#006A67;">${currentLanguageContent.title}</h2>
+        <h2 style="color:#006A67;">${esc(currentLanguageContent.title)}</h2>
         <div style="margin-top:20px;">
     `;
     (currentLanguageContent.data_processing_purposes || []).forEach(p => {
         html += `
             <div style="padding:15px; border:1px solid #eee; border-radius:8px; margin-bottom:10px; background:#f9f9f9;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <strong style="color:#333;">${p.name}</strong>
+                    <strong style="color:#333;">${esc(p.name)}</strong>
                     ${p.is_mandatory_for_service ? '<span style="color:green; font-size:0.7rem; font-weight:bold;">MANDATORY</span>' : `
-                        <input type="checkbox" id="toggle-${p.id}" style="width:20px; height:20px; cursor:pointer;">
+                        <input type="checkbox" id="toggle-${esc(p.id)}" style="width:20px; height:20px; cursor:pointer;">
                     `}
                 </div>
-                <p style="font-size:0.8em; color:#666; margin-top:5px;">${p.description}</p>
+                <p style="font-size:0.8em; color:#666; margin-top:5px;">${esc(p.description)}</p>
             </div>
         `;
     });
@@ -325,7 +331,7 @@ function closePreferenceCenter() { preferenceCenterOverlay.style.display = 'none
 
 function displayCurrentPreferencesAsJson() {
     const stored = localStorage.getItem(CONSENT_LOCAL_STORAGE_KEY);
-    const body = stored ? `<pre style="background:#f4f4f4; padding:10px; border-radius:4px; font-size:0.8em; overflow-x:auto;">${JSON.stringify(JSON.parse(stored), null, 2)}</pre>` : '<p>No consent record found yet. Please interact with the banner first.</p>';
+    const body = stored ? `<pre style="background:#f4f4f4; padding:10px; border-radius:4px; font-size:0.8em; overflow-x:auto;">${esc(JSON.stringify(JSON.parse(stored), null, 2))}</pre>` : '<p>No consent record found yet. Please interact with the banner first.</p>';
     displayCustomModal("Auditable Consent Artefact", body);
 }
 

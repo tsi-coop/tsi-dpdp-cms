@@ -40,6 +40,13 @@ services:
     user: "root"
     container_name: tsi_dpdp_cms_server
     restart: unless-stopped
+    # /healthz: the database answers, the job scheduler is running and the daily jobs are current.
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:8080/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
     
     ports:
       - "${APP_PORT_MAP:-8080:8080}"
@@ -83,6 +90,8 @@ services:
       CORRECTION_SLA_DAYS: "${CORRECTION_SLA_DAYS:-}"
       PURGE_COMPLETION_SLA_DAYS: "${PURGE_COMPLETION_SLA_DAYS:-}"
       POLICY_CACHE_TTL_SECONDS: "${POLICY_CACHE_TTL_SECONDS:-}"
+      WEBHOOK_ALLOWED_HOSTS: "${WEBHOOK_ALLOWED_HOSTS:-}"
+      FAILED_LOGIN_ALERT_THRESHOLD: "${FAILED_LOGIN_ALERT_THRESHOLD:-}"
 
     volumes:
       - "tsi_reports_data:${TSI_EXPORT_PATH:-/var/lib/tsi/exports/}:rw"

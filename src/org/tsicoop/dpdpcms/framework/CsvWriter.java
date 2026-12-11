@@ -190,6 +190,7 @@ public class CsvWriter {
      */
     public void write(String content, boolean preserveSpaces)
             throws IOException {
+        content = org.tsicoop.dpdpcms.util.CsvSafe.cell(content); // no spreadsheet formulas in exported values
         checkClosed();
 
         checkInit();

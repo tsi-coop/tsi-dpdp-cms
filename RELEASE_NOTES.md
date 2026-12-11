@@ -2,6 +2,10 @@
 
 ### v0.7 (in progress)
 
+Upgrading
+
+- API request bodies are now parsed strictly. A body with a key given twice, with anything after the JSON object, or that is not a JSON object, gets `400` "The request body is not valid JSON". Before, the last copy of a key won and trailing text was ignored. Check that your integrations send clean JSON.
+
 Changes
 
 - The audit entry for a guardian verification no longer copies `proof_metadata`. It points to the verification row by `verification_log_id`. The proof stays in that row, where it can be erased. Entries written before this still hold it. They are left as they are, because changing them would break the audit chain.
@@ -10,6 +14,13 @@ Changes
 - Principals -> Initiate Erasure Request opens a form instead of a browser prompt. The DPO picks the person's grievance or request, or logs a new one there and then, and gets a reference to read out to the person.
 - On erasure, the CMS clears free text and files about the person from its own records: grievance subjects, descriptions, attachments and feedback comments, rights request descriptions, nominee details and guardian proof. The opaque principal ID stays as proof. Open items are cleared when they close, and nothing is cleared under a legal hold. People erased before v0.7 are not cleared automatically. Their content is cleared only if one of their items closes later, or a hold on them ends.
 - Fixed: a purge raised at the same moment a legal hold was placed could escape the hold and reach the App. Placing a hold and raising a purge now take turns per person. The DPO's manual-review entry (no linked App) now respects holds too.
+- New `scripts/verify-audit-chain.sh` recomputes the audit chain from the database, outside the app, and can walk through it row by row. The restore drill (`restore.sh` without `--live`) now runs it and fails if the backup's audit chain is not intact.
+- Webhook delivery is tighter. Each delivery connects to the exact address it checked, so a changed DNS answer cannot send it to an internal address. More non-public ranges are refused (IPv6 private, carrier NAT, reserved, and IPv6 forms of private IPv4). Redirects are never followed. The new optional `WEBHOOK_ALLOWED_HOSTS` limits webhooks to listed hosts.
+- New `/healthz` endpoint. It answers 200 when the database responds, the job scheduler has run in the last 15 minutes and the daily jobs are no more than 2 days behind, and 503 otherwise. The app container now has a Docker healthcheck that uses it.
+- A security alert is raised when failed logins reach `FAILED_LOGIN_ALERT_THRESHOLD` (default 20) within 15 minutes. It is written to the audit log as `SECURITY_ALERT`, printed as a `[SECURITY_ALERT]` log line, and shown on the admin dashboard.
+- Every console page, the rights portal and the tour pages were reviewed for output escaping. Values from the server are now escaped everywhere they are put into a page, including breach titles, user emails, policy and RoPA fields, and audit IDs. Values passed to buttons' click handlers are encoded as JavaScript strings, so a quote in a name can no longer break out.
+- CSV exports cannot carry spreadsheet formulas. In the report exports, the RoPA export and the breach page's list of people notified, a value that starts with `=`, `+`, `-` or `@` (after any spaces), or with a tab, gets a leading apostrophe. Plain numbers are left alone.
+- A malformed request body no longer writes a stack trace to the log.
 - The Grievances page's search and status filter now work. Before, they changed nothing. The detail view also shows the type again.
 
 ### v0.6.2

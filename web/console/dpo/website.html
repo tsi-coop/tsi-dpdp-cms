@@ -361,7 +361,7 @@
         const list = [];
         if (Widget && Widget.notice) list.push(`<div class="py-2 border-b border-slate-100"><b>${esc(Widget.notice.title || Widget.notice.policy_id)}</b> <span class="text-xs text-slate-500">(${esc(Widget.notice.policy_id)} v${esc(Widget.notice.version)}, online visitor)</span></div>`);
         (App.policies || []).forEach(p => list.push(`<div class="py-2 border-b border-slate-100"><b>${esc(p.title || p.policy_id)}</b>
-            <span class="text-xs text-slate-500">(${esc(p.policy_id)} v${esc(p.version)}${p.personas && p.personas.length ? ', ' + esc(p.personas.join(', ')) : ''}; ${(p.purposes || []).length} purpose(s))</span></div>`));
+            <span class="text-xs text-slate-500">(${esc(p.policy_id)} v${esc(p.version)}${p.personas && p.personas.length ? ', ' + esc(p.personas.join(', ')) : ''}; ${esc((p.purposes || []).length)} purpose(s))</span></div>`));
         $('policies').innerHTML = list.length ? list.join('') : '<p class="text-amber-700 font-semibold">There are no live policies yet. Publish one under Policies.</p>';
         const confirmed = ownOn() && App.reviewed;
         $('summary').textContent = ownOn() ? (confirmed ? 'The own-banner route is active.' : 'Confirm this route to remove the "not reviewed" mark.')
@@ -375,7 +375,7 @@
         document.querySelectorAll('#own [data-step]').forEach(el => el.classList.toggle('hidden', el.dataset.step !== STEPS[i][0]));
         $('wizard-title').textContent = `Step ${i + 1} of ${STEPS.length} - ${STEPS[i][1]}`;
         $('wizard-steps').innerHTML = STEPS.map(([, name], n) => `<li><button type="button" data-go="${n}" ${n === i ? 'aria-current="step"' : ''}
-            class="px-3 py-1 rounded-full border ${n === i ? 'primary-bg text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${n + 1}. ${name}</button></li>`).join('');
+            class="px-3 py-1 rounded-full border ${n === i ? 'primary-bg text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${n + 1}. ${esc(name)}</button></li>`).join('');
         $('wizard-steps').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showStep(Number(b.dataset.go))));
         $('back').classList.toggle('hidden', i === 0);
         $('next').classList.toggle('hidden', i === STEPS.length - 1);

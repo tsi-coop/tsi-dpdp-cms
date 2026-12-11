@@ -517,6 +517,9 @@
         if (s == null) return '';
         return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
     }
+    // A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+    // enough there: the browser decodes &#x27; back to ' before the script runs.
+    function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
     // --- Configuration ---
     const API_URL_PURGE = '/api/v1/admin/compliance';
     const API_URL_JOBS = '/api/v1/admin/job';
@@ -581,7 +584,7 @@
             case 'LEGAL_HOLD_APPLIED': colorClass = 'bg-orange-100 text-orange-800'; break;
             default: colorClass = 'bg-gray-100 text-gray-800';
         }
-        return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${status.replace(/_/g, ' ')}</span>`;
+        return `<span class="px-3 py-1 text-xs font-medium rounded-full ${colorClass}">${esc(status.replace(/_/g, ' '))}</span>`;
     }
 
     // A request still PURGE_INITIATED after this long has not been picked up by the app (polling or webhook).
@@ -597,16 +600,16 @@
         const notPickedUp = isNotPickedUp(req)
             ? `<div class="text-[10px] font-black uppercase text-amber-700 whitespace-normal" title="Still INITIATED ${NOT_PICKED_UP_HOURS}+ hours after it was raised: the app has not picked it up">Not picked up</div>` : '';
         row.innerHTML = `
-            <td class="px-2 py-2 font-mono text-gray-600 truncate" title="${esc(req.id)}">...${req.id.slice(-8)}</td>
+            <td class="px-2 py-2 font-mono text-gray-600 truncate" title="${esc(req.id)}">...${esc(req.id.slice(-8))}</td>
             <td class="px-2 py-2 text-gray-800 truncate" title="${esc(req.user_id)}">${esc(req.user_id)}</td>
             <td class="px-2 py-2 text-gray-800 truncate" title="${esc(req.purpose_id)}">${esc(req.purpose_id)}</td>
             <td class="px-2 py-2 text-gray-600 truncate" title="${esc(req.trigger_event)}">${esc(req.trigger_event)}</td>
             <td class="px-2 py-2 text-gray-600 truncate" title="${esc(req.app_name)}">${esc(req.app_name)}</td>
-            <td class="px-2 py-2 text-gray-600 truncate">${new Date(req.initiated_at).toLocaleDateString()}</td>
+            <td class="px-2 py-2 text-gray-600 truncate">${esc(new Date(req.initiated_at).toLocaleDateString())}</td>
             <td class="px-2 py-2">${createStatusBadge(req.status)}${notPickedUp}${req.sla_overdue ? '<div class="text-[10px] font-black uppercase text-red-700 whitespace-normal" title="Still not confirmed after the allowed time">Overdue</div>' : ''}${req.processor_obligation_at ? '<div class="text-[10px] font-black uppercase text-amber-700 whitespace-normal" title="The processor says it must keep this data because of a legal obligation. The purge is still open.">Processor: legal obligation</div>' : ''}${req.action === 'DE_IDENTIFY' ? '<div class="text-[10px] font-black uppercase text-indigo-700 whitespace-normal" title="Processors should de-identify the data, not erase it">De-identify</div>' : ''}</td>
-            <td class="px-2 py-2 text-gray-600 truncate">${OperatorMap[req.assigned_operator_id] || 'Unassigned'}</td>
+            <td class="px-2 py-2 text-gray-600 truncate">${esc(OperatorMap[req.assigned_operator_id] || 'Unassigned')}</td>
             <td class="px-2 py-2">
-                <button class="text-indigo-600 hover:text-indigo-900 font-medium" onclick="viewPurgeRequest('${req.id}')">Manage</button>
+                <button class="text-indigo-600 hover:text-indigo-900 font-medium" onclick="viewPurgeRequest(${jsArg(req.id)})">Manage</button>
             </td>
         `;
         return row;
@@ -690,7 +693,7 @@
             if (!IS_OPERATOR) {
                 const assignSelect = document.getElementById('assign-operator-select');
                 assignSelect.innerHTML = '<option value="">Unassigned</option>' +
-                    Object.entries(OperatorMap).map(([opId, name]) => `<option value="${opId}">${name}</option>`).join('');
+                    Object.entries(OperatorMap).map(([opId, name]) => `<option value="${esc(opId)}">${esc(name)}</option>`).join('');
                 assignSelect.value = req.assigned_operator_id || '';
                 document.getElementById('assign-operator-btn').setAttribute('data-id', id);
             }
@@ -734,11 +737,11 @@
                      const statusColor = job.status === 'PURGE_COMPLETED' ? 'bg-green-100 text-green-700' : 'bg-slate-100 text-slate-600';
                      tbody.innerHTML += `
                         <tr class="hover:bg-slate-50 border-b border-slate-50">
-                            <td class="p-3 font-mono text-[11px] text-slate-500">...${job.id.slice(-8)}</td>
-                            <td class="p-3 font-bold text-xs text-slate-700">${job.job_type}</td>
-                            <td class="p-3 text-xs text-slate-600">${job.subtype || 'FULL_RUN'}</td>
-                            <td class="p-3 text-xs text-slate-500">${new Date(job.created_at).toLocaleString()}</td>
-                            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColor}">${job.status}</span></td>
+                            <td class="p-3 font-mono text-[11px] text-slate-500">...${esc(job.id.slice(-8))}</td>
+                            <td class="p-3 font-bold text-xs text-slate-700">${esc(job.job_type)}</td>
+                            <td class="p-3 text-xs text-slate-600">${esc(job.subtype || 'FULL_RUN')}</td>
+                            <td class="p-3 text-xs text-slate-500">${esc(new Date(job.created_at).toLocaleString())}</td>
+                            <td class="p-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${statusColor}">${esc(job.status)}</span></td>
                         </tr>
                      `;
                 });
@@ -801,7 +804,7 @@
     function whStatusBadge(status) {
         const cls = status === 'FAILED' ? 'bg-red-100 text-red-800' : status === 'DELIVERED' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800';
         const label = status === 'PENDING' ? 'RETRYING' : status;
-        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${cls}">${label}</span>`;
+        return `<span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${cls}">${esc(label)}</span>`;
     }
 
     async function whCall(func, extra) {
@@ -849,16 +852,16 @@
                 const result = d.last_error ? esc(d.last_error) : (d.last_http_status ? 'HTTP ' + d.last_http_status : '\u2014');
                 const next = d.status === 'PENDING' && d.next_attempt_at ? new Date(d.next_attempt_at).toLocaleString() : '\u2014';
                 const retryBtn = d.status === 'FAILED'
-                    ? `<button class="text-indigo-600 hover:text-indigo-900 font-medium mr-3" onclick="retryWebhookDelivery('${d.id}')">Retry</button>` : '';
+                    ? `<button class="text-indigo-600 hover:text-indigo-900 font-medium mr-3" onclick="retryWebhookDelivery(${jsArg(d.id)})">Retry</button>` : '';
                 return `
                     <tr>
-                        <td class="px-3 py-2 whitespace-nowrap">${new Date(d.created_at).toLocaleString()}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${esc(new Date(d.created_at).toLocaleString())}</td>
                         <td class="px-3 py-2"><span class="font-mono text-xs">${esc(d.event_type)}</span><div class="text-[10px] text-slate-400">${esc(d.category)}</div></td>
                         <td class="px-3 py-2">${whStatusBadge(d.status)}</td>
-                        <td class="px-3 py-2">${d.attempts} / ${MAX_WEBHOOK_ATTEMPTS}</td>
+                        <td class="px-3 py-2">${esc(d.attempts)} / ${MAX_WEBHOOK_ATTEMPTS}</td>
                         <td class="px-3 py-2 text-xs">${result}</td>
-                        <td class="px-3 py-2 whitespace-nowrap text-xs">${next}</td>
-                        <td class="px-3 py-2 whitespace-nowrap">${retryBtn}<button class="text-slate-600 hover:text-slate-900 font-medium" onclick="viewWebhookPayload('${d.id}', this)">Payload</button></td>
+                        <td class="px-3 py-2 whitespace-nowrap text-xs">${esc(next)}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">${retryBtn}<button class="text-slate-600 hover:text-slate-900 font-medium" onclick="viewWebhookPayload(${jsArg(d.id)}, this)">Payload</button></td>
                     </tr>`;
             }).join('');
         } catch (e) {

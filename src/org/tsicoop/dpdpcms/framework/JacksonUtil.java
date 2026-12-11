@@ -18,8 +18,12 @@ import java.util.Map;
  */
 public class JacksonUtil {
 
+    // Strict: nothing may follow the JSON value, and a key may appear only once (with duplicates, a proxy in front
+    // and the CMS could each read a different value).
     private static final ObjectMapper MAPPER = new ObjectMapper()
-            .configure(DeserializationFeature.USE_LONG_FOR_INTS, true); // match json-simple's Long for integers
+            .configure(DeserializationFeature.USE_LONG_FOR_INTS, true) // match json-simple's Long for integers
+            .configure(DeserializationFeature.FAIL_ON_TRAILING_TOKENS, true)
+            .configure(com.fasterxml.jackson.core.JsonParser.Feature.STRICT_DUPLICATE_DETECTION, true);
 
     private JacksonUtil() {}
 
@@ -33,6 +37,7 @@ public class JacksonUtil {
     public static JSONObject parse(String json) throws Exception {
         if (json == null || json.trim().isEmpty()) return new JSONObject();
         Object parsed = MAPPER.readValue(json, Object.class);
+        if (!(parsed instanceof Map)) throw new IllegalArgumentException("Expected a JSON object.");
         return toJsonObject(parsed);
     }
 

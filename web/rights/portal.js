@@ -125,6 +125,9 @@ function esc(s) {
     if (s == null) return '';
     return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
 }
+// A value as a JavaScript string argument inside an HTML attribute such as onclick="f(...)". esc() alone is not
+// enough there: the browser decodes &#x27; back to ' before the script runs.
+function jsArg(v) { return esc(JSON.stringify(v == null ? '' : String(v))); }
 
 function formatTimestamp(iso) {
     return iso ? new Date(iso).toLocaleString() : 'N/A';

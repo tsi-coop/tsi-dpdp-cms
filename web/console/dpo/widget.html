@@ -492,7 +492,7 @@
             // Without a notice only the first step opens, and the last one if the widget has to be switched off.
             const open = n === 0 || !!Widget.notice || (key === 'activate' && Widget.status === 'ACTIVE');
             const look = n === i ? 'bg-indigo-50 text-indigo-800 border-indigo-400 font-bold' : n < Reached && open ? 'bg-green-50 text-green-800 border-green-300' : 'bg-slate-50 text-slate-500 border-slate-200';
-            return `<li><button type="button" data-go="${n}" class="px-3 py-1 border rounded-full ${look}" ${open ? '' : 'disabled'}>${n < Reached && n !== i && open ? '&#10003; ' : ''}${n + 1}. ${name}</button></li>`;
+            return `<li><button type="button" data-go="${n}" class="px-3 py-1 border rounded-full ${look}" ${open ? '' : 'disabled'}>${n < Reached && n !== i && open ? '&#10003; ' : ''}${n + 1}. ${esc(name)}</button></li>`;
         }).join('');
         $('wizard-steps').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => showStep(Number(b.dataset.go))));
         $('back').classList.toggle('hidden', i === 0);
@@ -555,7 +555,7 @@
         purposes().filter(p => p.consent_based).forEach(p => optional.set(p.id, p));
         $('cleanup').innerHTML = Array.from(optional.values()).map(p => {
             const c = Widget.cleanup[p.id] || {};
-            const box = (kind, title) => `<label class="block">${title}<textarea rows="2" class="block w-full p-2 border border-gray-300 rounded-md font-mono text-xs" data-clean="${esc(p.id)}" data-kind="${kind}">${esc((c[kind] || []).join('\n'))}</textarea></label>`;
+            const box = (kind, title) => `<label class="block">${esc(title)}<textarea rows="2" class="block w-full p-2 border border-gray-300 rounded-md font-mono text-xs" data-clean="${esc(p.id)}" data-kind="${esc(kind)}">${esc((c[kind] || []).join('\n'))}</textarea></label>`;
             return `<fieldset class="border border-slate-200 rounded p-3"><legend class="font-bold px-1">${esc(p.name || p.id)}</legend><div class="grid md:grid-cols-2 gap-2">${box('cookies', 'Cookies')}${box('storage_keys', 'Local or session storage keys')}</div></fieldset>`;
         }).join('') || '<p class="text-slate-500">No purpose of the notice can be switched off.</p>';
 
@@ -583,11 +583,11 @@
         const g = googleSettings(), map = (g && g.map) || {};
         $('g-on').checked = !!(g && g.enabled);
         $('g-body').classList.toggle('hidden', !$('g-on').checked);
-        const head = `<tr class="bg-slate-50"><th class="p-2">Purpose</th>${GOOGLE_TYPES.map(([id, name]) => `<th class="p-2 text-xs font-semibold" title="${id}">${name}</th>`).join('')}<th class="p-2 text-xs font-semibold">No Google signal</th></tr>`;
+        const head = `<tr class="bg-slate-50"><th class="p-2">Purpose</th>${GOOGLE_TYPES.map(([id, name]) => `<th class="p-2 text-xs font-semibold" title="${esc(id)}">${esc(name)}</th>`).join('')}<th class="p-2 text-xs font-semibold">No Google signal</th></tr>`;
         const rows = consentPurposes().map(p => {
             const picked = map[p.id], none = Array.isArray(picked) && picked.length === 0;
             return `<tr class="border-t border-slate-200"><td class="p-2"><b>${esc(p.name || p.id)}</b></td>${GOOGLE_TYPES.map(([id, name]) =>
-                `<td class="p-2 text-center"><input type="checkbox" data-g-purpose="${esc(p.id)}" data-g-type="${id}" aria-label="${esc(p.name || p.id)}: ${name}" ${Array.isArray(picked) && picked.includes(id) ? 'checked' : ''}></td>`).join('')}
+                `<td class="p-2 text-center"><input type="checkbox" data-g-purpose="${esc(p.id)}" data-g-type="${esc(id)}" aria-label="${esc(p.name || p.id)}: ${esc(name)}" ${esc(Array.isArray(picked) && picked.includes(id) ? 'checked' : '')}></td>`).join('')}
                 <td class="p-2 text-center"><input type="checkbox" data-g-purpose="${esc(p.id)}" data-g-none aria-label="${esc(p.name || p.id)}: no Google signal" ${none ? 'checked' : ''}></td></tr>`;
         }).join('');
         $('g-map').innerHTML = head + (rows || '<tr><td class="p-2 text-slate-500" colspan="9">No purpose of the notice can be switched off.</td></tr>');
@@ -622,9 +622,9 @@
         const map = googleMap(), all = consentPurposes();
         const scenarios = [['Reject all (essential only)', new Set()], ['Accept all', new Set(all.map(p => p.id))]]
             .concat(all.map(p => [`Only "${p.name || p.id}"`, new Set([p.id])]));
-        $('g-preview').innerHTML = `<tr class="bg-slate-50"><th class="p-2">The visitor chooses</th>${GOOGLE_TYPES.map(([id, name]) => `<th class="p-2 text-xs font-semibold" title="${id}">${name}</th>`).join('')}</tr>` +
+        $('g-preview').innerHTML = `<tr class="bg-slate-50"><th class="p-2">The visitor chooses</th>${GOOGLE_TYPES.map(([id, name]) => `<th class="p-2 text-xs font-semibold" title="${esc(id)}">${esc(name)}</th>`).join('')}</tr>` +
             scenarios.map(([name, on]) => { const s = googleSignals(map, on);
-                return `<tr class="border-t border-slate-200"><td class="p-2">${esc(name)}</td>${GOOGLE_TYPES.map(([t]) => `<td class="p-2 text-center ${s[t] === 'granted' ? 'text-green-700 font-semibold' : 'text-slate-500'}" data-g-result="${t}">${s[t]}</td>`).join('')}</tr>`; }).join('');
+                return `<tr class="border-t border-slate-200"><td class="p-2">${esc(name)}</td>${GOOGLE_TYPES.map(([t]) => `<td class="p-2 text-center ${esc(s[t] === 'granted' ? 'text-green-700 font-semibold' : 'text-slate-500')}" data-g-result="${esc(t)}">${esc(s[t])}</td>`).join('')}</tr>`; }).join('');
         const undecided = all.filter(p => !(p.id in map)).map(p => p.name || p.id);
         const unused = GOOGLE_TYPES.filter(([t]) => t !== 'security_storage' && !Object.values(map).some(types => types.includes(t))).map(([, name]) => name);
         const notes = [];
@@ -697,8 +697,8 @@
         const settings = collect(), b = settings.branding;
         const cell = 'border:1px solid #999;padding:6px;vertical-align:top';
         const lines = v => esc(v).replace(/\n/g, '<br>') || '&nbsp;';
-        const table = (head, widths, rows) => `<table width="100%" style="border-collapse:collapse;width:100%"><tr>${head.map((h, i) => `<th width="${widths[i]}%" style="width:${widths[i]}%;${cell};text-align:left;background:#eee">${h}</th>`).join('')}</tr>
-            ${rows.map(r => `<tr>${r.map((c, i) => `<td width="${widths[i]}%" style="width:${widths[i]}%;${cell}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+        const table = (head, widths, rows) => `<table width="100%" style="border-collapse:collapse;width:100%"><tr>${head.map((h, i) => `<th width="${esc(widths[i])}%" style="width:${esc(widths[i])}%;${cell};text-align:left;background:#eee">${h}</th>`).join('')}</tr>
+            ${rows.map(r => `<tr>${r.map((c, i) => `<td width="${esc(widths[i])}%" style="width:${esc(widths[i])}%;${cell}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
         const consent = purposes().filter(p => p.consent_based);
         return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Consent widget questionnaire</title></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">
 <h1>Consent widget: questions for the web team</h1>

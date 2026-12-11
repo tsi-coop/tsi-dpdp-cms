@@ -540,7 +540,9 @@ public class InputProcessor {
             if (inputs != null) inputs = inputs.trim();
             input = JacksonUtil.parse(inputs);
         } catch (Exception e) {
-            e.printStackTrace();
+            // Not valid JSON, or not one JSON object. The caller answers 400 (InterceptingFilter); no stack trace,
+            // since anyone can send a bad body.
+            input = null;
         }
         return input;
     }

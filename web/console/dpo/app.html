@@ -311,10 +311,10 @@
         box.innerHTML = `<label class="block font-bold text-slate-800 mb-1" for="policy">Policy</label>
             <select id="policy" class="w-full max-w-lg p-2 border border-gray-300 rounded-md">
                 <option value="">Choose a policy</option>
-                ${App.policies.map(p => `<option value="${esc(p.policy_id)}" ${p.policy_id === Choice.policy ? 'selected' : ''}>${esc(p.title || p.policy_id)} (${esc(p.policy_id)} v${esc(p.version)})</option>`).join('')}
+                ${App.policies.map(p => `<option value="${esc(p.policy_id)}" ${esc(p.policy_id === Choice.policy ? 'selected' : '')}>${esc(p.title || p.policy_id)} (${esc(p.policy_id)} v${esc(p.version)})</option>`).join('')}
             </select>${gone}
             <div class="mt-2">${!policy ? '' : policy.purposes.map(p => `<div class="py-2 border-b border-slate-100">
-                <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-purpose="${esc(p.id)}" ${Choice.purposes.has(p.id) ? 'checked' : ''}>
+                <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-purpose="${esc(p.id)}" ${esc(Choice.purposes.has(p.id) ? 'checked' : '')}>
                 <span>${purposeText(p)} ${Choice.policy === Choice.saved && Choice.added.includes(p.id) ? '<span class="text-[10px] font-black uppercase text-amber-700">New in this version</span>' : ''}
                 ${purposeDetail(p)}</span></label></div>`).join('')}</div>`;
         $('policy').addEventListener('change', () => {
@@ -361,7 +361,7 @@
         document.querySelectorAll('[data-step]').forEach(el => el.classList.toggle('hidden', el.dataset.step !== STEPS[i][0]));
         $('wizard-title').textContent = `Step ${i + 1} of ${STEPS.length} - ${STEPS[i][1]}`;
         $('wizard-steps').innerHTML = STEPS.map(([, name], n) => `<li><button type="button" data-go="${n}" ${n === i ? 'aria-current="step"' : ''}
-            class="px-3 py-1 rounded-full border ${n === i ? 'primary-bg text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${n + 1}. ${name}</button></li>`).join('');
+            class="px-3 py-1 rounded-full border ${n === i ? 'primary-bg text-white border-transparent' : 'bg-white text-slate-700 border-slate-300'}">${n + 1}. ${esc(name)}</button></li>`).join('');
         $('wizard-steps').querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go(Number(b.dataset.go))));
         $('back').classList.toggle('hidden', i === 0);
         $('next').classList.toggle('hidden', i === STEPS.length - 1);
