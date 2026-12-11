@@ -2,6 +2,9 @@
 
 An open-source consent management system compliant with India's DPDP Act, 2023.
 
+- [Functionality overview](https://youtu.be/n9zM8ZFAKk8), 4 minutes: what the CMS does, and for whom.
+- [TSI DPDP CMS in action](https://youtu.be/9M1tdKYvz3M), 10 minutes: every module, step by step.
+
 ## Who It Is For
 
 TSI DPDP CMS serves two kinds of adopters.
@@ -26,7 +29,6 @@ TSI DPDP CMS serves two kinds of adopters.
 ## Learn More
 
 - [Launch Note](https://techadvisory.substack.com/p/tsi-dpdp-cms-an-open-source-consent)
-- [The Big Picture - Video](https://youtu.be/caQFjwrZj9w)
 - [System Design](https://github.com/tsi-coop/tsi-dpdp-cms/blob/main/docs/design/TSI%20DPDP%20Consent%20Management%20System%20-%20System%20Design5.pdf)
 - [Managing the Data Lifecycle](https://techadvisory.substack.com/p/managing-the-data-lifecycle-a-first)
 
@@ -54,47 +56,20 @@ TSI DPDP CMS serves two kinds of adopters.
 
 ## Post-Installation Steps
 
-The system comes with an interactive tour for evaluators and administrators.
+Watch the two videos at the top of this page, then try each module yourself with the tour.
 
 Open the tour in your browser: http://localhost:8080/tour
 
-Then follow the guided journey:
+The tour has 18 cards, in six phases. Each card says who to sign in as, what to do and what you should see. The cards follow the in-action video chapter by chapter. Both use a made-up bookshop, Sunrise Books. Its values, files and sample customers are in the demo kit, [`examples/demo/sunrise-books`](examples/demo/sunrise-books/).
 
-1. System Setup. Open `/console/setup/init.html`. Enter the `TSI_BOOTSTRAP_TOKEN` value from step 2 as the Setup Token, and create the master admin account.
+1. Set up (cards 1 to 4). Create the first Admin with the setup token, make a recovery key, onboard a fiduciary, and add the DPO, Operator and Auditor.
+2. Configure (cards 5 to 7). Upload a policy, review its RoPA and publish it, then register an App and have the DPO activate it.
+3. Consent in action (cards 8 to 12). Give and withdraw consent, check consent before use, set up the website widget with Google tags, publish a new version, and record a child's consent.
+4. Rights, erasure and breach (cards 13 to 16). An access request and a nominee, a grievance, erasure with a legal hold, and a breach reported to the Board.
+5. Audit and evidence (card 17). Verify the audit trail, issue an evidence certificate, and export reports.
+6. For developers (card 18). The client API, the OpenAPI spec and webhooks.
 
-2. Fiduciary Provisioning. Onboard your Fiduciaries, register Apps, and publish policies in several languages. Since v0.6.2 the DPO must also activate each App before its API key works. A website can use the hosted widget instead, or as well, set up under Apps -> Manage. The video is older than this step. [Watch Video](https://youtu.be/216gZPlokuM)
-
-3. ROPA Definition and Policy Creation. Define Records of Processing Activities for every purpose, check the DPO accountability fields, and create compliance reports. [Watch Video](https://youtu.be/O_yhxu2o4Mc)
-
-4. User Rights Management. Notice and consent capture, checks limited to a purpose, and using rights: view records, withdraw, and raise grievances. [Watch Video](https://youtu.be/nlthzXlBc1M)
-
-5. Consent Verifier. Try the real-time API check that Data Processors use to make sure processing stays within its purpose.
-
-6. Enforcement Logic. See how data deletion, retention periods and the audit trail work. [Managing the Data Lifecycle](https://techadvisory.substack.com/p/managing-the-data-lifecycle-a-first)
-
-7. Compliance Management. A video tour of the admin console for compliance work. [Watch Video](https://youtu.be/TE27zu859_s)
-
-8. Grievance Management. Section 13: review, assign and resolve grievances from Data Principals within the legal timelines. [Watch Video](https://youtu.be/OGrfJgHgmJg)
-
-9. Breach Notification. Section 8(6): report a breach, notify the affected Principals, and track the 72-hour deadline. The deadline can be shortened, and the DPO Dashboard shows a countdown and an overdue state. Create the PDF record, and notify many people at once by uploading a CSV to the Job Manager. [Watch Video](https://youtu.be/lHOAQSIrxh8)
-
-10. Legal Module. Turn activity logs into verified digital evidence under BSA Section 63, fit for court and for regulators. [Watch Video](https://youtu.be/neS4x46erHA) | [Securing Court-Ready Evidence under BSA Section 62](https://techadvisory.substack.com/p/dpdp-consent-manager-securing-court)
-
-11. System Integration. API specifications for Data Fiduciaries and Processors to connect the CMS to their backends. [Watch Video](https://youtu.be/P6kY9aBc_gM)
-
-12. Verifiable Parental Consent. Try the Section 9 workflow: recording verifiable parental consent for learners under 18. The demo uses a placeholder OTP to identify the guardian. An OTP alone is not strong verification; see the [Parental Consent Guide](docs/guides/parental-consent-guide.md#is-an-otp-enough-for-verifiable-consent). [Watch Video](https://youtu.be/kz4idKMBLXk)
-
-13. DPDP Wallet Demo. Try portable privacy. Read about the [DPDP Wallet](https://techadvisory.substack.com/p/dpdpa-solving-consent-fatigue-via) idea, then download your PCA from the User Dashboard to manage your processing rights yourself. [Watch Video](https://youtu.be/1N4TYXfamsw)
-
-14. Password Recovery. See the "break-glass" account recovery, which uses secure Master Recovery Keys. [Watch Video](https://youtu.be/LYouy1cqiGE)
-
-15. Voice Consent Gateway. Try hands-free consent collection per purpose, using Sarvam AI (TTS/STT) to get informed spoken agreement. [Watch Video](https://youtu.be/d6WuPd0mr9U) | [DPDP Inclusion: Interactive Voice Consent using Sarvam AI](https://techadvisory.substack.com/p/dpdp-inclusion-voice-consent-gateway)
-
-16. Partner White Labeling. See how the `BRAND_NAME` environment variable rebrands the console, rights portal, tour and report footers for partner deployments. [Watch Video](https://youtu.be/DyU4GI_3-DY)
-
-17. Website Consent Widget (v0.6.2). As the DPO, set up and activate the hosted widget under Apps -> Manage -> Hosted widget. Then open the sample site in [`examples/integration/website-widget`](examples/integration/website-widget/) to see the banner, preference centre and script gating. Written steps: [System Integration Guide](docs/guides/system-integration-guide.md#website-consent-widget).
-
-18. Google Tag Manager and Consent Mode (v0.6.2). As the DPO, open the Google tags step of the widget setup and tick which Google consent types each purpose controls. Then run [`examples/integration/website-gtm`](examples/integration/website-gtm/). Google is told "denied" until the visitor agrees, and the container's tags fire only after that. Written steps: [System Integration Guide](docs/guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode).
+The tour ends with Evaluation and Demonstrations: voice consent and the DPDP Wallet. They illustrate ideas built on the CMS, each with its own video.
 
 ## Guides
 

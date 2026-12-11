@@ -101,11 +101,11 @@
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div class="input-group">
           <label for="user-id" class="input-label">Data Principal ID</label>
-          <input type="text" id="user-id" class="custom-input" value="data_principal_xyz789">
+          <input type="text" id="user-id" class="custom-input" value="cust-meera-01">
         </div>
         <div class="input-group">
           <label for="purpose-id" class="input-label">Required Purpose ID</label>
-          <input type="text" id="purpose-id" class="custom-input font-medium" placeholder="e.g. purpose_website_analytics">
+          <input type="text" id="purpose-id" class="custom-input font-medium" placeholder="e.g. customer_recommendations">
         </div>
       </div>
     </div>
@@ -121,7 +121,7 @@
       <button onclick="document.getElementById('log-output').innerHTML = ''" class="text-[10px] font-bold text-slate-400 hover:text-red-500">Clear Logs</button>
     </div>
     <div id="log-output" class="log-container">
-      <div class="log-entry"><span class="log-time">[${new Date().toLocaleTimeString()}]</span> <span class="log-info">Awaiting validation trigger...</span></div>
+      <div class="log-entry"><span class="log-time" id="log-start-time"></span> <span class="log-info">Awaiting validation trigger...</span></div>
     </div>
   </div>
 
@@ -132,7 +132,10 @@
 
 <script>
     // --- Configuration ---
-    const API_VALIDATE_ENDPOINT = `http://localhost:8080/api/v1/client/consent/validate`;
+    // The CMS that serves this page. Opened as a local file, it falls back to a local install.
+    const CMS = location.protocol.startsWith('http') ? location.origin : 'http://localhost:8080';
+    const API_VALIDATE_ENDPOINT = CMS + '/api/v1/client/consent/validate';
+    document.getElementById('log-start-time').textContent = new Date().toLocaleTimeString();
 
     // --DOM elements ---
     const apiKeyInput = document.getElementById('api-key');

@@ -15,8 +15,8 @@ Each gap is marked 🔴. A gap is listed when, without it, an organisation using
 the CMS claims to support, hold wrong or unprotected evidence, or be unable to run it safely. This is a proposed
 scoping view, not an agreed roadmap.
 
-P1 and P2 give the order of work: P1 first. A gap with no priority is not yet scheduled. Where a gap says
-*decide*, a decision comes before any build.
+P1 and P2 give the order of work: P1 first. A gap with no priority is not yet scheduled. A gap marked
+Later comes after the others. Where a gap says *decide*, a decision comes before any build.
 
 ## Platform & Access
 
@@ -36,6 +36,10 @@ Stakeholders: Admin; DPO (own fiduciary's operators)
   revocable sessions, and login rate limits
 - Recover an account with a Master Recovery Key
 - Rebrand the console, rights portal, tour and report footers with `BRAND_NAME`
+
+⚠ Gaps
+
+- 🔴 Later: Console accessibility (WCAG-AA)
 
 ## Policy, Notice & RoPA
 
@@ -92,6 +96,12 @@ Stakeholders: Data Principals (through the fiduciary's application); Fiduciary a
   `policy_reconsent_required` event per version (the fiduciary asks its principals again)
 - Link an App (not a website) to a policy and chosen purposes, so it reads and records only those
 
+⚠ Gaps
+
+- 🔴 Later: The widget serves anonymous visitors only: no rights requests, grievances or children's consent for
+  signed-in users
+- 🔴 Later: The Tag Manager template is not yet tested in a real container or listed in the Community Template Gallery
+
 ## Children's Data
 
 Stakeholders: Fiduciary applications (record), DPO and Auditor (review)
@@ -108,6 +118,7 @@ Stakeholders: Fiduciary applications (record), DPO and Auditor (review)
 - 🔴 Guardians of persons with disabilities are not modelled
 - 🔴 P1: Guardian `proof_metadata` is copied into the append-only audit log, where it cannot be erased.
   Stop copying it; decide separately about rows already written
+- 🔴 Later: The Rule exemptions for children's data are not modelled, including those from the s.9(3) restriction
 
 ## Data Principal Rights & Grievances
 
@@ -147,6 +158,8 @@ Stakeholders: DPO; Operator; Data Processors
   legal decisions
 - 🔴 P2: Edge cases in erasure (metadata scrub ordering, re-key tokens, de-identify path, legal-hold race,
   grievance attachments) are listed for review; per-principal scope tests are missing
+- 🔴 `consent_records` is append-only by the CMS's code, not by a database rule. Add the rule after the decision on
+  erasing the CMS's own copies, because that decision changes what the rule must allow
 
 ## Breach Management
 
@@ -162,6 +175,7 @@ Stakeholders: DPO
 
 - 🔴 Nature, location, likely impact, mitigation and person responsible are not structured fields
 - 🔴 Only one Board milestone is recorded, not initial intimation and detailed report separately
+- 🔴 No breach response runbook
 
 ## Audit, Evidence & Reporting
 
@@ -178,6 +192,10 @@ Stakeholders: DPO, Auditor, Admin
 ⚠ Gaps
 
 - 🔴 P2: no restore test that recomputes the audit chain
+- 🔴 The audit chain's latest hash is not sent outside the database each day, so a rebuilt chain would not be caught
+- 🔴 No job compares active consent records with their audit entries
+- 🔴 Consent events reach the audit log about every 2 minutes, not at once, so a crash can lose them
+- 🔴 Later: No access report
 
 ## Integration & Notifications
 
@@ -193,6 +211,7 @@ Stakeholders: Developers at Data Fiduciaries and Processors; DPO (configuration)
 
 - 🔴 New alert texts are English only
 - 🔴 P2: Webhooks have no host allow-list, validated-IP-only connection or redirect refusal
+- 🔴 Later: Console functions are not fully covered by the OpenAPI spec
 
 ## Evaluation & Demonstrations
 
@@ -211,4 +230,8 @@ Cross-cutting items that do not belong to one feature area.
 | Area | Gap | Mark |
 |---|---|---|
 | Monitoring | No alerts for bulk reads, repeated audit reads or failed logins; no `/healthz` or job heartbeat | 🔴 P2 |
-| Web hardening | Output escaping review, CSV formula injection, strict JSON rejection and per-function schemas remain | 🔴 P2 |
+| Web hardening | Output escaping review, CSV formula injection and strict JSON rejection remain | 🔴 P2 |
+| Supply chain | No dependency scan or SBOM | 🔴 P2 |
+| Database account | The app uses a database account that can change tables and switch off triggers; the default Docker setup uses `tsi_admin`, which owns the tables | 🔴 |
+| Key rotation | `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting | 🔴 |
+| Assurance | No external penetration test; several ISMS documents are not written | 🔴 |

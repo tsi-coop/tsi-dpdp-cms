@@ -138,7 +138,7 @@ You have now seen the whole flow. Next, put it into your own site.
 
 ### Step 1: Define your purposes and publish the policy
 
-Start from the sample policy in Part 1. Replace the sample parts: the organisation name, the `example.com` addresses, the DPO contact, processors, retention periods and safeguards. Remove the purposes you don't need, with their processors and data categories. Each purpose needs a fixed `id`, a `name`, a `description` and `is_mandatory_for_service`. Publish it as in Part 1, Step 2.
+Start from the sample policy in Part 1. Replace the sample parts: the organisation name, the `sunrise-books.test` addresses, the DPO contact, processors, retention periods and safeguards. Remove the purposes you don't need, with their processors and data categories. Each purpose needs a fixed `id`, a `name`, a `description` and `is_mandatory_for_service`. Publish it as in Part 1, Step 2.
 
 Three rules matter:
 

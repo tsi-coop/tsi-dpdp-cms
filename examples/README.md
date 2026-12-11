@@ -4,6 +4,7 @@
 - `ropa/`: the DPO's RoPA blueprint (`.txt`) for each policy. The RoPA the CMS derives is checked against it.
 - `integration/`: sample website integrations: the hosted widget, the website's own banner, and Google Tag Manager.
 - `legal/`: a sample legal evidence report.
+- `demo/sunrise-books/`: the demo kit for the tour and the "in action" video. The values, files and sample customers they use.
 
 ## Legal basis: not legally reviewed
 

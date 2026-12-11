@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Vidya EdTech - Verifiable Parental Consent</title>
+    <title>Sunrise Books - Parental Consent</title>
     <!-- Load Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         :root {
             --tsi-primary: #006A67;
-            --vidya-accent: #f59e0b; /* Amber for learning focus */
+            --brand-accent: #f59e0b; /* Sunrise Books amber */
             --background: #f8fafc;
         }
         body { font-family: ui-sans-serif, system-ui, sans-serif; background-color: var(--background); color: #334155; }
@@ -55,7 +55,7 @@
 <div id="credentials-modal" class="credentials-modal">
     <div class="credentials-content">
         <h2 style="margin-bottom: 8px;">Tour Configuration</h2>
-        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 25px; line-height: 1.5;">Connect this Vidya EdTech demo to your CMS backend by entering your API credentials below.</p>
+        <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 25px; line-height: 1.5;">Connect this Sunrise Books demo to your CMS. Enter the key and secret of the Sunrise Books Store App, and the customer policy ID.</p>
 
         <label>X-API-Key</label>
         <input type="text" id="api-key-input" placeholder="UUID Key">
@@ -64,9 +64,9 @@
         <input type="password" id="api-secret-input" placeholder="Secret Token">
 
         <label>Policy ID</label>
-        <input type="text" id="policy-id-input" placeholder="e.g. VIDYA_LEARNER_POLICY_V1">
+        <input type="text" id="policy-id-input" placeholder="e.g. sunrise_customer">
 
-        <button id="save-credentials-btn" class="btn-primary">Initialize Onboarding Tour</button>
+        <button id="save-credentials-btn" class="btn-primary">Start</button>
     </div>
 </div>
 
@@ -75,10 +75,10 @@
     <!-- Branding Header -->
     <div class="mb-8 text-center">
         <div class="flex items-center justify-center gap-3 mb-2">
-            <div class="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center text-white font-black text-xl italic">V</div>
-            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Vidya EdTech</h1>
+            <div class="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center text-white font-black text-xl italic">S</div>
+            <h1 class="text-2xl font-black text-slate-900 tracking-tight">Sunrise Books</h1>
         </div>
-        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">Verifiable Parental Consent Gateway</p>
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">Account for a customer under 18</p>
     </div>
 
     <!-- Stepper Navigation -->
@@ -93,23 +93,23 @@
     <!-- Main Container -->
     <div class="card w-full max-w-lg relative overflow-hidden">
 
-        <!-- STEP 1: LEARNER & GUARDIAN DETAILS -->
+        <!-- STEP 1: CHILD AND GUARDIAN DETAILS -->
         <section id="phase-identity" class="fade-in">
-            <h2 class="text-xl font-bold text-slate-800 mb-2">Registration Context</h2>
-            <p class="text-sm text-slate-500 mb-6 leading-relaxed">As per Section 9 of the DPDP Act, we require verifiable consent from a parent or guardian for learners under 18.</p>
+            <h2 class="text-xl font-bold text-slate-800 mb-2">Child and guardian</h2>
+            <p class="text-sm text-slate-500 mb-6 leading-relaxed">Under section 9 of the DPDP Act, a customer under 18 needs verifiable consent from a parent or guardian.</p>
 
             <div class="space-y-4">
                 <div>
-                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Learner (Student) Name</label>
-                    <input type="text" id="student-name" class="input-field" placeholder="e.g. Rahul Sharma">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Child's name</label>
+                    <input type="text" id="student-name" class="input-field" placeholder="e.g. Riya">
                 </div>
                 <div>
-                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Learner ID (Email)</label>
-                    <input type="email" id="student-email" class="input-field" placeholder="rahul@example.com">
+                    <label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Child's account ID (email)</label>
+                    <input type="email" id="student-email" class="input-field" placeholder="riya.student@sunrise-books.test">
                 </div>
                 <div class="pt-4 border-t border-slate-100">
                     <label class="text-[10px] font-black text-amber-600 uppercase tracking-widest">Guardian Name</label>
-                    <input type="text" id="guardian-name" class="input-field" placeholder="e.g. Priya Sharma">
+                    <input type="text" id="guardian-name" class="input-field" placeholder="e.g. Kavita">
                 </div>
                 <div>
                     <label class="text-[10px] font-black text-amber-600 uppercase tracking-widest">Guardian Mobile (for OTP)</label>
@@ -122,7 +122,7 @@
         <!-- STEP 2: OTP VERIFICATION -->
         <section id="phase-otp" class="hidden fade-in text-center">
             <h2 class="text-xl font-bold text-slate-800 mb-2">Verify Guardian Identity</h2>
-            <p class="text-sm text-slate-500 mb-4">We've sent a code to the parent's mobile. Enter the 6-digit code below.</p>
+            <p class="text-sm text-slate-500 mb-4">We have sent a code to the guardian's mobile. Enter the 6-digit code below.</p>
 
             <div class="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 rounded-lg px-4 py-2 mb-6">
                 <span class="text-amber-600 font-black text-xs uppercase tracking-widest">Demo OTP:</span>
@@ -137,7 +137,7 @@
             <button onclick="switchPhase('identity')" class="mt-4 text-xs font-bold text-slate-400 hover:text-slate-600">Edit Details</button>
         </section>
 
-        <!-- STEP 3: CONSENT REVIEW (The Registry Hook) -->
+        <!-- STEP 3: CONSENT REVIEW -->
         <section id="phase-consent" class="hidden fade-in">
             <div class="flex justify-between items-center mb-4">
                 <h2 class="text-xl font-bold text-slate-800">Privacy Permissions</h2>
@@ -154,7 +154,7 @@
 
             <div class="mt-8 pt-6 border-t border-slate-100">
                 <button id="final-consent-btn" onclick="executeRegistrySync()" class="btn-primary">I Authorize Processing</button>
-                <p class="text-[9px] text-slate-400 mt-4 text-center leading-relaxed">By clicking authorize, you provide cryptographically verifiable consent as the legal guardian of the learner. You can withdraw this at any time via the Vidya Privacy Dashboard.</p>
+                <p class="text-[9px] text-slate-400 mt-4 text-center leading-relaxed">As the child's parent or guardian, you give this consent for them. Purposes marked Not for children stay off: the DPDP Act does not allow tracking, behavioural monitoring or targeted advertising of a child (s.9(3)). You can withdraw consent at any time.</p>
             </div>
         </section>
 
@@ -163,8 +163,8 @@
             <div class="w-20 h-20 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto mb-6">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
             </div>
-            <h2 class="text-2xl font-black text-slate-900 mb-2">Onboarding Complete</h2>
-            <p class="text-sm text-slate-500 mb-8">Identity linked and parental consent artefact recorded in the national registry.</p>
+            <h2 class="text-2xl font-black text-slate-900 mb-2">Consent recorded</h2>
+            <p class="text-sm text-slate-500 mb-8">The CMS recorded the guardian's verification and the consent given for the child. The DPO can see both in the console.</p>
             <button onclick="window.location.href='index.html'" class="btn-primary">Back to Tour</button>
         </section>
     </div>
@@ -186,8 +186,10 @@
     }
 
     // --- Configuration ---
-    const API_BASE = 'http://localhost:8080/api/v1/client/consent';
-    const POLICY_API = 'http://localhost:8080/api/v1/client/policy';
+    // The CMS that serves this page. Opened as a local file, it falls back to a local install.
+    const CMS = location.protocol.startsWith('http') ? location.origin : 'http://localhost:8080';
+    const API_BASE = CMS + '/api/v1/client/consent';
+    const POLICY_API = CMS + '/api/v1/client/policy';
 
     // Credentials initialized to null, populated via modal
     let X_API_KEY = null;
@@ -223,9 +225,9 @@
         const email = document.getElementById('student-email').value.trim();
         const pMobile = document.getElementById('guardian-mobile').value.trim();
 
-        if(!name || !email || !pMobile) return alert("Please complete all learner and guardian fields.");
+        if(!name || !email || !pMobile) return alert("Please fill in the child's and the guardian's details.");
 
-        // Simulation: Cache details
+        // Demo only: keep the details for the next steps
         localStorage.setItem('temp_learner_email', email);
         localStorage.setItem('temp_learner_name', name);
         localStorage.setItem('temp_guardian_name', document.getElementById('guardian-name').value);
@@ -240,10 +242,10 @@
         if(otp !== '123456') return alert("Invalid Verification Code. (Try 123456)");
 
         switchPhase('consent');
-        await loadVidyaPolicy();
+        await loadPolicy();
     }
 
-    async function loadVidyaPolicy() {
+    async function loadPolicy() {
         try {
             const res = await fetch(POLICY_API, {
                 method: 'POST',
@@ -251,12 +253,13 @@
                 body: JSON.stringify({ "_func": "get_policy", "policy_id": POLICY_ID })
             });
             const data = await res.json();
+            if (!res.ok) throw new Error(data.message || ('HTTP ' + res.status));
             const content = typeof data.policy_content === 'string' ? JSON.parse(data.policy_content) : data.policy_content;
             currentPolicy = content.en; // Defaulting to English
 
             renderPurposes(currentPolicy.data_processing_purposes);
         } catch (e) {
-            showModal("Registry Error", "Could not fetch the learner policy. Check connectivity and credentials.");
+            showModal("Policy not loaded", "Could not fetch the policy: " + e.message + ". Check the key, secret and policy ID.");
         }
     }
 
@@ -265,7 +268,7 @@
         container.innerHTML = '';
 
         purposes.forEach(p => {
-            const requiresVPC = p.requires_parental_consent === true;
+            const notForChildren = p.child_restricted === true;
             const div = document.createElement('div');
             div.className = "p-4 bg-slate-50 rounded-2xl border border-slate-100 transition-all hover:bg-white hover:border-amber-200";
 
@@ -275,23 +278,23 @@
                         <p class="font-bold text-slate-800 text-sm">${esc(p.name)}</p>
                         <p class="text-[10px] text-slate-500 mt-1">${esc(p.description)}</p>
                     </div>
-                    <input type="checkbox" id="check-${p.id}" ${p.is_mandatory_for_service ? 'checked disabled' : 'checked'}
+                    <input type="checkbox" id="check-${p.id}" ${p.is_mandatory_for_service ? 'checked disabled' : (notForChildren ? 'disabled' : 'checked')}
                         class="w-5 h-5 rounded border-slate-300 text-teal-600 focus:ring-teal-500">
                 </div>
                 <div class="flex gap-2 mt-3">
                     <span class="text-[8px] font-black uppercase bg-white border px-1.5 py-0.5 rounded text-slate-400">Retention: ${p.retention_duration_value} ${p.retention_duration_unit}</span>
-                    ${requiresVPC ? '<span class="text-[8px] font-black uppercase bg-amber-50 text-amber-600 border border-amber-100 px-1.5 py-0.5 rounded">VPC REQUIRED</span>' : ''}
+                    ${notForChildren ? '<span class="text-[8px] font-black uppercase bg-red-50 text-red-600 border border-red-100 px-1.5 py-0.5 rounded">Not for children (s.9(3))</span>' : ''}
                 </div>
             `;
             container.appendChild(div);
-            learnerChoices[p.id] = true;
+            learnerChoices[p.id] = !notForChildren;
         });
     }
 
     async function executeRegistrySync() {
         const btn = document.getElementById('final-consent-btn');
         btn.disabled = true;
-        btn.textContent = "Updating Registry...";
+        btn.textContent = "Recording...";
 
         try {
             const studentEmail = localStorage.getItem('temp_learner_email');
@@ -309,16 +312,17 @@
                     "child_principal_id": studentEmail,
                     "guardian_principal_id": guardianMobile,
                     "verification_mechanism": "INTERNAL_OTP",
-                    "provider_name": "VIDYA_AUTH_ENGINE",
+                    "provider_name": "SUNRISE_DEMO_OTP",
                     "verification_ref_id": "otp_tx_" + Math.random().toString(36).substr(2, 9),
                     "proof_metadata": { "guardian_name": guardianName, "timestamp": timestamp }
                 })
             });
             const vpcData = await vpcRes.json();
+            if (!vpcRes.ok) throw new Error(vpcData.message || ('HTTP ' + vpcRes.status));
             verificationLogId = vpcData.verification_log_id;
 
             // 2. Link Identity (Consolidation with MINOR metadata)
-            await fetch(API_BASE, {
+            const linkRes = await fetch(API_BASE, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-API-Key': X_API_KEY, 'X-API-Secret': X_API_SECRET },
                 body: JSON.stringify({
@@ -326,9 +330,10 @@
                     "anonymous_user_id": anonymousId,
                     "authenticated_user_id": studentEmail
                     // age / guardian are no longer accepted here: the guardian verification recorded in step 1
-                    // is what marks the learner as a minor.
+                    // is what marks the child as a minor.
                 })
             });
+            if (!linkRes.ok) throw new Error((await linkRes.json().catch(() => ({}))).message || ('HTTP ' + linkRes.status));
 
             // 3. Record Actual Consent (Atomic Link to Verification Log)
             const finalChoices = [];
@@ -342,7 +347,7 @@
                 });
             });
 
-            await fetch(API_BASE, {
+            const consentRes = await fetch(API_BASE, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'X-API-Key': X_API_KEY, 'X-API-Secret': X_API_SECRET },
                 body: JSON.stringify({
@@ -354,15 +359,17 @@
                     "user_agent": navigator.userAgent
                 })
             });
+            // The CMS refuses, for example, a "yes" for a child to a purpose that tracks or targets ads (s.9(3)).
+            if (!consentRes.ok) throw new Error((await consentRes.json().catch(() => ({}))).message || ('HTTP ' + consentRes.status));
 
             localStorage.setItem('dp_user_id', studentEmail);
             switchPhase('success');
 
         } catch (e) {
             console.error(e);
-            showModal("Sync Failure", "The registry could not verify the parental artefact. Please try again.");
+            showModal("Not recorded", "The CMS did not record the consent: " + e.message);
             btn.disabled = false;
-            btn.textContent = "Retry Authorization";
+            btn.textContent = "I Authorize Processing";
         }
     }
 
@@ -370,7 +377,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         // Always generate a fresh anonymous session tracker on refresh if not present
         if(!localStorage.getItem('tsi_dpdp_cms_anon_id')) {
-            localStorage.setItem('tsi_dpdp_cms_anon_id', 'anon_vidya_' + Math.random().toString(36).substr(2, 9));
+            localStorage.setItem('tsi_dpdp_cms_anon_id', 'anon_sunrise_' + Math.random().toString(36).substr(2, 9));
         }
 
         const storedKey = localStorage.getItem('x_api_key');

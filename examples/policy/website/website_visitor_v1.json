@@ -1,8 +1,8 @@
 {
   "en": {
     "language": "en",
-    "title": "Example Co. Website - Privacy & Cookie Notice",
-    "introduction": "This notice explains what personal data we collect when you visit www.example.com, why we use it, who we share it with and how long we keep it, in line with the Digital Personal Data Protection Act (DPDP), 2023. Only essential processing is on by default; everything else needs your consent, which you can change or withdraw at any time using 'Cookie settings' in the page footer.",
+    "title": "Sunrise Books Website - Privacy & Cookie Notice",
+    "introduction": "This notice explains what personal data we collect when you visit www.sunrise-books.test, why we use it, who we share it with and how long we keep it, in line with the Digital Personal Data Protection Act (DPDP), 2023. Only essential processing is on by default; everything else needs your consent, which you can change or withdraw at any time using 'Cookie settings' in the page footer.",
     "general_purpose_description": "We use data to keep this website secure and working, answer your enquiries, send newsletters you ask for, understand how the site is used, and measure our advertising.",
     "data_processing_purposes": [
       {
@@ -231,7 +231,7 @@
       }
     ],
     "data_principal_rights_summary": "Under the DPDP Act 2023 you can access your data, have it corrected or erased, withdraw consent at any time, nominate someone to exercise your rights, and complain to us or to the Data Protection Board. Withdrawing consent is as easy as giving it: use 'Cookie settings' in the footer.",
-    "grievance_redressal_info": "Contact our Data Protection Officer: Email: dpo@example.com | Phone: +91 80 1234 5678 | Address: 100 Example Street, Bengaluru, Karnataka. We respond within the period prescribed by law.",
+    "grievance_redressal_info": "Contact our Data Protection Officer: Email: dpo@sunrise-books.test | Phone: +91 80 1234 5678 | Address: 100 Example Street, Bengaluru, Karnataka. We respond within the period prescribed by law.",
     "widget_labels": {
       "close": "Close",
       "details": "Details",
@@ -253,10 +253,10 @@
     },
     "links": {
       "full_privacy_policy_text": "Full Privacy Policy",
-      "full_privacy_policy_url": "https://www.example.com/privacy",
+      "full_privacy_policy_url": "https://www.sunrise-books.test/privacy",
       "terms_of_service_text": "Terms of Use",
-      "terms_of_service_url": "https://www.example.com/terms",
-      "withdraw_consent_url": "https://www.example.com/privacy/consents"
+      "terms_of_service_url": "https://www.sunrise-books.test/terms",
+      "withdraw_consent_url": "https://www.sunrise-books.test/privacy/consents"
     },
     "important_note": "Advertising and analytics data may be processed in the United States under Standard Contractual Clauses. You can decline both without losing access to the website.",
     "withdrawal_info": "You can withdraw your consent at any time, as easily as you gave it: use the link given here, or write to the contact given for grievances. Withdrawing does not affect processing done before it.",
@@ -264,8 +264,8 @@
   },
   "hi": {
     "language": "hi",
-    "title": "Example Co. वेबसाइट - गोपनीयता एवं कुकी सूचना",
-    "introduction": "यह सूचना बताती है कि जब आप www.example.com पर आते हैं तो हम कौन-सा व्यक्तिगत डेटा एकत्र करते हैं, क्यों उपयोग करते हैं, किसके साथ साझा करते हैं और कितने समय तक रखते हैं, डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम (DPDP), 2023 के अनुसार। डिफ़ॉल्ट रूप से केवल आवश्यक प्रसंस्करण चालू रहता है; बाकी सब के लिए आपकी सहमति चाहिए, जिसे आप पेज के फ़ुटर में 'कुकी सेटिंग्स' से कभी भी बदल या वापस ले सकते हैं।",
+    "title": "Sunrise Books वेबसाइट - गोपनीयता एवं कुकी सूचना",
+    "introduction": "यह सूचना बताती है कि जब आप www.sunrise-books.test पर आते हैं तो हम कौन-सा व्यक्तिगत डेटा एकत्र करते हैं, क्यों उपयोग करते हैं, किसके साथ साझा करते हैं और कितने समय तक रखते हैं, डिजिटल व्यक्तिगत डेटा संरक्षण अधिनियम (DPDP), 2023 के अनुसार। डिफ़ॉल्ट रूप से केवल आवश्यक प्रसंस्करण चालू रहता है; बाकी सब के लिए आपकी सहमति चाहिए, जिसे आप पेज के फ़ुटर में 'कुकी सेटिंग्स' से कभी भी बदल या वापस ले सकते हैं।",
     "general_purpose_description": "हम डेटा का उपयोग वेबसाइट को सुरक्षित और चालू रखने, आपके प्रश्नों का उत्तर देने, आपके अनुरोध पर न्यूज़लेटर भेजने, साइट के उपयोग को समझने और अपने विज्ञापनों को मापने के लिए करते हैं।",
     "data_processing_purposes": [
       {
@@ -494,7 +494,7 @@
       }
     ],
     "data_principal_rights_summary": "DPDP अधिनियम 2023 के तहत आप अपने डेटा तक पहुँचने, उसे सुधारने या मिटाने, किसी भी समय सहमति वापस लेने, किसी को नामित करने और हमें या डेटा संरक्षण बोर्ड को शिकायत करने का अधिकार रखते हैं। सहमति वापस लेना उतना ही आसान है जितना देना: फ़ुटर में 'कुकी सेटिंग्स' का उपयोग करें।",
-    "grievance_redressal_info": "हमारे डेटा संरक्षण अधिकारी से संपर्क करें: ईमेल: dpo@example.com | फ़ोन: +91 80 1234 5678 | पता: 100 एग्ज़ाम्पल स्ट्रीट, बेंगलुरु, कर्नाटक।",
+    "grievance_redressal_info": "हमारे डेटा संरक्षण अधिकारी से संपर्क करें: ईमेल: dpo@sunrise-books.test | फ़ोन: +91 80 1234 5678 | पता: 100 एग्ज़ाम्पल स्ट्रीट, बेंगलुरु, कर्नाटक।",
     "widget_labels": {
       "close": "बंद करें",
       "details": "विवरण",
@@ -516,10 +516,10 @@
     },
     "links": {
       "full_privacy_policy_text": "पूर्ण गोपनीयता नीति",
-      "full_privacy_policy_url": "https://www.example.com/privacy",
+      "full_privacy_policy_url": "https://www.sunrise-books.test/privacy",
       "terms_of_service_text": "उपयोग की शर्तें",
-      "terms_of_service_url": "https://www.example.com/terms",
-      "withdraw_consent_url": "https://www.example.com/privacy/consents"
+      "terms_of_service_url": "https://www.sunrise-books.test/terms",
+      "withdraw_consent_url": "https://www.sunrise-books.test/privacy/consents"
     },
     "important_note": "विज्ञापन और एनालिटिक्स डेटा मानक संविदात्मक खंडों (SCC) के अंतर्गत संयुक्त राज्य अमेरिका में संसाधित हो सकता है। आप दोनों को अस्वीकार करके भी वेबसाइट का उपयोग जारी रख सकते हैं।",
     "withdrawal_info": "आप किसी भी समय अपनी सहमति उतनी ही आसानी से वापस ले सकते हैं जितनी आसानी से आपने दी थी: यहाँ दिए गए लिंक का उपयोग करें, या शिकायतों के लिए दिए गए संपर्क पर लिखें। सहमति वापस लेने से उससे पहले की गई प्रोसेसिंग पर कोई प्रभाव नहीं पड़ता।",

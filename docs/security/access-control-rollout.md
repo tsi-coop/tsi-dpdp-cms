@@ -25,7 +25,7 @@ Both checks are always on. A refusal returns 403. A body `fiduciary_id` is rewri
 ## Good to know
 
 * A function that is not in the map is refused (logged as `DENY_UNMAPPED`). A unit test fails the build if a service gains a function that the map lacks.
-* `AUDITOR` reads everything and changes nothing. It has no API keys and no admin metrics.
+* `AUDITOR` reads everything and changes nothing. It has no API keys and no admin metrics. An ADMIN adds an Auditor in CMS Users and binds it to one fiduciary. The DPO console shows the Auditor a read-only notice and hides the controls that would change something; the server refuses those changes in any case.
 * `ADMIN` is always `*` in code. Editing the `roles` table cannot lock the administrator out.
 * Role changes in the table take effect within 60 seconds.
 * Services still do their own checks, such as "own fiduciary" or "assigned to me". These stay as a second layer.

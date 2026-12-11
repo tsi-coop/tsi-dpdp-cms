@@ -91,6 +91,7 @@
           <label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Role</label>
           <select id="user-role" name="role" class="w-full p-2 border rounded-lg text-sm">
             <option value="DPO">DPO</option>
+            <option value="AUDITOR">Auditor (read-only)</option>
           </select>
         </div>
         <div><label class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Initial Password</label><input type="password" id="user-password" name="password" placeholder="Min 12 chars" class="w-full p-2 border rounded-lg text-sm"></div>
@@ -232,6 +233,12 @@
             document.getElementById('user-name').value = u.username;
             document.getElementById('user-email').value = u.email;
             document.getElementById('fiduciary-select').value = u.fiduciary_id || '';
+            // The role is fixed once the user exists: show it, but it cannot be changed here.
+            const roleSel = document.getElementById('user-role');
+            const role = u.role_name || u.role;
+            if (role && ![...roleSel.options].some(o => o.value === role)) roleSel.add(new Option(role, role));
+            roleSel.value = role;
+            roleSel.disabled = true;
         } catch (e) { alert("Load Failed"); }
     }
 
@@ -278,6 +285,7 @@
     function showUserModal(title, isEdit = false) {
         document.getElementById('modal-title').textContent = title;
         document.getElementById('user-form').reset();
+        document.getElementById('user-role').disabled = false;
         document.getElementById('user-id-hidden').value = '';
         document.getElementById('user-modal').style.display = 'flex';
     }
@@ -287,6 +295,10 @@
         const formData = new FormData(e.target);
         const data = Object.fromEntries(formData.entries());
         const isEdit = !!document.getElementById('user-id-hidden').value;
+        if (!isEdit && !data.fiduciary_id) {
+            alert("Choose the fiduciary this user works for. A DPO or an Auditor sees only that fiduciary's data.");
+            return;
+        }
 
         const payload = {
             "_func": isEdit ? "update_user" : "create_user",
@@ -305,7 +317,7 @@
         });
 
         if (res.ok) { closeModals(); loadUsers(); }
-        else { alert("Failed to save."); }
+        else { const err = await res.json().catch(() => ({})); alert("Failed to save. " + (err.message || "")); }
     };
 
     function closeModals() {
