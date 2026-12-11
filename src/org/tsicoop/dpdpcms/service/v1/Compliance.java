@@ -505,6 +505,10 @@ public class Compliance implements Action {
                     if (!er.next()) { OutputProcessor.errorResponse(res, 404, "Not Found", "No such data principal at this fiduciary.", req.getRequestURI()); return; }
                 }
             }
+            // One transaction under the principal's lock, which raising a purge also takes: a purge raised meanwhile is
+            // either held below or sees this hold (CESService.insertPurgeRequest).
+            conn.setAutoCommit(false);
+            org.tsicoop.dpdpcms.util.PrincipalLock.acquire(conn, fid, userId);
             try (PreparedStatement ins = conn.prepareStatement("INSERT INTO legal_holds (fiduciary_id, user_id, purpose_id, reason, reference, placed_by, valid_until) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")) {
                 ins.setObject(1, fid); ins.setString(2, userId); ins.setString(3, purposeId); ins.setString(4, reason.trim());
                 ins.setString(5, reference == null || reference.isEmpty() ? null : reference); ins.setString(6, actor == null ? "UNKNOWN" : actor);
@@ -520,11 +524,19 @@ public class Compliance implements Action {
                     while (ur.next()) {
                         JSONObject h = new JSONObject(); h.put("id", ur.getString(1)); h.put("status", "LEGAL_HOLD_APPLIED"); h.put("user_id", userId);
                         h.put("details", "On legal hold: purge deferred until the hold ends."); held.add(h);
-                        org.tsicoop.dpdpcms.framework.WebhookDispatcher.dispatch(fid.toString(), "PURGE", "purge_request_status_updated", h);
                     }
                 }
             }
-        } finally { pool.cleanup(null, null, conn); }
+            conn.commit();
+        } catch (SQLException e) {
+            if (conn != null) { try { conn.rollback(); } catch (SQLException ignored) { } }
+            throw e;
+        } finally {
+            if (conn != null) { try { conn.setAutoCommit(true); } catch (SQLException ignored) { } }
+            pool.cleanup(null, null, conn);
+        }
+        // Processors are told after the commit, so no webhook announces a hold that was rolled back.
+        for (Object h : held) org.tsicoop.dpdpcms.framework.WebhookDispatcher.dispatch(fid.toString(), "PURGE", "purge_request_status_updated", (JSONObject) h);
 
         if (!held.isEmpty()) {
             try { new CESService().insertNotification("PRINCIPAL", userId, fid.toString(), Constants.NOTIF_LEGAL_ONHOLD); } catch (SQLException e) { e.printStackTrace(); }
@@ -585,6 +597,7 @@ public class Compliance implements Action {
         JSONObject out = new JSONObject(); out.put("success", true); out.put("purges_resumed", (long) resumed);
         OutputProcessor.send(res, 200, out);
         new Audit().logEventAsync(actor == null ? "UNKNOWN" : actor, fid, Constants.SERVICE_TYPE_DPO_CONSOLE, actorId, "LEGAL_HOLD_RELEASED", "hold_id=" + holdId + " reason=" + reason.trim());
+        org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(fid, userId); // content kept for the hold can go now
     }
 
     /**
@@ -628,6 +641,7 @@ public class Compliance implements Action {
                 try (ResultSet r = u.executeQuery()) { while (r.next()) ended.add(new String[]{r.getString(1), r.getString(2), r.getString(3)}); }
             }
             for (String[] h : ended) new Audit().logEventAsync(h[2], UUID.fromString(h[1]), "SYSTEM", null, "LEGAL_HOLD_ENDED", "hold_id=" + h[0]);
+            for (String[] h : ended) org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(UUID.fromString(h[1]), h[2]);
             return new int[]{ended.size(), resumeHeldPurges(conn)};
         } finally { pool.cleanup(null, null, conn); }
     }

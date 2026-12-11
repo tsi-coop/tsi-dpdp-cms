@@ -72,6 +72,7 @@ For: fiduciary applications, which record it; the DPO and Auditor, who review it
 
 - Mark a person as a minor, and record the guardian's verification and its reference.
 - A minor's consent is not valid until the guardian is verified.
+- The guardian's proof is kept only in the verification row, where it can be erased. The audit entry points to that row and does not copy the proof.
 - Purposes marked `child_restricted` (tracking, behavioural monitoring or targeted advertising, s.9(3)): a child's "yes" is refused and audited, checks answer `RESTRICTED_FOR_CHILD`, and the RoPA marks them "Not for children".
 - The Minor Consent Audit shows each record as OK, missing a reference, or mismatched, and can be exported.
 
@@ -82,9 +83,11 @@ For: Data Principals; the DPO; Operators, for the items assigned to them.
 - An evaluation rights portal: sign in with a one-time code, view and manage consents and their history.
 - Access and correction requests (s.11, s.12), with a reference number, assignment, outcome and optional deadline. The DPO sees where the person's data lives: apps, purposes and RoPA entries.
 - Erasure requests.
+- A withdrawal or erasure by the DPO needs a written reason and the person's grievance or rights request reference. Both go into the audit log with who acted. The DPO can log the person's request there and then, and read its reference out to them.
 - Nominations (s.14). Contact details are encrypted, and masked for the DPO.
 - Grievances, with a reference number, channel, attachments and feedback on the resolution.
 - The DPO assigns, delegates, resolves and escalates grievances.
+- The DPO console shows each grievance's reference number, channel, attachments (to download) and the person's feedback. It finds a grievance by reference number.
 
 ## Erasure, retention and legal holds
 
@@ -95,7 +98,9 @@ For: DPO; Operators; Data Processors.
 - Purges are assigned. Each processor reports progress and confirms only its own App's purges.
 - Who confirmed each purge, and the processor's record count, are kept. Overdue purges can be flagged.
 - A processor can report a legal duty to keep data.
-- Time-bound legal holds, with a written reason. Deferred purges resume when the hold ends.
+- Time-bound legal holds, with a written reason. Deferred purges resume when the hold ends. A hold placed while a purge is being raised still holds that purge, including the DPO's manual-review entry.
+- A person's own erasure is always a full erasure, even for a purpose an older closure set to de-identify.
+- The CMS's own records on erasure. Principal IDs are opaque, so the ID stays on consent records, purge requests, grievances, requests and the audit log, as proof of notice, consent and erasure (s.6(10)). Free text and files about the person are cleared: grievance subjects, descriptions, attachments and feedback comments, rights request descriptions, nominee details and guardian proof. Open grievances and requests are cleared when they close. Nothing is cleared while a legal hold is active. The CMS clears its own copies at once; it does not wait for the Apps to confirm their purges. Each clearing is audited, with counts only.
 
 ## Breach management
 

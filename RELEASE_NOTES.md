@@ -1,5 +1,17 @@
 # Release Notes
 
+### v0.7 (in progress)
+
+Changes
+
+- The audit entry for a guardian verification no longer copies `proof_metadata`. It points to the verification row by `verification_log_id`. The proof stays in that row, where it can be erased. Entries written before this still hold it. They are left as they are, because changing them would break the audit chain.
+- The DPO console's Grievances page shows each grievance's reference number, channel, attachments and the person's feedback. Attachments can be downloaded. Search finds a grievance by reference number.
+- A withdrawal or erasure by console staff (DPO or Admin) now needs a written reason and the person's grievance or rights request reference. Without them the call returns `400`. Both are kept in the audit entry with who acted. Apps and the Rights Portal are not affected.
+- Principals -> Initiate Erasure Request opens a form instead of a browser prompt. The DPO picks the person's grievance or request, or logs a new one there and then, and gets a reference to read out to the person.
+- On erasure, the CMS clears free text and files about the person from its own records: grievance subjects, descriptions, attachments and feedback comments, rights request descriptions, nominee details and guardian proof. The opaque principal ID stays as proof. Open items are cleared when they close, and nothing is cleared under a legal hold. People erased before v0.7 are not cleared automatically. Their content is cleared only if one of their items closes later, or a hold on them ends.
+- Fixed: a purge raised at the same moment a legal hold was placed could escape the hold and reach the App. Placing a hold and raising a purge now take turns per person. The DPO's manual-review entry (no linked App) now respects holds too.
+- The Grievances page's search and status filter now work. Before, they changed nothing. The detail view also shows the type again.
+
 ### v0.6.2
 
 Upgrading

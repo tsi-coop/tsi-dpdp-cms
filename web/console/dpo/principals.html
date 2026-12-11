@@ -286,7 +286,7 @@
             <h2 class="text-sm font-black text-slate-400 uppercase tracking-widest">Principal Compliance Status</h2>
             <div id="overall-status-badge" class="mt-2"></div>
         </div>
-        <button id="main-initiate-erasure-btn" class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-bold shadow-lg hover:bg-red-700 transition-all flex items-center gap-2">
+        <button id="main-initiate-erasure-btn" data-write class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-bold shadow-lg hover:bg-red-700 transition-all flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
             Initiate Erasure Request
         </button>
@@ -323,6 +323,43 @@
         </div>
     </div>
 </main>
+
+<!-- Erasure by staff: a written reason and the person's reference are required -->
+<div id="erasure-modal-overlay" class="modal-overlay">
+    <div class="modal-content" style="max-width:640px">
+        <h2 class="text-2xl font-semibold text-red-700 mb-1">Erase this person's data</h2>
+        <p class="text-sm text-gray-600 mb-4">Principal: <code id="erasure-principal" class="text-gray-800"></code>. Every purpose is withdrawn and purge requests go to each App. This cannot be undone.</p>
+        <form id="erasure-form" class="space-y-4 text-sm">
+            <div>
+                <label for="erasure-reference" class="block font-medium text-gray-700">Reference</label>
+                <select id="erasure-reference" class="mt-1 block w-full p-2 border border-gray-300 rounded-md"></select>
+                <p class="text-xs text-gray-500 mt-1">The person's grievance or rights request. Read this number out to them.</p>
+            </div>
+            <div id="erasure-new-request" class="hidden">
+                <label for="erasure-channel" class="block font-medium text-gray-700">How did the person ask?</label>
+                <select id="erasure-channel" class="mt-1 block w-full p-2 border border-gray-300 rounded-md">
+                    <option value="PHONE">Phone</option>
+                    <option value="EMAIL">Email</option>
+                    <option value="IN_PERSON">In person</option>
+                    <option value="POSTAL">Post</option>
+                    <option value="OTHER">Other</option>
+                </select>
+                <p class="text-xs text-gray-500 mt-1">A grievance is logged for the person first, and its GRV number becomes the reference.</p>
+            </div>
+            <div>
+                <label for="erasure-reason" class="block font-medium text-gray-700">Reason</label>
+                <textarea id="erasure-reason" rows="3" maxlength="1000" placeholder="For example: the person called and asked us to delete their account and data." class="mt-1 block w-full p-2 border border-gray-300 rounded-md"></textarea>
+                <p class="text-xs text-gray-500 mt-1">At least 10 characters. Kept in the audit log, which cannot be changed, so do not include names, phone numbers, emails or other personal details.</p>
+            </div>
+            <p id="erasure-error" class="text-red-600 hidden"></p>
+            <div id="erasure-done" class="hidden p-3 rounded-md bg-green-50 border border-green-200 text-green-800"></div>
+            <div class="modal-footer flex justify-end gap-3">
+                <button type="button" id="erasure-cancel-btn" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md font-medium hover:bg-gray-300">Cancel</button>
+                <button type="submit" id="erasure-submit-btn" data-write class="bg-red-600 text-white px-4 py-2 rounded-md font-bold hover:bg-red-700">Erase data</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 <!-- Modal for Viewing Granular Consent Details -->
 <div id="consent-detail-modal-overlay" class="modal-overlay">
@@ -648,25 +685,106 @@
         }
     }
 
+    const NEW_REQUEST = '__new__';
+    let erasureUserId = null;
+
+    async function postJson(url, func, extra) {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+            body: JSON.stringify({ "_func": func, "fiduciary_id": localStorage.getItem("fiduciary_id"), ...extra })
+        });
+        let data = {};
+        try { data = await response.json(); } catch (e) { }
+        return { ok: response.ok, data };
+    }
+
+    // The person's grievances and rights requests, newest first, as reference choices.
+    async function loadReferences(userId) {
+        const [g, r] = await Promise.all([
+            postJson('/api/v1/grievance', 'list_grievances', {}),
+            postJson('/api/v1/rights', 'list_rights_requests', {})
+        ]);
+        const list = [];
+        const gs = g.ok ? (g.data.data || g.data) : [];
+        const rs = r.ok ? (r.data.data || r.data) : [];
+        (Array.isArray(gs) ? gs : []).filter(x => x.user_id === userId && x.reference_number)
+            .forEach(x => list.push({ ref: x.reference_number, at: x.submission_timestamp, text: `${x.subject || 'Grievance'} (${x.status})` }));
+        (Array.isArray(rs) ? rs : []).filter(x => x.user_id === userId && x.reference_number)
+            .forEach(x => list.push({ ref: x.reference_number, at: x.submission_timestamp, text: `${x.type} request (${x.status})` }));
+        list.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+        return list;
+    }
+
     async function initiateErasurePurge(userId) {
-        if (confirm(`Confirm: Initiate full Data Erasure/Purge workflow for Data Principal ID ${userId}?`)) {
-            try {
-                const response = await fetch(API_URL_CONSENT, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
-                    body: JSON.stringify({
-                        "_func": "erasure_request",
-                        "user_id": userId,
-                        "language_selected": "en",
-                        "reason": "DPO initiated erasure.",
-                        "fiduciary_id": localStorage.getItem("fiduciary_id")
-                    })
+        erasureUserId = userId;
+        document.getElementById('erasure-principal').textContent = userId;
+        document.getElementById('erasure-reason').value = '';
+        document.getElementById('erasure-error').classList.add('hidden');
+        document.getElementById('erasure-done').classList.add('hidden');
+        document.getElementById('erasure-submit-btn').disabled = false;
+        document.getElementById('erasure-submit-btn').classList.remove('hidden');
+        const sel = document.getElementById('erasure-reference');
+        sel.innerHTML = '<option value="">Loading...</option>';
+        document.getElementById('erasure-modal-overlay').style.display = 'flex';
+        const refs = await loadReferences(userId);
+        sel.innerHTML = refs.map(x => `<option value="${esc(x.ref)}">${esc(x.ref)} - ${esc(x.text)}</option>`).join('')
+            + `<option value="${NEW_REQUEST}">Log a new request now</option>`;
+        sel.value = refs.length ? refs[0].ref : NEW_REQUEST;
+        toggleNewRequest();
+    }
+
+    function toggleNewRequest() {
+        const isNew = document.getElementById('erasure-reference').value === NEW_REQUEST;
+        document.getElementById('erasure-new-request').classList.toggle('hidden', !isNew);
+    }
+
+    function closeErasureModal() {
+        document.getElementById('erasure-modal-overlay').style.display = 'none';
+    }
+
+    function erasureError(msg) {
+        const p = document.getElementById('erasure-error');
+        p.textContent = msg; p.classList.remove('hidden');
+    }
+
+    async function submitErasure(event) {
+        event.preventDefault();
+        const userId = erasureUserId;
+        const reason = document.getElementById('erasure-reason').value.trim();
+        let reference = document.getElementById('erasure-reference').value;
+        document.getElementById('erasure-error').classList.add('hidden');
+        if (reason.length < 10) { erasureError('Write a reason of at least 10 characters.'); return; }
+        if (!reference) { erasureError('Choose a reference.'); return; }
+        const btn = document.getElementById('erasure-submit-btn');
+        btn.disabled = true;
+        try {
+            if (reference === NEW_REQUEST) {
+                const g = await postJson('/api/v1/grievance', 'submit_grievance', {
+                    "user_id": userId, "type": "ERASURE_REQUEST", "subject": "Request to erase my data",
+                    "description": reason, "channel": document.getElementById('erasure-channel').value
                 });
-                if (response.ok) {
-                    alert("Erasure request submitted.");
-                    loadConsentHistory(userId);
-                }
-            } catch (e) { alert("Error initiating erasure."); }
+                if (!g.ok || !g.data.reference_number) throw new Error(g.data.message || 'The request could not be logged.');
+                reference = g.data.reference_number;
+                // Keep the new reference selected, so a retry does not log a second grievance.
+                const sel = document.getElementById('erasure-reference');
+                sel.insertAdjacentHTML('afterbegin', `<option value="${esc(reference)}">${esc(reference)} - Request to erase my data (NEW)</option>`);
+                sel.value = reference;
+                toggleNewRequest();
+            }
+            const e = await postJson(API_URL_CONSENT, 'erasure_request', {
+                "user_id": userId, "language_selected": "en", "reason": reason, "reference": reference
+            });
+            if (!e.ok || e.data.success === false) throw new Error(e.data.message || 'The erasure could not be recorded.');
+            const done = document.getElementById('erasure-done');
+            done.innerHTML = `Erasure recorded. Reference for the person: <strong class="text-lg">${esc(reference)}</strong>`;
+            done.classList.remove('hidden');
+            btn.classList.add('hidden');
+            document.getElementById('erasure-cancel-btn').textContent = 'Close';
+            loadConsentHistory(userId);
+        } catch (err) {
+            erasureError(err.message);
+            btn.disabled = false;
         }
     }
 
@@ -686,6 +804,12 @@
         principalDisplayId = document.getElementById('principal-display-id');
         consentTableBody = document.getElementById('consent-table-body');
         consentDetailModalOverlay = document.getElementById('consent-detail-modal-overlay');
+        document.getElementById('erasure-form').addEventListener('submit', submitErasure);
+        document.getElementById('erasure-reference').addEventListener('change', toggleNewRequest);
+        document.getElementById('erasure-cancel-btn').addEventListener('click', () => {
+            closeErasureModal();
+            document.getElementById('erasure-cancel-btn').textContent = 'Cancel';
+        });
         closeDetailModalBtn = document.getElementById('close-detail-modal-btn');
         modalRecordId = document.getElementById('modal-record-id');
         modalRecordStatus = document.getElementById('modal-record-status');

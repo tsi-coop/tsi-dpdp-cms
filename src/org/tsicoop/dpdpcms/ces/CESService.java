@@ -628,6 +628,11 @@ public class CESService {
         }
     }
 
+    private static void rollbackQuietly(Connection conn) {
+        if (conn == null) return;
+        try { if (!conn.getAutoCommit()) conn.rollback(); } catch (SQLException ignored) { }
+    }
+
     /** True if a legal hold currently covers this principal and purpose. */
     private boolean isHeld(String fiduciaryId, String userId, String purposeId) {
         PoolDB pool = null; Connection conn = null;
@@ -667,6 +672,10 @@ public class CESService {
         try {
             pool = new PoolDB();
             conn = pool.getConnection();
+            // Checking for a hold and inserting the purge take the principal's lock, which placing a hold also takes:
+            // a hold placed meanwhile either sees this purge (and holds it) or is seen here.
+            conn.setAutoCommit(false);
+            PrincipalLock.acquire(conn, UUID.fromString(fiduciaryId), userId);
 
             stmt = conn.prepareStatement(sql);
 
@@ -708,18 +717,22 @@ public class CESService {
                 System.out.println("[CES DEBUG] insertPurgeRequest: INSERT returned no row (no id) for user_id=" + userId
                         + " fiduciary_id=" + fiduciaryId + " purpose_id=" + purposeId + " app_id=" + appId);
             }
+            conn.commit();
         } catch (SQLException e) {
+            rollbackQuietly(conn);
             System.out.println("[CES DEBUG] insertPurgeRequest: SQLException while inserting purge_requests for user_id=" + userId
                     + " fiduciary_id=" + fiduciaryId + " purpose_id=" + purposeId + " app_id=" + appId
                     + " trigger_event=" + triggerEvent + " -- " + e.getMessage());
             e.printStackTrace();
             throw e;
         } catch (IllegalArgumentException e) {
+            rollbackQuietly(conn);
             System.out.println("[CES DEBUG] insertPurgeRequest: invalid UUID -- fiduciary_id='" + fiduciaryId
                     + "' app_id='" + appId + "' user_id=" + userId + " purpose_id=" + purposeId + " -- " + e.getMessage());
             e.printStackTrace();
             throw e;
         } finally {
+            if (conn != null) { try { conn.setAutoCommit(true); } catch (SQLException ignored) { } }
             pool.cleanup(rs,stmt,conn);
         }
 
@@ -751,8 +764,8 @@ public class CESService {
                                               String purposeId,
                                               String triggerEvent,
                                               String details) throws SQLException {
-        String sql = "INSERT INTO purge_requests (user_id, fiduciary_id, purpose_id, app_id, trigger_event, status, details) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id";
+        String sql = "INSERT INTO purge_requests (user_id, fiduciary_id, purpose_id, app_id, trigger_event, status, details, legal_hold_id) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
 
         PreparedStatement stmt = null;
         ResultSet rs = null;
@@ -762,6 +775,10 @@ public class CESService {
         try {
             pool = new PoolDB();
             conn = pool.getConnection();
+            // The same lock and hold check as insertPurgeRequest: a hold also covers the DPO's manual-review entry.
+            conn.setAutoCommit(false);
+            PrincipalLock.acquire(conn, UUID.fromString(fiduciaryId), principalId);
+            UUID holdId = findActiveHold(conn, fiduciaryId, principalId, purposeId);
 
             stmt = conn.prepareStatement(sql);
 
@@ -770,8 +787,9 @@ public class CESService {
             stmt.setString(3, purposeId);
             stmt.setNull(4, Types.OTHER);
             stmt.setString(5, triggerEvent);
-            stmt.setString(6, Constants.EVENT_PURGE_INITIATED);
-            stmt.setString(7, details);
+            stmt.setString(6, holdId != null ? Constants.EVENT_LEGAL_HOLD_APPLIED : Constants.EVENT_PURGE_INITIATED);
+            stmt.setString(7, holdId != null ? details + " On legal hold: deferred until the hold ends." : details);
+            stmt.setObject(8, holdId);
 
             rs = stmt.executeQuery();
             if (rs.next()) {
@@ -782,12 +800,15 @@ public class CESService {
                 System.out.println("[CES DEBUG] recordOrphanComplianceEvent: INSERT returned no row (no id) for principal=" + principalId
                         + " fiduciary=" + fiduciaryId + " purpose=" + purposeId);
             }
+            conn.commit();
         } catch (SQLException e) {
+            rollbackQuietly(conn);
             System.out.println("[CES DEBUG] recordOrphanComplianceEvent: SQLException while inserting orphan purge_requests for principal=" + principalId
                     + " fiduciary=" + fiduciaryId + " purpose=" + purposeId + " trigger_event=" + triggerEvent + " -- " + e.getMessage());
             e.printStackTrace();
             throw e;
         } finally {
+            if (conn != null) { try { conn.setAutoCommit(true); } catch (SQLException ignored) { } }
             pool.cleanup(rs, stmt, conn);
         }
 

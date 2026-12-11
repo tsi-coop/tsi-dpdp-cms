@@ -460,7 +460,7 @@ The person's full current consent state. Use it for a rights or preferences dash
 { "_func": "withdraw_consent", "user_id": "c-98a7b6c5", "reason": "" }
 ```
 
-`reason` is optional. You do not pass `fiduciary_id`; it comes from your API key.
+`reason` is optional, and the server does not keep it for an App. You do not pass `fiduciary_id`; it comes from your API key. A DPO who withdraws or erases from the console must give a written reason and the person's grievance or rights request reference.
 
 ### Erasure Request
 

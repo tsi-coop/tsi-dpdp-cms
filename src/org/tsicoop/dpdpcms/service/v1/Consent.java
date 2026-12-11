@@ -19,6 +19,7 @@ import org.tsicoop.dpdpcms.util.ChildRestriction;
 import org.tsicoop.dpdpcms.util.PurposeLifecycleRules;
 import org.tsicoop.dpdpcms.util.WithdrawalImplications;
 import org.tsicoop.dpdpcms.util.PolicyVersion;
+import org.tsicoop.dpdpcms.util.StaffAction;
 import org.tsicoop.dpdpcms.framework.*; // Assuming these framework classes are available
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -420,10 +421,13 @@ public class Consent implements Action {
                         return;
                     }
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    JSONObject withdrawNote = staffNote(input, userId, fiduciaryId, loginUserId, req, res);
+                    if (withdrawNote == REFUSED) return;
 
                     result = withdrawConsent(userId, fiduciaryId, withdrawPolicyId, serviceType, serviceId, false, withdrawPurposeIds,
                             LoginRateLimiter.getClientIp(req), req.getHeader("User-Agent"),
-                            CaptureMechanism.of(Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null));
+                            CaptureMechanism.of(Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null),
+                            null, withdrawNote);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, result);
                     break;
 
@@ -445,9 +449,13 @@ public class Consent implements Action {
                         return;
                     }
 
+                    JSONObject erasureNote = staffNote(input, userId, fiduciaryId, loginUserId, req, res);
+                    if (erasureNote == REFUSED) return;
+
                     result = withdrawConsent(userId, fiduciaryId, erasurePolicyId, serviceType, serviceId, true, null,
                             LoginRateLimiter.getClientIp(req), req.getHeader("User-Agent"),
-                            CaptureMechanism.of(Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null));
+                            CaptureMechanism.of(Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null),
+                            null, erasureNote);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, result);
                     break;
                 default:
@@ -473,6 +481,46 @@ public class Consent implements Action {
             System.err.println("[ERROR] Consent.service: " + e);
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Internal Server Error", "An internal error occurred.", req.getRequestURI());
         }
+    }
+
+    /** Returned by staffNote when it has already sent a refusal. */
+    private static final JSONObject REFUSED = new JSONObject();
+
+    /**
+     * For a withdrawal or erasure by console staff: checks the written reason and the reference, which must be a grievance
+     * or rights request of this principal at this fiduciary. Returns what goes into the audit entry; null when the caller is
+     * not console staff (the person or an App); REFUSED when a 400 has been sent.
+     */
+    private JSONObject staffNote(JSONObject input, String userId, UUID fiduciaryId, UUID loginUserId,
+                                 HttpServletRequest req, HttpServletResponse res) throws SQLException {
+        if (req.getAttribute(InputProcessor.AUTH_TOKEN) == null) return null;
+        String reason = (String) input.get("reason");
+        String reference = StaffAction.reference((String) input.get("reference"));
+        String problem = StaffAction.problem(reason, reference);
+        if (problem == null) {
+            String sql = StaffAction.isGrievance(reference)
+                    ? "SELECT 1 FROM grievances WHERE reference_number = ? AND user_id = ? AND fiduciary_id = ?"
+                    : "SELECT 1 FROM rights_requests WHERE reference_number = ? AND user_id = ? AND fiduciary_id = ?";
+            PoolDB pool = new PoolDB();
+            Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+            try {
+                conn = pool.getConnection();
+                ps = conn.prepareStatement(sql);
+                ps.setString(1, reference); ps.setString(2, userId); ps.setObject(3, fiduciaryId);
+                rs = ps.executeQuery();
+                if (!rs.next()) problem = "Reference " + reference + " is not a grievance or rights request of this principal.";
+            } finally { pool.cleanup(rs, ps, conn); }
+        }
+        if (problem != null) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", problem, req.getRequestURI());
+            return REFUSED;
+        }
+        JSONObject note = new JSONObject();
+        note.put("reason", reason.trim());
+        note.put("reference", reference);
+        note.put("acted_by", loginUserId != null ? loginUserId.toString() : null);
+        note.put("acted_by_role", InputProcessor.getVerifiedRole(req));
+        return note;
     }
 
     private boolean hasConsentRecord(String userId, UUID fiduciaryId) throws SQLException {
@@ -615,7 +663,10 @@ public class Consent implements Action {
             auditContext.put("action", Constants.ACTION_PARENTAL_CONSENT);
             auditContext.put("principal", childId);
             auditContext.put("guardian", guardianId);
-            auditContext.put("proof_metadata", proofMetadata);
+            // The proof itself stays in parental_verification_logs, where it can be erased. The audit log is
+            // append-only, so it carries only a pointer to that row, never the proof.
+            auditContext.put("verification_log_id", logId.toString());
+            auditContext.put("verification_mechanism", mechanism);
             new Audit().logEventAsync(childId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId , Constants.ACTION_PARENTAL_CONSENT, auditContext.toJSONString());
 
             JSONObject out = new JSONObject();
@@ -976,7 +1027,7 @@ public class Consent implements Action {
                                        String serviceType, UUID serviceId, boolean erasure, JSONArray purposeIds,
                                        String clientIp, String userAgent, String captureMechanism) throws SQLException {
         return withdrawConsent(userId, fiduciaryId, scopedPolicyId, serviceType, serviceId, erasure, purposeIds,
-                clientIp, userAgent, captureMechanism, null);
+                clientIp, userAgent, captureMechanism, null, null);
     }
 
     /**
@@ -989,12 +1040,13 @@ public class Consent implements Action {
         JSONArray ids = new JSONArray();
         ids.add(purposeId);
         return withdrawConsent(userId, fiduciaryId, policyId, serviceType, serviceId, false, ids,
-                "0.0.0.0", "CMS purpose lifecycle", "PURPOSE_CLOSED", Constants.NOTIF_PURPOSE_CLOSED);
+                "0.0.0.0", "CMS purpose lifecycle", "PURPOSE_CLOSED", Constants.NOTIF_PURPOSE_CLOSED, null);
     }
 
     private JSONObject withdrawConsent(String userId, UUID fiduciaryId, String scopedPolicyId,
                                        String serviceType, UUID serviceId, boolean erasure, JSONArray purposeIds,
-                                       String clientIp, String userAgent, String captureMechanism, String notificationType) throws SQLException {
+                                       String clientIp, String userAgent, String captureMechanism, String notificationType,
+                                       JSONObject staffNote) throws SQLException {
         Connection conn = null;
         PoolDB pool = new PoolDB();
         String action = Constants.ACTION_CONSENT_WITHDRAWN;
@@ -1049,10 +1101,20 @@ public class Consent implements Action {
         }
 
         // --- log audit event
+        // Done by console staff: the audit entry also keeps their reason, the person's reference and who acted.
+        String auditDetails = currentConsents.toJSONString();
+        if (staffNote != null && currentConsents != null) {
+            JSONObject wrapped = new JSONObject(staffNote);
+            wrapped.put("consents", currentConsents);
+            auditDetails = wrapped.toJSONString();
+            if (result != null && Boolean.TRUE.equals(result.get("success"))) result.put("reference", staffNote.get("reference"));
+        }
         if(erasure){
-            new Audit().logEventAsync(userId, fiduciaryId, serviceType, serviceId , Constants.ACTION_ERASURE_REQUEST, currentConsents.toJSONString());
+            new Audit().logEventAsync(userId, fiduciaryId, serviceType, serviceId , Constants.ACTION_ERASURE_REQUEST, auditDetails);
+            // The CMS's own copies: free text and files are cleared, the opaque ID stays as proof (see ErasureScrub).
+            if (result != null && Boolean.TRUE.equals(result.get("success"))) org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(fiduciaryId, userId);
         }else{
-            new Audit().logEventAsync(userId, fiduciaryId, serviceType, serviceId , Constants.ACTION_CONSENT_WITHDRAWN, currentConsents.toJSONString());
+            new Audit().logEventAsync(userId, fiduciaryId, serviceType, serviceId , Constants.ACTION_CONSENT_WITHDRAWN, auditDetails);
         }
         return result;
     }

@@ -54,8 +54,8 @@ When it is set, a daily job flags purges still not confirmed after that many day
 
 ## Not done
 
-* Managing retention policies with a 7-year floor. Today retention lives in each policy purpose and the RoPA entries, so a separate "retention policy" has no clear home. It needs a decision on what the floor applies to (a data category? a legal duty in the RoPA?) before it is built.
-* Erasing or pseudonymising the CMS's own copy (see above), and the plan's step of replacing the ID with a random token. Both wait on that decision.
+* Managing retention policies with a 7-year floor. Dropped in v0.7: the 7-year period applies to Consent Managers, not Data Fiduciaries. See [LOG_RETENTION.md](LOG_RETENTION.md).
+* Erasing or pseudonymising the CMS's own copy. Decided in v0.7: the opaque ID stays as proof, and free text and files about the person are cleared (`ErasureScrub`). Replacing the ID with a random token is not planned.
 * Requiring a written reason when an operator withdraws or erases for a person. Listed separately in the plan.
 * The texts for the new alerts are in English only.
 

@@ -15,19 +15,12 @@ A gap is listed when, without it, an organisation using the CMS could miss a DPD
 
 ## P1
 
-| Area | Gap |
-|---|---|
-| Children's data | Guardian `proof_metadata` is copied into the append-only audit log, where it cannot be erased. Stop copying it. Decide separately about rows already written. |
-| Erasure and retention | Decide, then build. There is no retention-policy editor and no 7-year floor for audit records; retention comes from the policy and RoPA. First decide which records the floor applies to. |
+None open.
 
 ## P2
 
 | Area | Gap |
 |---|---|
-| Rights and grievances | The DPO console does not show a grievance's reference number, channel, attachments or feedback. |
-| Rights and grievances | A withdrawal or erasure made in the console does not require a grievance reference or a written reason. |
-| Erasure and retention | Decide with counsel. Whether the CMS erases or pseudonymises its own copies of personal data, and how audit records are erased. |
-| Erasure and retention | Erasure edge cases are listed for review: metadata scrub order, re-key tokens, the de-identify path, a legal-hold race, and grievance attachments. Tests for per-principal scope are missing. |
 | Audit and evidence | No restore test that recomputes the audit chain. |
 | Integration | Webhooks have no host allow-list, do not connect only to validated addresses, and do not refuse redirects. |
 | Monitoring | No alerts for bulk reads, repeated audit reads or failed logins. No `/healthz` endpoint or job heartbeat. |
@@ -39,7 +32,7 @@ A gap is listed when, without it, an organisation using the CMS could miss a DPD
 | Area | Gap |
 |---|---|
 | Children's data | Guardians of persons with disabilities are not modelled. |
-| Erasure and retention | `consent_records` is append-only by the CMS's code, not by a database rule. Add the rule after the decision on erasing the CMS's own copies, which changes what the rule must allow. |
+| Erasure and retention | `consent_records` is append-only by the CMS's code, not by a database rule. The CMS now never changes or deletes them, so the rule can refuse every update and delete. |
 | Breach management | Nature, location, likely impact, mitigation and the person responsible are not structured fields. |
 | Breach management | Only one Board milestone is recorded. The initial intimation and the detailed report are not recorded separately. |
 | Breach management | No breach response runbook. |

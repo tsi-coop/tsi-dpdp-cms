@@ -1353,8 +1353,13 @@ components:
       type: object
       x-tsi-scope: WRITE
       description: >-
-        `reason` is accepted but never actually used by the server despite
-        appearing meaningful in the guide's example. `policy_id` and
+        From an App or the person, `reason` is optional and not kept. From
+        console staff (a DPO or Admin token), `reason` (10 to 1000
+        characters) and `reference` are required, or the call returns `400`.
+        `reference` must be a grievance (GRV-...) or rights request (RR-...)
+        of this principal at this fiduciary. Both are kept in the audit
+        entry with the staff member's ID, and the reply echoes `reference`.
+        `policy_id` and
         `purpose_ids` are real, currently undocumented-in-the-guide
         optional fields: `purpose_ids` enables partial withdrawal (only
         the listed purposes are denied; everything else stays granted) -
@@ -1363,7 +1368,8 @@ components:
         _func: { type: string, enum: [withdraw_consent] }
         user_id: { type: string }
         fiduciary_id: { type: string, format: uuid }
-        reason: { type: string, deprecated: true, description: Accepted but not used by the server. }
+        reason: { type: string, description: "Required from console staff (10 to 1000 characters) and kept in the audit entry. Optional and not kept for Apps and the person." }
+        reference: { type: string, description: "Required from console staff: the person's grievance (GRV-YYYY-NNNNNN) or rights request (RR-YYYY-NNNNNN)." }
         policy_id: { type: string, description: Scopes to one policy's most recent record instead of the most recent across all policies. }
         purpose_ids:
           type: array
@@ -1378,9 +1384,9 @@ components:
         Does **not** synchronously create a purge request - it flags the
         principal for the nightly Consent Expiry Service batch, which
         creates the actual purge_requests rows up to ~24h later. See the
-        System Integration Guide, section 8, for the full lifecycle. Same
-        `reason`-is-ignored caveat as withdraw_consent; erasure is always
-        total, so there is no `purpose_ids` equivalent.
+        System Integration Guide, section 8, for the full lifecycle. The
+        same `reason` and `reference` rules as withdraw_consent apply; erasure
+        is always total, so there is no `purpose_ids` equivalent.
 
         The purge requests cover every purpose resting on consent (granted
         now or withdrawn earlier) and every purpose with
@@ -1394,7 +1400,8 @@ components:
         _func: { type: string, enum: [erasure_request] }
         user_id: { type: string }
         fiduciary_id: { type: string, format: uuid }
-        reason: { type: string, deprecated: true, description: Accepted but not used by the server. }
+        reason: { type: string, description: "Required from console staff (10 to 1000 characters) and kept in the audit entry. Optional and not kept for Apps and the person." }
+        reference: { type: string, description: "Required from console staff: the person's grievance (GRV-YYYY-NNNNNN) or rights request (RR-YYYY-NNNNNN)." }
         policy_id: { type: string }
       required: [_func, user_id]
 

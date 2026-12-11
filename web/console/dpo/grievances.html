@@ -221,13 +221,14 @@
         <h2 class="text-lg font-bold text-slate-700 mb-4 tracking-tight">Search & Filter</h2>
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-3">
             <div class="flex gap-3">
-                <input type="text" id="search-input" placeholder="Search by ID or Subject..." class="p-2 border border-gray-300 rounded-md text-sm w-full max-w-xs">
+                <input type="text" id="search-input" placeholder="Search by reference, principal or subject..." class="p-2 border border-gray-300 rounded-md text-sm w-full max-w-xs">
                 <select id="status-filter" class="p-2 border border-gray-300 rounded-md text-sm">
-                    <option value="ALL">Status: ALL (OPEN)</option>
+                    <option value="ALL">Status: ALL</option>
                     <option value="NEW">Status: NEW</option>
                     <option value="IN_PROGRESS">Status: IN PROGRESS</option>
                     <option value="RESOLVED">Status: RESOLVED</option>
                     <option value="ESCALATED">Status: ESCALATED</option>
+                    <option value="CLOSED">Status: CLOSED</option>
                 </select>
             </div>
             <span id="grievance-count" class="text-sm text-gray-500">Loading...</span>
@@ -237,8 +238,9 @@
             <table class="min-w-full divide-y divide-gray-200">
                 <thead>
                 <tr class="table-header">
-                    <th class="px-4 py-3 text-sm">ID</th>
+                    <th class="px-4 py-3 text-sm">Reference</th>
                     <th class="px-4 py-3 text-sm">Type</th>
+                    <th class="px-4 py-3 text-sm">Channel</th>
                     <th class="px-4 py-3 text-sm">Subject</th>
                     <th class="px-4 py-3 text-sm">Submitted</th>
                     <th class="px-4 py-3 text-sm">Status</th>
@@ -250,7 +252,7 @@
                 <tbody id="grievance-table-body" class="bg-white divide-y divide-gray-200">
                 <!-- Data will be dynamically inserted here -->
                 <tr>
-                    <td colspan="8" class="p-4 text-center text-gray-500">
+                    <td colspan="9" class="p-4 text-center text-gray-500">
                         Loading Grievance data...
                     </td>
                 </tr>
@@ -272,6 +274,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm mb-4">
             <div class="space-y-1">
                 <p><strong>Type:</strong> <span id="detail-type"></span></p>
+                <p><strong>Channel:</strong> <span id="detail-channel"></span></p>
                 <p><strong>Submitted By:</strong> <span id="detail-user-id"></span></p>
                 <p><strong>Submitted On:</strong> <span id="detail-date"></span></p>
             </div>
@@ -283,6 +286,14 @@
 
         <h3 class="font-semibold text-lg mt-4 border-b pb-1">Description:</h3>
         <p id="detail-description" class="p-2 bg-gray-50 rounded-md text-gray-700"></p>
+
+        <h3 class="font-semibold text-lg mt-4 border-b pb-1">Attachments</h3>
+        <div id="detail-attachments" class="mt-2 text-sm"></div>
+
+        <div id="feedback-section" class="mt-4">
+            <h3 class="font-semibold text-lg border-b pb-1">Principal Feedback</h3>
+            <div id="detail-feedback" class="mt-2 text-sm"></div>
+        </div>
 
         <div id="assignment-section" class="mt-4">
             <h3 class="font-semibold text-lg border-b pb-1">Delegate to Operator</h3>
@@ -410,6 +421,78 @@
         return `${diffDays} Days Left`;
     }
 
+    const CHANNELS = { PRINCIPAL_PORTAL: 'Rights Portal', API_INTEGRATION: 'App (API)', OPERATOR_CONSOLE: 'Console', EMAIL: 'Email', PHONE: 'Phone' };
+    function channelLabel(c) {
+        if (!c) return 'Not recorded';
+        return CHANNELS[c] || c.replace(/_/g, ' ').toLowerCase().replace(/^./, x => x.toUpperCase());
+    }
+
+    // The server returns the whole list; search and the status filter are applied here.
+    function matchesFilters(g, term, status) {
+        const overdue = new Date(g.due_date) < new Date() && g.status !== 'RESOLVED' && g.status !== 'CLOSED';
+        if (status && status !== 'ALL' && g.status !== status) return false;
+        if (!term) return true;
+        const t = term.toLowerCase();
+        return [g.reference_number, g.grievance_id, g.user_id, g.subject, g.type, channelLabel(g.channel), overdue ? 'overdue' : '']
+            .some(v => v && String(v).toLowerCase().includes(t));
+    }
+
+    function formatSize(n) {
+        if (n == null) return '';
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+        return (n / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    async function downloadAttachment(attachmentId) {
+        try {
+            const response = await fetch(API_URL_GRIEVANCE, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+                body: JSON.stringify({ "_func": "get_grievance_attachment", "attachment_id": attachmentId })
+            });
+            const data = await response.json();
+            if (!response.ok || !data.content_base64) throw new Error(data.message || `Status ${response.status}`);
+            const bytes = Uint8Array.from(atob(data.content_base64), c => c.charCodeAt(0));
+            const url = URL.createObjectURL(new Blob([bytes], { type: data.content_type || 'application/octet-stream' }));
+            const a = document.createElement('a');
+            a.href = url; a.download = data.file_name || 'attachment';
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            alert(`Could not download the attachment: ${error.message}`);
+        }
+    }
+
+    function renderAttachments(files) {
+        const box = document.getElementById('detail-attachments');
+        if (!Array.isArray(files) || files.length === 0) {
+            box.innerHTML = '<p class="text-gray-500">No files attached.</p>';
+            return;
+        }
+        box.innerHTML = '<ul class="space-y-1">' + files.map(f => `
+            <li class="flex items-center justify-between gap-3 p-2 bg-gray-50 rounded-md">
+                <span><span class="font-medium text-gray-800">${esc(f.file_name || 'attachment')}</span>
+                <span class="text-gray-500 text-xs ml-2">${esc(f.content_type)} · ${formatSize(f.size_bytes)} · ${f.uploaded_at ? new Date(f.uploaded_at).toLocaleString() : ''}</span></span>
+                <button type="button" class="text-indigo-600 hover:text-indigo-900 font-medium text-sm" onclick="downloadAttachment('${esc(f.attachment_id)}')">Download</button>
+            </li>`).join('') + '</ul>';
+    }
+
+    function renderFeedback(g) {
+        const box = document.getElementById('detail-feedback');
+        if (g.feedback_rating == null) {
+            const closed = g.status === 'RESOLVED' || g.status === 'CLOSED';
+            box.innerHTML = `<p class="text-gray-500">${closed ? 'The principal has not given feedback yet.' : 'The principal can rate the handling once the grievance is resolved or closed.'}</p>`;
+            return;
+        }
+        const r = Number(g.feedback_rating);
+        box.innerHTML = `
+            <p><span class="text-amber-500 text-base" aria-label="${r} out of 5">${'★'.repeat(r)}${'☆'.repeat(5 - r)}</span>
+               <span class="ml-2 font-medium">${r} / 5</span>
+               <span class="text-gray-500 text-xs ml-2">${g.feedback_at ? new Date(g.feedback_at).toLocaleString() : ''}</span></p>
+            ${g.feedback_comment ? `<p class="mt-1 p-2 bg-gray-50 rounded-md text-gray-700">${esc(g.feedback_comment)}</p>` : ''}`;
+    }
+
     function createGrievanceRow(grievance) {
         const row = document.createElement('tr');
 
@@ -417,8 +500,9 @@
         const status = isOverdue ? 'OVERDUE' : grievance.status;
 
         row.innerHTML = `
-            <td class="px-4 py-3 text-sm text-gray-600">...${grievance.grievance_id.slice(-8)}</td>
-            <td class="px-4 py-3 text-sm font-medium text-gray-900">${grievance.type.replace(/_/g, ' ')}</td>
+            <td class="px-4 py-3 text-sm text-gray-600 whitespace-nowrap" title="${esc(grievance.grievance_id)}">${esc(grievance.reference_number) || '...' + grievance.grievance_id.slice(-8)}</td>
+            <td class="px-4 py-3 text-sm font-medium text-gray-900">${esc((grievance.type || '').replace(/_/g, ' '))}</td>
+            <td class="px-4 py-3 text-sm text-gray-600">${esc(channelLabel(grievance.channel))}</td>
             <td class="px-4 py-3 text-sm text-gray-600">${esc(grievance.subject) || 'N/A'}</td>
             <td class="px-4 py-3 text-sm text-gray-600">${new Date(grievance.submission_timestamp).toLocaleDateString()}</td>
             <td class="px-4 py-3 whitespace-nowrap text-sm">${createStatusBadge(status)}</td>
@@ -465,7 +549,7 @@
 
 
     async function loadGrievances(searchTerm = "") {
-        tableBody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-gray-500">Loading Grievance data...</td></tr>`;
+        tableBody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-gray-500">Loading Grievance data...</td></tr>`;
         errorMessageP.classList.add('hidden');
 
         try {
@@ -499,18 +583,21 @@
                 handleLogout();
                 return;
             }
-            const grievances = responseData.data || responseData;
+            const all = responseData.data || responseData;
+            const grievances = Array.isArray(all) ? all.filter(g => matchesFilters(g, searchTerm, statusFilter.value)) : all;
 
             if (Array.isArray(grievances)) {
                 tableBody.innerHTML = '';
 
                 if (grievances.length === 0) {
-                    tableBody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-gray-500">No grievances found matching criteria.</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-gray-500">No grievances found matching criteria.</td></tr>`;
+                    countSpan.textContent = `0 of ${Array.isArray(all) ? all.length : 0} Total`;
                 } else {
                     grievances.forEach(g => {
                         tableBody.appendChild(createGrievanceRow(g));
                     });
-                    countSpan.textContent = `Showing 1 - ${grievances.length} of ${grievances.length} Total`;
+                    countSpan.textContent = grievances.length === all.length
+                        ? `${all.length} Total` : `Showing ${grievances.length} of ${all.length} Total`;
                 }
             } else {
                 throw new Error(responseData.message || 'API returned unexpected structure.');
@@ -518,7 +605,7 @@
 
         } catch (error) {
             console.error("Error loading Grievances:", error);
-            tableBody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-red-600">
+            tableBody.innerHTML = `<tr><td colspan="9" class="p-4 text-center text-red-600">
                 Error connecting to the Grievance API.
             </td></tr>`;
             errorMessageP.classList.remove('hidden');
@@ -562,12 +649,16 @@
         grievanceModalOverlay.style.display = 'flex';
 
         // Populate modal details
-        document.getElementById('modal-grievance-id').textContent = grievance.id;
+        document.getElementById('modal-grievance-id').textContent = grievance.reference_number || grievance.grievance_id;
+        document.getElementById('detail-type').textContent = (grievance.type || '').replace(/_/g, ' ');
+        document.getElementById('detail-channel').textContent = channelLabel(grievance.channel);
         document.getElementById('detail-user-id').textContent = grievance.user_id;
         document.getElementById('detail-date').textContent = new Date(grievance.submission_timestamp).toLocaleString();
         document.getElementById('detail-status').innerHTML = createStatusBadge(grievance.status);
         document.getElementById('detail-deadline').textContent = new Date(grievance.due_date).toLocaleDateString();
         document.getElementById('detail-description').textContent = grievance.description;
+        renderAttachments(grievance.files);
+        renderFeedback(grievance);
 
         // Resolution Form Setup
         resolutionForm.setAttribute('data-grievance-id', grievance.grievance_id);

@@ -338,6 +338,8 @@ public class Rights implements Action {
         OutputProcessor.send(res, 200, new JSONObject() {{ put("success", true); }});
         // Tracking only: nothing is sent to apps. The principal is told about the outcome.
         new Audit().logEventAsync(row.userId, row.fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, c.loginUserId, "RIGHTS_REQUEST_STATUS_UPDATED", "Ref: " + row.reference + " Status: " + newStatus + (note != null ? " Note: " + note.trim() : ""));
+        // A person whose data was erased: the request's description is cleared once it closes.
+        if (newStatus.equals("FULFILLED") || newStatus.equals("REJECTED")) org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(row.fiduciaryId, row.userId);
         String notif = newStatus.equals("FULFILLED") ? Constants.NOTIF_RIGHTS_FULFILLED : newStatus.equals("REJECTED") ? Constants.NOTIF_RIGHTS_REJECTED : null;
         if (notif != null) {
             try { new CESService().insertNotification("PRINCIPAL", row.userId, row.fiduciaryId.toString(), notif); } catch (SQLException e) { e.printStackTrace(); }

@@ -4,10 +4,10 @@ What the CMS keeps, for how long, and what removes it. Where the code sets no pe
 
 | Record | Kept | Removed by | Notes |
 |---|---|---|---|
-| Audit ledger (`audit_logs`) | Forever | Nothing. The table only takes new rows. The database refuses updates, deletes and truncation (`db/18_audit_ledger_integrity.sql`). | The rows are hash-chained, and `verify_audit_chain` checks the chain. Keep for at least 7 years (the audit floor). Moving old rows to a checkable archive is not built yet, so nothing leaves the table. |
+| Audit ledger (`audit_logs`) | Forever | Nothing. The table only takes new rows. The database refuses updates, deletes and truncation (`db/18_audit_ledger_integrity.sql`). | The rows are hash-chained, and `verify_audit_chain` checks the chain. Moving old rows to a checkable archive is not built, so nothing leaves the table. |
 | Audit chain check results | Forever | Nothing. They cannot be changed. | |
-| Consent records and history | Forever | Nothing in the application | Proof of what the person agreed to. Whether the CMS keeps or erases them is a legal decision, so it is left as is. |
-| Purge requests, legal holds, breaches, rights requests, grievances | Forever | Nothing in the application | Period to be confirmed by the DPO. |
+| Consent records and history | Forever | Nothing in the application | Proof of what the person agreed to (s.6(10)). Kept after erasure: they hold only the opaque principal ID. |
+| Purge requests, legal holds, breaches, rights requests, grievances | Forever | Nothing in the application | Period to be confirmed by the DPO. On erasure, grievance and request text and files, nominee details and guardian proof are cleared (`ErasureScrub`); the rows and the ID stay. |
 | Webhook delivery log (`webhook_deliveries`) | 365 days, for delivered and failed rows | A scheduled cleanup (`WebhookDispatcher`, `KEEP_DELIVERED_DAYS` and `KEEP_FAILED_DAYS`) | Holds the payloads sent, which can contain principal IDs. |
 | Notifications | The database refuses to delete one younger than 365 days (`db/18`) | Nothing in the application | |
 | Revoked login tokens | Until the token would have expired | Automatic cleanup in `OperatorSessions` | |
@@ -18,9 +18,9 @@ What the CMS keeps, for how long, and what removes it. Where the code sets no pe
 
 Audit rows keep whatever principal ID the integration sent at the time. The table cannot be changed, so an ID that was once an email address or phone number stays that way. New integrations should send opaque IDs.
 
-## The audit floor and archiving
+## Minimum period and archiving
 
-The 7-year floor means audit rows may leave the live table only after 7 years, and only into an archive that still checks against the chain. Today nothing leaves the table at all, which is stricter than the floor.
+The DPDP Rules ask a Data Fiduciary to keep logs of processing for at least 1 year. Nothing in the CMS removes its own records, so this is met. Past that, how long to keep each record is for your counsel to set. Records past that period can be exported and archived. Audit rows can leave the live table only into an archive that still checks against the chain.
 
 When archiving is built, it should use yearly partitions. Build it after any change to the table's layout, so the table is rewritten only once.
 

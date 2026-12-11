@@ -14,6 +14,7 @@ public class Constants {
     public static final String ACTION_PARENTAL_CONSENT = "PARENTAL_CONSENT";
     public static final String ACTION_CONSENT_WITHDRAWN = "CONSENT_WITHDRAWN";
     public static final String ACTION_ERASURE_REQUEST = "ERASURE_REQUEST";
+    public static final String ACTION_PERSONAL_CONTENT_ERASED = "PERSONAL_CONTENT_ERASED";
 
     public static final String ACTION_CONSENT_VALIDATION = "CONSENT_VALIDATION";
     public static final String ACTION_CORRECTION_REQUEST = "CORRECTION_REQUEST"; // Section 12 requirement

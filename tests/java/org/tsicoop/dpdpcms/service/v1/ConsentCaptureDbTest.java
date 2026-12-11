@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import org.tsicoop.dpdpcms.util.Constants;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -205,6 +206,23 @@ class ConsentCaptureDbTest {
         assertEquals("MINOR", scalar("SELECT age_category FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", child, fid));
         assertEquals("guardian-1", scalar("SELECT guardian_id FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", child, fid));
         assertEquals("VERIFIED", scalar("SELECT verification_status FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", child, fid));
+    }
+
+    @Test
+    void guardianProofStaysOutOfTheAuditLog() throws Exception {
+        String child = user();
+        Call k = call(body("_func", "record_parent_consent", "child_principal_id", child, "guardian_principal_id", "guardian-proof",
+                "verification_mechanism", "INTERNAL_OTP", "provider_name", "T", "verification_ref_id", "r1",
+                "proof_metadata", body("guardian_name", "Proof Marker Parent")), false, null);
+        new Consent().post(k.req, k.res);
+        assertEquals(201, k.status, k.out.toString());
+        String logId = (String) k.json().get("verification_log_id");
+        assertEquals(1, auditCount(Constants.ACTION_PARENTAL_CONSENT, child), "the verification is audited");
+        String ctx = scalar("SELECT context_details::text FROM audit_logs WHERE audit_action = ? AND user_id = ?", Constants.ACTION_PARENTAL_CONSENT, child);
+        assertFalse(ctx.contains("Proof Marker Parent") || ctx.contains("proof_metadata"), "no proof in the append-only log: " + ctx);
+        assertTrue(ctx.contains(logId), "the audit entry points to the verification row");
+        assertEquals("Proof Marker Parent", scalar("SELECT proof_metadata->>'guardian_name' FROM parental_verification_logs WHERE id = ?::uuid", logId),
+                "the proof is kept in the erasable verification row");
     }
 
     @Test

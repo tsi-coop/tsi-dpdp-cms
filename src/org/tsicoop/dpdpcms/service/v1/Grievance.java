@@ -349,6 +349,9 @@ public class Grievance implements Action {
         // Added resolution details
         if (success) {
             new Audit().logEventAsync(principalId, fiduciaryId, serviceType, serviceId, "GRIEVANCE_STATUS_UPDATED", "New Status: " + newStatus+" Details: "+resolutionDetails);
+            // A person whose data was erased: their grievance's content is cleared once it closes.
+            if ("RESOLVED".equalsIgnoreCase(newStatus) || "CLOSED".equalsIgnoreCase(newStatus))
+                org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(fiduciaryId, principalId);
             String notifType = Constants.GRIEVANCE_ESCALATED.equalsIgnoreCase(newStatus)
                     ? Constants.NOTIF_GRIEVANCE_ESCALATED
                     : Constants.GRIEVANCE_RESOLVED.equalsIgnoreCase(newStatus) ? Constants.NOTIF_GRIEVANCE_RESOLVED : null;

@@ -87,7 +87,7 @@ The usual order:
 }
 ```
 
-`child_principal_id`, `guardian_principal_id` and `verification_mechanism` are required. Without them the call returns `400 Parental Consent Failed`. On success it returns `201` with a `verification_log_id`. Put your provider's transaction reference in `verification_ref_id`. `proof_metadata` is stored as sent and copied into the audit trail. Keep it to references and hashes, not documents or ID numbers.
+`child_principal_id`, `guardian_principal_id` and `verification_mechanism` are required. Without them the call returns `400 Parental Consent Failed`. On success it returns `201` with a `verification_log_id`. Put your provider's transaction reference in `verification_ref_id`. `proof_metadata` is stored as sent, in the verification row only. Keep it to references and hashes, not documents or ID numbers.
 
 2\. Link the identity (`link_user`). Only needed if the child started as an anonymous visitor:
 
@@ -127,7 +127,7 @@ Worked example: `web/tour/parent-consent.html`, the education demo, runs these c
 - One `parental_verification_logs` row per verification: child, guardian, method, provider, reference, proof, fiduciary and time. Export it from Reports -> Parent Consent Log.
 - On the principal (`data_principal`): `age_category`, `guardian_id` and `verification_status`.
 - On each consent record: the `verification_log_id` you sent.
-- An audit-trail entry for the verification.
+- An audit-trail entry for the verification. It holds the child, the guardian, the method and the `verification_log_id`, not `proof_metadata`. The audit trail cannot be changed, so the proof stays in the verification row, where it can be erased. Entries written before v0.7 still hold the proof. They are left as they are, because changing them would break the audit chain.
 
 ## 4. Auditing guardian references
 
