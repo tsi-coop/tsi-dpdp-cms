@@ -6,6 +6,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** Reads the lawful guardian held for a person. See {@link Guardianship} for the rules. */
@@ -32,6 +34,32 @@ public final class GuardianshipStore {
                 return new State(Guardianship.effective(r.getString(1), r.getObject(2, LocalDate.class), LocalDate.now()), r.getString(3), r.getTimestamp(4));
             }
         }
+    }
+
+    /** True if consent for this person has to come from someone else: a child, or a lawful guardian pending or in force. */
+    public static boolean needsGuardian(Connection conn, UUID fiduciaryId, String userId) throws SQLException {
+        try (PreparedStatement p = conn.prepareStatement("SELECT age_category FROM data_principal WHERE fiduciary_id = ? AND user_id = ?")) {
+            p.setObject(1, fiduciaryId);
+            p.setString(2, userId);
+            try (ResultSet r = p.executeQuery()) {
+                if (r.next() && Constants.AGE_MINOR.equalsIgnoreCase(r.getString(1))) return true;
+            }
+        }
+        String status = load(conn, fiduciaryId, userId).status;
+        return Guardianship.PENDING.equals(status) || Guardianship.VERIFIED.equals(status);
+    }
+
+    /** The purposes the person's active record for this policy says yes to. */
+    public static Set<String> heldYes(Connection conn, UUID fiduciaryId, String userId, String policyId) throws SQLException {
+        Set<String> out = new HashSet<>();
+        try (PreparedStatement p = conn.prepareStatement("SELECT e->>'data_point_id' FROM consent_records c, jsonb_array_elements(c.data_point_consents) e " +
+                "WHERE c.fiduciary_id = ? AND c.user_id = ? AND c.policy_id = ? AND c.is_active_consent = TRUE AND e->>'consent_granted' = 'true'")) {
+            p.setObject(1, fiduciaryId);
+            p.setString(2, userId);
+            p.setString(3, policyId);
+            try (ResultSet r = p.executeQuery()) { while (r.next()) out.add(r.getString(1)); }
+        }
+        return out;
     }
 
     /** Whose verification a log is: {@code [current, someGuardian]}. Both false for a parent's log, another person's or an unknown id. */

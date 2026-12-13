@@ -228,6 +228,12 @@ paths:
         `GUARDIAN_CONSENT_REQUIRED` or `GUARDIANSHIP_ENDED`. Console staff
         end a guardianship with `end_guardianship` on the console API.
 
+        **Own sign-in (v0.7):** with a Principal JWT, a child or a person with a
+        lawful guardian can switch purposes off, not on (`403`), and
+        `erasure_request` returns `403`. A "yes" already held is carried over
+        unchanged. `get_active_consent` returns `guardian_verification_status`
+        for a child.
+
         `erasure_request` returns `404` if the principal has no consent
         record with this fiduciary.
       operationId: consentOperation

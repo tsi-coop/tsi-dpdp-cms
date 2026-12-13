@@ -464,7 +464,7 @@
                 banner.style.background = '#fef2f2';
                 banner.style.color = '#b91c1c';
                 banner.style.borderColor = '#fecaca';
-                banner.textContent = 'Failed to save preferences. Please try again.';
+                banner.textContent = (result && result.message) || 'Failed to save preferences. Please try again.';
             });
             setTimeout(() => {
                 banners.forEach(banner => {

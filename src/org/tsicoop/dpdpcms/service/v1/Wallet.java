@@ -75,6 +75,10 @@ public class Wallet implements Action {
                     result = handleRevokePurpose(ctx, purposeId);
                     break;
                 case "GLOBAL_ERASURE":
+                    if (needsGuardian(UUID.fromString(ctx.fiduciaryId), ctx.userId)) {
+                        OutputProcessor.errorResponse(res, 403, "Forbidden", "Erasure for this person has to be asked for by a parent or guardian, through the organisation.", req.getRequestURI());
+                        return;
+                    }
                     result = handleGlobalErasure(ctx);
                     break;
                 case "GET_POLICY_PURPOSES":
@@ -187,6 +191,11 @@ public class Wallet implements Action {
         } finally { pool.cleanup(rs, ps, conn); }
     }
 
+    private static boolean needsGuardian(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = pool.getConnection();
+        try { return org.tsicoop.dpdpcms.util.GuardianshipStore.needsGuardian(conn, fiduciaryId, userId); } finally { pool.cleanup(null, null, conn); }
+    }
+
     /** The content of the policy's live version, or null if it has none for this fiduciary. */
     private static JSONObject activePolicy(String policyId, UUID fiduciaryId) throws Exception {
         String version = PolicyVersion.resolveActive(policyId, fiduciaryId);
@@ -235,6 +244,24 @@ public class Wallet implements Action {
             res.put("success", false);
             res.put("message", "These purposes are closed and cannot be granted: " + String.join(", ", closedGrants) + ".");
             return res;
+        }
+
+        // This is the person's own sign-in: a child or a person with a lawful guardian may switch off, never on.
+        if (needsGuardian(fiduciaryUuid, ctx.userId)) {
+            java.util.Set<String> held;
+            PoolDB pool = new PoolDB(); Connection conn = pool.getConnection();
+            try { held = org.tsicoop.dpdpcms.util.GuardianshipStore.heldYes(conn, fiduciaryUuid, ctx.userId, policyId); } finally { pool.cleanup(null, null, conn); }
+            if (!org.tsicoop.dpdpcms.util.Guardianship.dropHeldYes(dataPointConsents, held).isEmpty()) {
+                new Audit().logEventAsync(ctx.userId, fiduciaryUuid, Constants.SERVICE_TYPE_APP, null, "OWN_CONSENT_REFUSED", "policy_id: " + policyId);
+                res.put("success", false);
+                res.put("message", "Consent not recorded: " + org.tsicoop.dpdpcms.util.Guardianship.OWN_SIGN_IN_PROBLEM + ".");
+                return res;
+            }
+            if (dataPointConsents.isEmpty()) {
+                res.put("success", true);
+                res.put("message", "No change to record.");
+                return res;
+            }
         }
 
         try {

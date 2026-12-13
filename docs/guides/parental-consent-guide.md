@@ -160,6 +160,14 @@ The website widget cannot check a guardian. It refuses new consent for such a pe
 
 A script that runs these calls is in [examples/integration/guardian-consent](../../examples/integration/guardian-consent/).
 
+## What a child or a ward can do with their own sign-in
+
+A principal's own token, including the wallet's sync token, can switch a purpose off. It cannot switch one on or ask for erasure, for a child or a person with a lawful guardian. Grievances and rights requests stay open. Your application acts for the parent or guardian with its API key.
+
+This rule does not cover calls with your API key. After a parent is verified, a later "yes" by API key counts even without the reference. The Guardian Consent Audit lists it as missing a reference. Make sure the person at your screen is the parent.
+
+For a child, `get_active_consent` returns `guardian_verification_status` (`PENDING` or `VERIFIED`). Processors should use `validate_consent`, which already refuses a pending one.
+
 ## 3. What the CMS stores
 
 - One `parental_verification_logs` row per verification: child, guardian, method, provider, reference, proof, fiduciary and time. Export it from Reports -> Parent Consent Log.

@@ -249,6 +249,22 @@ public class Consent implements Action {
                             ref = GuardianshipStore.whose(guardConn, guardianship, fiduciaryId, userId, verificationLogIdStr);
                         } finally { guardPool.cleanup(null, null, guardConn); }
                         boolean declaredGuardian = !minor && Boolean.TRUE.equals(input.get("has_lawful_guardian")) && !Guardianship.VERIFIED.equals(guardianship.status);
+                        // With their own sign-in, a child or a person with a lawful guardian may switch off, never on.
+                        if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")) && (minor || declaredGuardian
+                                || Guardianship.PENDING.equals(guardianship.status) || Guardianship.VERIFIED.equals(guardianship.status))) {
+                            Set<String> held;
+                            PoolDB heldPool = new PoolDB(); Connection heldConn = heldPool.getConnection();
+                            try { held = GuardianshipStore.heldYes(heldConn, fiduciaryId, userId, policyId); } finally { heldPool.cleanup(null, null, heldConn); }
+                            if (!Guardianship.dropHeldYes(dataPointConsents, held).isEmpty()) {
+                                new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "OWN_CONSENT_REFUSED", "policy_id: " + policyId);
+                                OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Consent not recorded: " + Guardianship.OWN_SIGN_IN_PROBLEM + ".", req.getRequestURI());
+                                return;
+                            }
+                            if (dataPointConsents.isEmpty()) {
+                                OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); put("message", "No change to record."); }});
+                                return;
+                            }
+                        }
                         boolean grants = false;
                         for (Object o : dataPointConsents) grants |= Boolean.TRUE.equals(((JSONObject) o).get("consent_granted"));
                         String guardianProblem = Guardianship.recordProblem(declaredGuardian ? Guardianship.PENDING : guardianship.status, grants, ref[0], ref[1]);
@@ -367,6 +383,8 @@ public class Consent implements Action {
                         addReconsent(output, fiduciaryId, req);
                         String guardianshipNow = guardianshipStatus(fiduciaryId, userId);
                         if (guardianshipNow != null) output.put("guardianship_status", guardianshipNow);
+                        String childStatus = childVerificationStatus(fiduciaryId, userId);
+                        if (childStatus != null) output.put("guardian_verification_status", childStatus); // present only for a child
                         OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     } else {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "No active consent found for User ID '" + userId + "' and Fiduciary ID '" + fiduciaryId + "'.", req.getRequestURI());
@@ -508,6 +526,10 @@ public class Consent implements Action {
                         return;
                     }
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")) && needsGuardian(fiduciaryId, userId)) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Erasure for this person has to be asked for by a parent or guardian, through the organisation. With your own sign-in you can withdraw consent.", req.getRequestURI());
+                        return;
+                    }
                     // An integration can only ask for erasure of someone this fiduciary actually holds consent for;
                     // otherwise it could create erasure records (and purge requests) for anyone it can name.
                     boolean erasureViaApiKey = req.getAttribute("auth_via_principal_jwt") == null && InputProcessor.getVerifiedRole(req) == null;
@@ -748,6 +770,24 @@ public class Consent implements Action {
         }else{
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Parental Consent Failed","");
         }
+    }
+
+    private boolean needsGuardian(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = pool.getConnection();
+        try { return GuardianshipStore.needsGuardian(conn, fiduciaryId, userId); } finally { pool.cleanup(null, null, conn); }
+    }
+
+    /** For a child: PENDING or VERIFIED. Null for anyone else. */
+    private String childVerificationStatus(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null; ResultSet rs = null;
+        try {
+            conn = pool.getConnection();
+            ps = conn.prepareStatement("SELECT verification_status FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND age_category = 'MINOR'");
+            ps.setObject(1, fiduciaryId); ps.setString(2, userId);
+            rs = ps.executeQuery();
+            if (!rs.next()) return null;
+            return "VERIFIED".equalsIgnoreCase(rs.getString(1)) ? "VERIFIED" : "PENDING";
+        } finally { pool.cleanup(rs, ps, conn); }
     }
 
     private String guardianshipStatus(UUID fiduciaryId, String userId) throws SQLException {

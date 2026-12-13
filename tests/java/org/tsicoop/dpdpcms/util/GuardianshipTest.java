@@ -29,6 +29,16 @@ class GuardianshipTest {
     }
 
     @Test
+    void withTheirOwnSignInTheySwitchOffNotOn() {
+        java.util.List<Object> asked = new java.util.ArrayList<>(java.util.List.of(
+                java.util.Map.of("data_point_id", "kept", "consent_granted", true),
+                java.util.Map.of("data_point_id", "off", "consent_granted", false),
+                java.util.Map.of("data_point_id", "new", "consent_granted", true)));
+        assertEquals(java.util.List.of("new"), Guardianship.dropHeldYes(asked, java.util.Set.of("kept", "off")));
+        assertEquals(2, asked.size(), "the yes already held is left to be carried over");
+    }
+
+    @Test
     void whatMayBeActedOn() {
         assertNull(Guardianship.processingReason(null, false, false));
         assertEquals("GUARDIAN_VERIFICATION_PENDING", Guardianship.processingReason("PENDING", false, false));

@@ -25,7 +25,7 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Children's data | A parent or lawful guardian cannot sign in to the rights portal to act for the person. |
+| Children's data | Which parent or guardian acted is recorded for consent only, not for a withdrawal, erasure, grievance or rights request made for the person. |
 | Children's data | A child who turns 18 stays marked as a child. Nothing clears the mark. |
 | Erasure and retention | `consent_records` is append-only by the CMS's code, not by a database rule. The CMS now never changes or deletes them, so the rule can refuse every update and delete. |
 | Breach management | Nature, location, likely impact, mitigation and the person responsible are not structured fields. |

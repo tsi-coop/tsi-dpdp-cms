@@ -1,6 +1,10 @@
 package org.tsicoop.dpdpcms.util;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -22,6 +26,29 @@ public final class Guardianship {
     public static final String CONSENT_MARK = "guardian_log_id";
 
     public static final Set<String> AUTHORITIES = Set.of("COURT", "DESIGNATED_AUTHORITY", "LOCAL_LEVEL_COMMITTEE");
+
+    /** What a person for whom a guardian consents is told when they try with their own sign-in. */
+    public static final String OWN_SIGN_IN_PROBLEM = "consent for this person has to be given by a parent or guardian, through the organisation. With your own sign-in you can withdraw consent";
+
+    /**
+     * For a child, or a person with a lawful guardian, using their own sign-in: they may switch a purpose off, not on.
+     * A "yes" they already hold is removed from the request, so it is carried over as it is (not renewed, and keeping
+     * who gave it).
+     *
+     * @param requested  data_point_consents of the request; changed in place
+     * @param heldYes    purpose ids the active record already says yes to
+     * @return the purpose ids the request tries to switch on
+     */
+    public static List<String> dropHeldYes(List<Object> requested, Set<String> heldYes) {
+        List<String> added = new ArrayList<>();
+        for (Iterator<Object> it = requested.iterator(); it.hasNext(); ) {
+            Map<?, ?> entry = (Map<?, ?>) it.next();
+            if (!Boolean.TRUE.equals(entry.get("consent_granted"))) continue;
+            String id = String.valueOf(entry.get("data_point_id"));
+            if (heldYes.contains(id)) it.remove(); else added.add(id);
+        }
+        return added;
+    }
 
     /** The stored status, except that a guardianship past its end date has ended. Null: no guardian on record. */
     public static String effective(String stored, LocalDate validUntil, LocalDate today) {

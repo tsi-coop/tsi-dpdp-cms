@@ -32,7 +32,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * and sends it for review, publishes its RoPA entries (which makes it live) and links the App; the App records and
  * validates consent, a withdrawal and then an erasure request; the compliance engine turns the erasure into purge
  * requests the DPO can see, including one for the purpose resting on data the principal gave voluntarily (s.7(a)).
- * A second person, who has a lawful guardian, goes from declared to verified to ended.
+ * A second person, who has a lawful guardian, goes from declared to verified to ended. A child's consent waits for the
+ * parent, and with their own sign-in the child can only withdraw.
  * Uses examples/policy/retail/apna_mart_customer_v1.json (a consent purpose, an s.7 purpose
  * and a child-restricted one). Needs every db/ script.
  */
@@ -169,6 +170,42 @@ class LifecycleSanityDbTest {
         assertEquals(purges.size(), listed.size(), "every purge is listed for the DPO: " + listed.toJSONString());
 
         aPersonWithALawfulGuardian();
+        aChildWithTheirOwnSignIn();
+    }
+
+    private static Consumer<Call> signedInAs(String user) {
+        return c -> { c.attrs.put("auth_via_principal_jwt", Boolean.TRUE); c.attrs.put("principal_user_id", user); c.attrs.put("fiduciary_id", fid.toString()); };
+    }
+
+    private Call own(String user, String func, Object... extra) {
+        JSONObject b = body("_func", func, "user_id", user);
+        for (int i = 0; i < extra.length; i += 2) b.put(extra[i], extra[i + 1]);
+        return consent(b, signedInAs(user));
+    }
+
+    private void aChildWithTheirOwnSignIn() throws Exception {
+        String kid = "kid-" + UUID.randomUUID().toString().substring(0, 8), mum = "mum-" + UUID.randomUUID().toString().substring(0, 8);
+        ok(201, record(kid, choices(ACCOUNT, true), "is_minor", Boolean.TRUE));
+        assertEquals("GUARDIAN_VERIFICATION_PENDING", validate(kid, ACCOUNT).get("reason"));
+        assertEquals("PENDING", ok(200, consent(body("_func", "get_active_consent", "user_id", kid), APP)).json().get("guardian_verification_status"));
+
+        ok(201, consent(body("_func", "record_parent_consent", "child_principal_id", kid, "guardian_principal_id", mum,
+                "verification_mechanism", "OTP", "provider_name", "x", "verification_ref_id", "r"), APP));
+        assertEquals(Boolean.TRUE, validate(kid, ACCOUNT).get("consent_granted"), "the same consent, once the parent is verified");
+        assertEquals("VERIFIED", ok(200, consent(body("_func", "get_active_consent", "user_id", kid), APP)).json().get("guardian_verification_status"));
+
+        // Saving the same choices changes nothing; a new yes and erasure are refused; withdrawing works.
+        String records = scalar("SELECT COUNT(*)::text FROM consent_records WHERE user_id = ?", kid);
+        ok(200, own(kid, "record_consent", "policy_id", policyId, "data_point_consents", choices(ACCOUNT, true)));
+        assertEquals(records, scalar("SELECT COUNT(*)::text FROM consent_records WHERE user_id = ?", kid));
+        assertEquals(403, own(kid, "erasure_request", "reason", "x").status);
+        ok(201, own(kid, "record_consent", "policy_id", policyId, "data_point_consents", choices(ACCOUNT, false)));
+        assertEquals(Boolean.FALSE, validate(kid, ACCOUNT).get("consent_granted"));
+        assertEquals(403, own(kid, "record_consent", "policy_id", policyId, "data_point_consents", choices(ACCOUNT, true)).status);
+        ok(201, record(kid, choices(ACCOUNT, true))); // the application, for the parent, can
+        assertEquals(Boolean.TRUE, validate(kid, ACCOUNT).get("consent_granted"));
+        ok(200, own(kid, "withdraw_consent"));
+        assertEquals(Boolean.FALSE, validate(kid, ACCOUNT).get("consent_granted"));
     }
 
     /** Declared, verified, consented by the guardian, carried into a later record, then ended. */
