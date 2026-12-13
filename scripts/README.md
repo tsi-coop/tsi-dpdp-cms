@@ -1,4 +1,4 @@
-# Scripts: migration, backup, restore and SBOM
+# Scripts: migration, backup, restore, SBOM and stylesheet
 
 | Script | What it does |
 |---|---|
@@ -7,6 +7,7 @@
 | `restore.sh` | Lists backups, proves that one restores (including the audit chain check below), restores it into the live system, or recovers the secrets. |
 | `verify-audit-chain.sh` | Recomputes the audit ledger's hash chain and says whether it is intact. Read-only. `--show N` walks through the first N rows step by step. `--container <name>` checks another database container. The check itself is `audit-chain-check.sql`. |
 | `sbom.sh` | Lists what the application and database images contain, and their known vulnerabilities. Changes nothing. See [SBOM and vulnerability report](#sbom-and-vulnerability-report). |
+| `build-css.sh` | Rebuilds the pages' stylesheet. See [Stylesheet and copied libraries](#stylesheet-and-copied-libraries). |
 | `db-common.sh` | Used by `db-migrate.sh`, `backup.sh` and `restore.sh`. Not run directly. |
 
 `db-migrate.sh` and `restore.sh --live` take a safety backup first. It goes to `LOCAL_BACKUP_DIR` as `<database>_before_*.sql.gz`. It holds the database only, and is not encrypted. Keep it private, and delete it when you no longer need it.
@@ -39,7 +40,22 @@ The reports go to `sbom-reports/<date>/`, which git ignores.
 
 It needs Docker and internet access. It uses [Trivy](https://github.com/aquasecurity/trivy), pinned by digest in the script. Set `SEVERITY=CRITICAL,HIGH,MEDIUM` to see more.
 
-It does not cover the scripts that pages load from other sites, or the Jetty and Java of an install without Docker.
+It does not cover the files in `web/vendor/`, or the Jetty and Java of an install without Docker.
+
+## Stylesheet and copied libraries
+
+Pages load no scripts or styles from other sites. What they need is in `web/vendor/`: the Tailwind stylesheet, qrcodejs and SheetJS `xlsx`.
+
+After adding or changing class names in a page, rebuild the stylesheet and commit it. A new class has no effect until you do.
+
+```bash
+./scripts/build-css.sh
+./scripts/build-css.sh --check      # before a release
+```
+
+`--check` also compares the files in `web/vendor/` with `web/vendor/SHA256SUMS`. It needs Node.js.
+
+To upgrade a copied library, put the new file in `web/vendor/`, compare it with the publisher's hash, update the pages that load it and `NOTICE`, then run `build-css.sh`. `sbom.sh` does not check these files for vulnerabilities, so check them yourself.
 
 ## Backup and restore
 

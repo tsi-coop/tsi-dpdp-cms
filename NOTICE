@@ -3,3 +3,9 @@ Copyright 2026 TSI Tech Solutions Cooperative Foundation
 
 This product is licensed under the Apache License, Version 2.0.
 See the LICENSE file for the full license text.
+
+Third-party files distributed in web/vendor/:
+
+  qrcodejs 1.0.0 (qrcode-1.0.0.min.js), Copyright (c) 2012 davidshimjs, MIT License
+  SheetJS xlsx 0.18.5 (xlsx-0.18.5.full.min.js), Copyright (C) 2013-present SheetJS LLC, Apache License 2.0
+  Tailwind CSS 3.4.17 (tailwind.css, generated), Copyright (c) Tailwind Labs, Inc., MIT License

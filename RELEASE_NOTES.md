@@ -21,6 +21,7 @@ Changes
 - Every console page, the rights portal and the tour pages were reviewed for output escaping. Values from the server are now escaped everywhere they are put into a page, including breach titles, user emails, policy and RoPA fields, and audit IDs. Values passed to buttons' click handlers are encoded as JavaScript strings, so a quote in a name can no longer break out.
 - CSV exports cannot carry spreadsheet formulas. In the report exports, the RoPA export and the breach page's list of people notified, a value that starts with `=`, `+`, `-` or `@` (after any spaces), or with a tab, gets a leading apostrophe. Plain numbers are left alone.
 - A malformed request body no longer writes a stack trace to the log.
+- Pages no longer load scripts from other sites. The stylesheet, the QR code library and the spreadsheet library are now part of the application.
 - The Grievances page's search and status filter now work. Before, they changed nothing. The detail view also shows the type again.
 
 ### v0.6.2
