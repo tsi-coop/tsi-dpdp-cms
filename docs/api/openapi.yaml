@@ -69,7 +69,8 @@ info:
     refused while reads, withdrawals, erasure and purge functions still work.
     `record_consent` returns `409` when the ID holds a current "yes" under
     another active policy; `link_user` returns `409` when the anonymous ID and
-    the account hold consent under different policies. A purpose with
+    the account hold consent under different policies, and `403` for a
+    Principal JWT: it needs an API key (since v0.7). A purpose with
     `legal_basis_type` other than `consent` takes no choice, and
     `validate_consent` returns `consent_granted: false` with
     `reason: NOT_CONSENT_BASED`. An erasure request raises purge requests for
@@ -219,6 +220,14 @@ paths:
         recorded and the audit log notes `CHILD_RESTRICTED_REFUSED`. Send such
         purposes as not granted.
 
+        **Lawful guardians (v0.7):** for a person with a disability who has a
+        lawful guardian, send `has_lawful_guardian: true` until the
+        appointment is checked, then call `record_guardian_consent`. A "yes"
+        then needs that `verification_log_id`, or it is refused with `403`.
+        `validate_consent` answers `GUARDIAN_VERIFICATION_PENDING`,
+        `GUARDIAN_CONSENT_REQUIRED` or `GUARDIANSHIP_ENDED`. Console staff
+        end a guardianship with `end_guardianship` on the console API.
+
         `erasure_request` returns `404` if the principal has no consent
         record with this fiduciary.
       operationId: consentOperation
@@ -230,6 +239,7 @@ paths:
               oneOf:
                 - $ref: "#/components/schemas/RecordConsentRequest"
                 - $ref: "#/components/schemas/RecordParentConsentRequest"
+                - $ref: "#/components/schemas/RecordGuardianConsentRequest"
                 - $ref: "#/components/schemas/GetActiveConsentRequest"
                 - $ref: "#/components/schemas/GetConsentRecordDetailsRequest"
                 - $ref: "#/components/schemas/ListConsentHistoryRequest"
@@ -243,6 +253,7 @@ paths:
                 mapping:
                   record_consent: "#/components/schemas/RecordConsentRequest"
                   record_parent_consent: "#/components/schemas/RecordParentConsentRequest"
+                  record_guardian_consent: "#/components/schemas/RecordGuardianConsentRequest"
                   get_active_consent: "#/components/schemas/GetActiveConsentRequest"
                   get_consent_record_details: "#/components/schemas/GetConsentRecordDetailsRequest"
                   list_consent_history: "#/components/schemas/ListConsentHistoryRequest"
@@ -1148,6 +1159,7 @@ components:
         fiduciary_id: { type: string, format: uuid, description: Optional - resolved from the API key/Principal JWT if omitted. }
         policy_id: { type: string }
         is_minor: { type: boolean, description: "Send true when the principal is a child whose guardian is not verified yet. The consent is accepted, the principal is recorded as a MINOR with verification PENDING, and `validate_consent` refuses it until the guardian is verified (`record_parent_consent`). This can only restrict: false or absence changes nothing, and a stored MINOR is never downgraded." }
+        has_lawful_guardian: { type: boolean, description: "Send true when a person with a disability has a lawful guardian not verified yet. This can only restrict." }
         policy_version:
           type: string
           example: "1.0"
@@ -1212,7 +1224,8 @@ components:
       description: >-
         Section 9 verifiable-parental-consent logging; see the Parental
         Consent Guide (docs/guides/parental-consent-guide.md) for the full
-        flow. The service does not validate individual fields itself, but
+        flow. Needs an API key: a Principal JWT is refused with `403` (since
+        v0.7). The service does not validate individual fields itself, but
         `child_principal_id`, `guardian_principal_id` and
         `verification_mechanism` are NOT NULL in the database, so omitting
         any of them makes the insert fail and the call returns 400
@@ -1231,6 +1244,29 @@ components:
             - type: object
             - type: string
       required: [_func]
+
+    RecordGuardianConsentRequest:
+      type: object
+      x-tsi-scope: WRITE
+      description: >-
+        The lawful guardian of a person with a disability (DPDP s.9(1), Rules
+        r.11). Your application checks the appointment. Needs an API key: a
+        Principal JWT is refused. Success is 201 with a `verification_log_id`.
+        `409` if the person is recorded as a child. Send no disability type or
+        medical detail.
+      properties:
+        _func: { type: string, enum: [record_guardian_consent] }
+        principal_id: { type: string }
+        guardian_principal_id: { type: string }
+        verification_mechanism: { type: string, maxLength: 50 }
+        provider_name: { type: string }
+        verification_ref_id: { type: string }
+        appointing_authority: { type: string, enum: [COURT, DESIGNATED_AUTHORITY, LOCAL_LEVEL_COMMITTEE] }
+        order_reference: { type: string, maxLength: 255 }
+        order_date: { type: string, format: date }
+        valid_until: { type: string, format: date }
+        proof_metadata: { type: object }
+      required: [_func, principal_id, guardian_principal_id, verification_mechanism, appointing_authority, order_reference, order_date]
 
     RecordParentConsentResponse:
       type: object

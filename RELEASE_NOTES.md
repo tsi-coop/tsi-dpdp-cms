@@ -5,6 +5,8 @@
 Upgrading
 
 - API request bodies are now parsed strictly. A body with a key given twice, with anything after the JSON object, or that is not a JSON object, gets `400` "The request body is not valid JSON". Before, the last copy of a key won and trailing text was ignored. Check that your integrations send clean JSON.
+- `record_parent_consent` and `link_user` now need an API key. A principal's own token gets `403`, since it could be used to mark another person as a child, or to take or switch off their consent.
+- Apply `db/40_guardianship.sql` before deploying. On Docker, `scripts/db-migrate.sh 40` does this.
 
 Changes
 
@@ -21,6 +23,7 @@ Changes
 - Every console page, the rights portal and the tour pages were reviewed for output escaping. Values from the server are now escaped everywhere they are put into a page, including breach titles, user emails, policy and RoPA fields, and audit IDs. Values passed to buttons' click handlers are encoded as JavaScript strings, so a quote in a name can no longer break out.
 - CSV exports cannot carry spreadsheet formulas. In the report exports, the RoPA export and the breach page's list of people notified, a value that starts with `=`, `+`, `-` or `@` (after any spaces), or with a tab, gets a leading apostrophe. Plain numbers are left alone.
 - A malformed request body no longer writes a stack trace to the log.
+- A lawful guardian of a person with a disability can now be recorded and is enforced, apart from the rules for children. New functions: `record_guardian_consent` and `end_guardianship`. See the [Parental and Guardian Consent Guide](docs/guides/parental-consent-guide.md#persons-with-a-disability-who-have-a-lawful-guardian).
 - Pages no longer load scripts from other sites. The stylesheet, the QR code library and the spreadsheet library are now part of the application.
 - The Grievances page's search and status filter now work. Before, they changed nothing. The detail view also shows the type again.
 

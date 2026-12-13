@@ -140,8 +140,9 @@ public final class WidgetPublic {
 
     // --- the visitor ------------------------------------------------------------------------
 
-    private static boolean isMinor(Connection conn, UUID fid, String userId) throws SQLException {
-        try (PreparedStatement p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND age_category = 'MINOR'")) {
+    private static boolean needsGuardian(Connection conn, UUID fid, String userId) throws SQLException {
+        try (PreparedStatement p = conn.prepareStatement("SELECT 1 FROM data_principal WHERE fiduciary_id = ? AND user_id = ? AND (age_category = 'MINOR' OR guardianship_status = 'PENDING' " +
+                "OR (guardianship_status = 'VERIFIED' AND (guardianship_valid_until IS NULL OR guardianship_valid_until >= CURRENT_DATE)))")) {
             p.setObject(1, fid);
             p.setString(2, userId);
             try (ResultSet r = p.executeQuery()) { return r.next(); }
@@ -425,9 +426,9 @@ public final class WidgetPublic {
             if (granted && c.closed.contains(id)) return new Refusal(403, "purpose_closed", "Purpose '" + id + "' is closed.");
             grants |= granted;
         }
-        // The widget cannot verify a guardian, so for someone recorded as a child it takes nothing but withdrawals.
-        if (grants && isMinor(conn, c.widget.fiduciaryId, userId))
-            return new Refusal(403, "guardian_required", "Consent for a child has to be given by a parent or guardian.");
+        // The widget cannot verify a guardian, so for a child or a person with a lawful guardian it takes nothing but withdrawals.
+        if (grants && needsGuardian(conn, c.widget.fiduciaryId, userId))
+            return new Refusal(403, "guardian_required", "Consent for this person has to be given by a parent or guardian.");
         if (plan.more && !c.notice.version.equals(version)) return new Refusal(409, "stale_version", "The notice has changed. Load it again.");
         return null;
     }

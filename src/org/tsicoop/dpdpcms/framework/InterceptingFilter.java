@@ -63,6 +63,7 @@ public class InterceptingFilter implements Filter {
             "list_notifications",
             "mark_notification_read",
             "record_parent_consent",
+            "record_guardian_consent",
             "list_active_policies"
     ));
 
@@ -88,6 +89,7 @@ public class InterceptingFilter implements Filter {
         // --- WRITE SCOPE ---
         CLIENT_FUNC_SCOPES.put("record_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("record_parent_consent", SCOPE_WRITE);
+        CLIENT_FUNC_SCOPES.put("record_guardian_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("link_user", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("withdraw_consent", SCOPE_WRITE);
         CLIENT_FUNC_SCOPES.put("submit_grievance", SCOPE_WRITE);

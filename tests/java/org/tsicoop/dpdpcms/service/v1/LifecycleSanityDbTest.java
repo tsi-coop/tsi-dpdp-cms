@@ -32,6 +32,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * and sends it for review, publishes its RoPA entries (which makes it live) and links the App; the App records and
  * validates consent, a withdrawal and then an erasure request; the compliance engine turns the erasure into purge
  * requests the DPO can see, including one for the purpose resting on data the principal gave voluntarily (s.7(a)).
+ * A second person, who has a lawful guardian, goes from declared to verified to ended.
  * Uses examples/policy/retail/apna_mart_customer_v1.json (a consent purpose, an s.7 purpose
  * and a child-restricted one). Needs every db/ script.
  */
@@ -166,5 +167,50 @@ class LifecycleSanityDbTest {
         // 9. The DPO sees the purge requests in the console.
         JSONArray listed = ok(200, call((q, r) -> new Compliance().post(q, r), body("_func", "list_purge_requests", "fiduciary_id", fid.toString(), "trigger_event", "ErasureRequest"), DPO)).array();
         assertEquals(purges.size(), listed.size(), "every purge is listed for the DPO: " + listed.toJSONString());
+
+        aPersonWithALawfulGuardian();
+    }
+
+    /** Declared, verified, consented by the guardian, carried into a later record, then ended. */
+    private void aPersonWithALawfulGuardian() throws Exception {
+        String ward = "ward-" + UUID.randomUUID().toString().substring(0, 8), guardian = "g-" + UUID.randomUUID().toString().substring(0, 8);
+
+        // A principal's own token records no guardian, so nobody can mark another person.
+        Consumer<Call> signedIn = c -> { c.attrs.put("auth_via_principal_jwt", Boolean.TRUE); c.attrs.put("principal_user_id", guardian); c.attrs.put("fiduciary_id", fid.toString()); };
+        assertEquals(403, consent(body("_func", "record_parent_consent", "child_principal_id", ward, "guardian_principal_id", guardian, "verification_mechanism", "OTP"), signedIn).status);
+        assertEquals(403, consent(body("_func", "record_guardian_consent", "principal_id", ward, "guardian_principal_id", guardian,
+                "verification_mechanism", "OTP", "appointing_authority", "COURT", "order_reference", "ORD/0", "order_date", "2026-01-15"), signedIn).status);
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM parental_verification_logs WHERE child_principal_id = ?", ward));
+        // Nor can it move records between IDs.
+        assertEquals(403, consent(body("_func", "link_user", "anonymous_user_id", ward, "authenticated_user_id", guardian), signedIn).status);
+
+        // Declared but not checked: recorded, not to be acted on.
+        ok(201, record(ward, choices(ACCOUNT, true), "has_lawful_guardian", Boolean.TRUE));
+        assertEquals("GUARDIAN_VERIFICATION_PENDING", validate(ward, ACCOUNT).get("reason"));
+
+        // The application checks the appointment. The person is not thereby a child.
+        String log = (String) ok(201, consent(body("_func", "record_guardian_consent", "principal_id", ward, "guardian_principal_id", guardian,
+                "verification_mechanism", "DOCUMENT_CHECK", "appointing_authority", "COURT", "order_reference", "ORD/1", "order_date", "2026-01-15"), APP)).json().get("verification_log_id");
+        assertEquals("ADULT|VERIFIED", scalar("SELECT age_category || '|' || guardianship_status FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", ward, fid));
+        assertEquals("GUARDIAN_CONSENT_REQUIRED", validate(ward, ACCOUNT).get("reason"), "what was given before the guardian was recorded does not count");
+
+        assertEquals(403, record(ward, choices(ACCOUNT, true)).status, "a yes without the guardian");
+        assertEquals(403, record(ward, new JSONArray() {{ add(body("data_point_id", ACCOUNT, "consent_granted", true, "guardian_log_id", log)); }}).status, "a caller cannot claim the mark");
+        ok(201, record(ward, choices(ACCOUNT, true, OFFERS, true), "verification_log_id", log)); // s.9(3) is for children only
+        assertEquals(Boolean.TRUE, validate(ward, ACCOUNT).get("consent_granted"));
+        assertEquals(Boolean.TRUE, validate(ward, OFFERS).get("consent_granted"));
+        assertEquals(409, consent(body("_func", "record_parent_consent", "child_principal_id", ward, "guardian_principal_id", guardian), APP).status);
+
+        // A withdrawal writes a new record; the guardian's other choice stays the guardian's.
+        ok(200, consent(body("_func", "withdraw_consent", "user_id", ward, "purpose_ids", list(OFFERS)), APP));
+        assertEquals(Boolean.TRUE, validate(ward, ACCOUNT).get("consent_granted"));
+
+        // Only console staff can end it, with a reason.
+        assertEquals(403, consent(body("_func", "end_guardianship", "user_id", ward, "fiduciary_id", fid.toString(), "reason", "x"), APP).status);
+        ok(200, consent(body("_func", "end_guardianship", "user_id", ward, "fiduciary_id", fid.toString(), "reason", "order revoked"), DPO));
+        assertEquals("GUARDIANSHIP_ENDED", validate(ward, ACCOUNT).get("reason"), "carried into the withdrawal record, still the guardian's");
+        assertEquals(403, record(ward, choices(ACCOUNT, true), "verification_log_id", log).status, "the former guardian");
+        ok(201, record(ward, choices(ACCOUNT, true)));
+        assertEquals(Boolean.TRUE, validate(ward, ACCOUNT).get("consent_granted"));
     }
 }

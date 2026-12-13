@@ -12,6 +12,8 @@ import org.tsicoop.dpdpcms.util.PrincipalLock;
 import org.tsicoop.dpdpcms.util.PolicyBlock;
 import org.tsicoop.dpdpcms.util.ConsentDates;
 import org.tsicoop.dpdpcms.util.ConsentMerge;
+import org.tsicoop.dpdpcms.util.Guardianship;
+import org.tsicoop.dpdpcms.util.GuardianshipStore;
 import org.tsicoop.dpdpcms.util.ConsentPurposes;
 import org.tsicoop.dpdpcms.util.MinorConsentAudit;
 import org.tsicoop.dpdpcms.util.MinorGuard;
@@ -237,7 +239,30 @@ public class Consent implements Action {
                         String storedAge = getStoredAgeCategory(fiduciaryId, userId);
                         // DPDP s.9(3): a child is not tracked, monitored or targeted with ads, whatever the guardian says. A principal is a
                         // child if stored as a MINOR, declared one now, or answered for by a guardian (verification_log_id).
-                        boolean child = Constants.AGE_MINOR.equalsIgnoreCase(storedAge) || Boolean.TRUE.equals(input.get("is_minor")) || verificationLogId != null;
+                        // A lawful guardian of a person with a disability does not make that person a child.
+                        boolean minor = Constants.AGE_MINOR.equalsIgnoreCase(storedAge) || Boolean.TRUE.equals(input.get("is_minor"));
+                        GuardianshipStore.State guardianship;
+                        boolean[] ref; // is the reference the current guardian's, any lawful guardian's
+                        PoolDB guardPool = new PoolDB(); Connection guardConn = guardPool.getConnection();
+                        try {
+                            guardianship = GuardianshipStore.load(guardConn, fiduciaryId, userId);
+                            ref = GuardianshipStore.whose(guardConn, guardianship, fiduciaryId, userId, verificationLogIdStr);
+                        } finally { guardPool.cleanup(null, null, guardConn); }
+                        boolean declaredGuardian = !minor && Boolean.TRUE.equals(input.get("has_lawful_guardian")) && !Guardianship.VERIFIED.equals(guardianship.status);
+                        boolean grants = false;
+                        for (Object o : dataPointConsents) grants |= Boolean.TRUE.equals(((JSONObject) o).get("consent_granted"));
+                        String guardianProblem = Guardianship.recordProblem(declaredGuardian ? Guardianship.PENDING : guardianship.status, grants, ref[0], ref[1]);
+                        if (guardianProblem != null) {
+                            new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "GUARDIAN_CONSENT_REFUSED", "policy_id: " + policyId);
+                            OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Consent not recorded: " + guardianProblem + ".", req.getRequestURI());
+                            return;
+                        }
+                        // Who gave a choice is the CMS's record, never the caller's claim.
+                        for (Object o : dataPointConsents) {
+                            ((JSONObject) o).remove(Guardianship.CONSENT_MARK);
+                            if (ref[0]) ((JSONObject) o).put(Guardianship.CONSENT_MARK, verificationLogIdStr);
+                        }
+                        boolean child = minor || (verificationLogId != null && !ref[1]);
                         if (child) {
                             List<String> restricted = ChildRestriction.grantedAmong(ChildRestriction.restricted(policy), dataPointConsents);
                             if (!restricted.isEmpty()) {
@@ -263,6 +288,9 @@ public class Consent implements Action {
                         // it never clears or downgrades a stored MINOR, and processing is refused until the guardian is verified.
                         if (Boolean.TRUE.equals(input.get("is_minor")) && markMinorPending(fiduciaryId, userId)) {
                             new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "MINOR_DECLARED_GUARDIAN_PENDING", "policy_id: " + policyId);
+                        }
+                        if (declaredGuardian && markGuardianPending(fiduciaryId, userId)) {
+                            new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "GUARDIAN_DECLARED_VERIFICATION_PENDING", "policy_id: " + policyId);
                         }
                         OutputProcessor.send(res, HttpServletResponse.SC_CREATED, output);
                     }
@@ -292,8 +320,39 @@ public class Consent implements Action {
                     break;
                 }
                 case "record_parent_consent":
+                    // Your application's statement that it verified a parent. With a principal's own token, anyone
+                    // signed in could mark another person as a child.
+                    if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "A guardian is recorded by your application, not with a principal's token.", req.getRequestURI());
+                        return;
+                    }
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
                     handleRecordParentalVerification(input, fiduciaryId, appId, res);
+                    break;
+                case "record_guardian_consent":
+                    // Your application's statement that it checked the appointment. A principal's own token cannot make it.
+                    if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "A guardian is recorded by your application, not with a principal's token.", req.getRequestURI());
+                        return;
+                    }
+                    if (fiduciaryId == null) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'fiduciary_id' is required for 'record_guardian_consent'.", req.getRequestURI());
+                        return;
+                    }
+                    if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    handleRecordGuardianVerification(input, fiduciaryId, appId, req, res);
+                    break;
+                case "end_guardianship":
+                    if (req.getAttribute(InputProcessor.AUTH_TOKEN) == null) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Only console staff can end a guardianship.", req.getRequestURI());
+                        return;
+                    }
+                    if (fiduciaryId == null || userId == null || userId.isEmpty()) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'fiduciary_id' and 'user_id' are required for 'end_guardianship'.", req.getRequestURI());
+                        return;
+                    }
+                    if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    handleEndGuardianship(input, userId, fiduciaryId, loginUserId, req, res);
                     break;
                 case "get_active_consent":
                     if (userId == null || userId.isEmpty() || fiduciaryId == null) {
@@ -306,6 +365,8 @@ public class Consent implements Action {
                     if (activeConsentOptional.isPresent()) {
                         output = activeConsentOptional.get();
                         addReconsent(output, fiduciaryId, req);
+                        String guardianshipNow = guardianshipStatus(fiduciaryId, userId);
+                        if (guardianshipNow != null) output.put("guardianship_status", guardianshipNow);
                         OutputProcessor.send(res, HttpServletResponse.SC_OK, output);
                     } else {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "No active consent found for User ID '" + userId + "' and Fiduciary ID '" + fiduciaryId + "'.", req.getRequestURI());
@@ -365,6 +426,12 @@ public class Consent implements Action {
                     break;
 
                 case "link_user": // Used to link anonymous ID to authenticated ID
+                    // It moves records between two IDs, so with a principal's own token anyone signed in could take or
+                    // switch off another person's consent. Only your application or console staff may call it.
+                    if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Accounts are linked by your application, not with a principal's token.", req.getRequestURI());
+                        return;
+                    }
                     String anonymousUserId = (String) input.get("anonymous_user_id");
                     String authenticatedUserId = (String) input.get("authenticated_user_id");
                     // age_category, guardian_id and verification_status used to be accepted here, which let any caller
@@ -614,6 +681,11 @@ public class Consent implements Action {
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'child_principal_id' and a different 'guardian_principal_id' are required.", "");
             return;
         }
+        String held = guardianshipStatus(fiduciaryId, childId);
+        if (Guardianship.PENDING.equals(held) || Guardianship.VERIFIED.equals(held)) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "This person is recorded as having a lawful guardian, not as a child. The DPO can end that guardianship first.", "");
+            return;
+        }
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;
@@ -676,6 +748,131 @@ public class Consent implements Action {
         }else{
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Parental Consent Failed","");
         }
+    }
+
+    private String guardianshipStatus(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = pool.getConnection();
+        try { return GuardianshipStore.load(conn, fiduciaryId, userId).status; } finally { pool.cleanup(null, null, conn); }
+    }
+
+    /** The application says this person has a lawful guardian not verified yet. This can only restrict. */
+    private boolean markGuardianPending(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = pool.getConnection();
+            ps = conn.prepareStatement("UPDATE data_principal SET guardianship_status = 'PENDING', guardianship_valid_until = NULL WHERE fiduciary_id = ? AND user_id = ? " +
+                    "AND age_category IS DISTINCT FROM 'MINOR' AND guardianship_status IS DISTINCT FROM 'PENDING' " +
+                    "AND (guardianship_status IS DISTINCT FROM 'VERIFIED' OR guardianship_valid_until < ?)");
+            ps.setObject(1, fiduciaryId); ps.setString(2, userId); ps.setObject(3, java.time.LocalDate.now());
+            return ps.executeUpdate() > 0;
+        } finally { pool.cleanup(null, ps, conn); }
+    }
+
+    private void handleRecordGuardianVerification(JSONObject input, UUID fiduciaryId, UUID appId, HttpServletRequest req, HttpServletResponse res) throws SQLException {
+        String principalId = trimmed(input.get("principal_id"));
+        String guardianId = trimmed(input.get("guardian_principal_id"));
+        String mechanism = trimmed(input.get("verification_mechanism"));
+        String authority = trimmed(input.get("appointing_authority"));
+        String orderReference = trimmed(input.get("order_reference"));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate orderDate = null, validUntil = null;
+        String problem = null;
+        try {
+            if (trimmed(input.get("order_date")) != null) orderDate = java.time.LocalDate.parse(trimmed(input.get("order_date")));
+            if (trimmed(input.get("valid_until")) != null) validUntil = java.time.LocalDate.parse(trimmed(input.get("valid_until")));
+        } catch (java.time.format.DateTimeParseException e) {
+            problem = "'order_date' and 'valid_until' are dates, written as YYYY-MM-DD.";
+        }
+        if (problem == null) {
+            if (principalId == null || guardianId == null || principalId.equals(guardianId)) problem = "'principal_id' and a different 'guardian_principal_id' are required.";
+            else if (mechanism == null) problem = "'verification_mechanism' is required.";
+            else if (authority == null || !Guardianship.AUTHORITIES.contains(authority)) problem = "'appointing_authority' must be COURT, DESIGNATED_AUTHORITY or LOCAL_LEVEL_COMMITTEE.";
+            else if (orderReference == null || orderDate == null) problem = "'order_reference' and 'order_date' of the appointment are required.";
+            else if (orderDate.isAfter(today)) problem = "'order_date' cannot be in the future.";
+            else if (validUntil != null && validUntil.isBefore(today)) problem = "'valid_until' has passed, so this appointment no longer applies.";
+        }
+        if (problem != null) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", problem, req.getRequestURI());
+            return;
+        }
+        if (Constants.AGE_MINOR.equalsIgnoreCase(getStoredAgeCategory(fiduciaryId, principalId))) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "This person is recorded as a child. Use record_parent_consent: the rules for children apply.", req.getRequestURI());
+            return;
+        }
+
+        Object proof = input.get("proof_metadata");
+        PoolDB pool = new PoolDB(); Connection conn = null; UUID logId = null;
+        try {
+            conn = pool.getConnection();
+            conn.setAutoCommit(false);
+            try (PreparedStatement p = conn.prepareStatement("INSERT INTO parental_verification_logs (id, child_principal_id, guardian_principal_id, verification_mechanism, " +
+                    "provider_name, verification_ref_id, proof_metadata, fiduciary_id, relationship, appointing_authority, order_reference, order_date, valid_until) " +
+                    "VALUES (uuid_generate_v4(), ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?) RETURNING id")) {
+                p.setString(1, principalId); p.setString(2, guardianId); p.setString(3, mechanism);
+                p.setString(4, trimmed(input.get("provider_name"))); p.setString(5, trimmed(input.get("verification_ref_id")));
+                p.setString(6, proof instanceof JSONObject ? ((JSONObject) proof).toJSONString() : "{}");
+                p.setObject(7, fiduciaryId); p.setString(8, Guardianship.LAWFUL_GUARDIAN); p.setString(9, authority);
+                p.setString(10, orderReference); p.setObject(11, orderDate); p.setObject(12, validUntil);
+                try (ResultSet r = p.executeQuery()) { if (r.next()) logId = (UUID) r.getObject(1); }
+            }
+            // guardianship_ended_at is kept: consent given under an earlier guardianship stays ended.
+            try (PreparedStatement p = conn.prepareStatement("INSERT INTO data_principal (user_id, fiduciary_id, guardian_id, guardianship_status, guardianship_valid_until) " +
+                    "VALUES (?, ?, ?, 'VERIFIED', ?) ON CONFLICT (user_id, fiduciary_id) DO UPDATE SET guardian_id = EXCLUDED.guardian_id, " +
+                    "guardianship_status = 'VERIFIED', guardianship_valid_until = EXCLUDED.guardianship_valid_until")) {
+                p.setString(1, principalId); p.setObject(2, fiduciaryId); p.setString(3, guardianId); p.setObject(4, validUntil);
+                p.executeUpdate();
+            }
+            conn.commit();
+        } catch (SQLException e) {
+            if (conn != null) conn.rollback();
+            throw e;
+        } finally {
+            pool.cleanup(null, null, conn);
+        }
+
+        // A pointer only: the order reference and proof stay in the verification row, not in the append-only log.
+        JSONObject context = new JSONObject();
+        context.put("principal", principalId);
+        context.put("guardian", guardianId);
+        context.put("verification_log_id", logId.toString());
+        context.put("appointing_authority", authority);
+        new Audit().logEventAsync(principalId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "GUARDIAN_VERIFIED", context.toJSONString());
+
+        JSONObject out = new JSONObject();
+        out.put("success", true);
+        out.put("verification_log_id", logId.toString());
+        OutputProcessor.send(res, HttpServletResponse.SC_CREATED, out);
+    }
+
+    private void handleEndGuardianship(JSONObject input, String userId, UUID fiduciaryId, UUID loginUserId, HttpServletRequest req, HttpServletResponse res) throws SQLException {
+        String reason = trimmed(input.get("reason"));
+        if (reason == null) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'reason' is required.", req.getRequestURI());
+            return;
+        }
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null; int changed;
+        try {
+            conn = pool.getConnection();
+            ps = conn.prepareStatement("UPDATE data_principal SET guardianship_status = 'ENDED', guardianship_ended_at = NOW() " +
+                    "WHERE fiduciary_id = ? AND user_id = ? AND guardianship_status IN ('PENDING', 'VERIFIED')");
+            ps.setObject(1, fiduciaryId); ps.setString(2, userId);
+            changed = ps.executeUpdate();
+        } finally { pool.cleanup(null, ps, conn); }
+        if (changed == 0) {
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "No guardianship is on record for this person.", req.getRequestURI());
+            return;
+        }
+        JSONObject context = new JSONObject();
+        context.put("principal", userId);
+        context.put("reason", reason);
+        context.put("operator_id", loginUserId == null ? null : loginUserId.toString());
+        new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, null, "GUARDIANSHIP_ENDED", context.toJSONString());
+        OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); }});
+    }
+
+    private static String trimmed(Object o) {
+        String s = o instanceof String ? ((String) o).trim() : null;
+        return s == null || s.isEmpty() ? null : s;
     }
 
     /**
@@ -792,6 +989,23 @@ public class Consent implements Action {
                                         result.put("message", "Consent is recorded, but this principal is a minor and the guardian's verification is pending. Do not process until it is verified.");
                                         // Not logged as a validation: that table records which apps processed a principal's data (erasure uses it).
                                     }
+                                }
+                            }
+                        }
+
+                        // A person with a lawful guardian: only the guardian's consent counts, and only while the guardianship lasts.
+                        if (Boolean.TRUE.equals(granted)) {
+                            GuardianshipStore.State state = GuardianshipStore.load(conn, UUID.fromString(fiduciaryId), userId);
+                            if (state.status != null) {
+                                Object mark = consent.get(Guardianship.CONSENT_MARK);
+                                boolean[] by = GuardianshipStore.whose(conn, state, UUID.fromString(fiduciaryId), userId, mark == null ? null : mark.toString());
+                                String reason = Guardianship.processingReason(state.status, by[0], by[1]);
+                                if (reason != null) {
+                                    granted = false;
+                                    result.put("reason", reason);
+                                    result.put("message", Guardianship.REASON_PENDING.equals(reason) ? "The guardian's verification is pending. Do not process until it is verified."
+                                            : Guardianship.REASON_ENDED.equals(reason) ? "A guardian gave this consent and the guardianship has ended. Do not process; ask the person."
+                                            : "This person has a lawful guardian and the guardian has not given this consent. Do not process.");
                                 }
                             }
                         }
@@ -1676,7 +1890,7 @@ public class Consent implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
 
-        String sql = "SELECT user_id, last_consent_mechanism, age_category, verification_status, created_at, last_ces_run " +
+        String sql = "SELECT user_id, last_consent_mechanism, age_category, verification_status, created_at, last_ces_run, guardianship_status, guardianship_valid_until " +
                 "FROM data_principal WHERE fiduciary_id = ? ORDER BY created_at DESC LIMIT ?";
 
         try {
@@ -1694,6 +1908,8 @@ public class Consent implements Action {
                 principal.put("verification_status", rs.getString("verification_status"));
                 principal.put("created_at", rs.getTimestamp("created_at").toInstant().toString());
                 principal.put("last_ces_run", rs.getTimestamp("last_ces_run") != null ? rs.getTimestamp("last_ces_run").toInstant().toString() : null);
+                principal.put("guardianship_status", Guardianship.effective(rs.getString("guardianship_status"),
+                        rs.getObject("guardianship_valid_until", java.time.LocalDate.class), java.time.LocalDate.now()));
                 principalsArray.add(principal);
             }
         } finally {

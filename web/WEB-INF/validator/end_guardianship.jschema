@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "end_guardianship",
+  "type": "object",
+  "properties": {
+    "_func": { "type": "string" },
+    "fiduciary_id": { "type": "string" },
+    "user_id": { "type": "string" },
+    "reason": { "type": "string", "maxLength": 500 }
+  },
+  "required": ["_func", "user_id", "reason"]
+}

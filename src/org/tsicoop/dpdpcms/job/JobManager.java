@@ -515,7 +515,7 @@ public class JobManager implements ServletContextListener {
                 sql = "SELECT timestamp, user_id as principal, audit_action as action, context_details FROM audit_logs WHERE fiduciary_id=? AND timestamp BETWEEN ? AND ?";
                 break;
             case "PARENT_CONSENT":
-                sql = "SELECT id, verified_at, child_principal_id as principal, guardian_principal_id as guardian, verification_mechanism, provider_name, verification_ref_id, proof_metadata FROM parental_verification_logs WHERE fiduciary_id=? AND verified_at BETWEEN ? AND ?";
+                sql = "SELECT id, verified_at, child_principal_id as principal, guardian_principal_id as guardian, verification_mechanism, provider_name, verification_ref_id, proof_metadata, relationship, appointing_authority, order_reference, order_date, valid_until FROM parental_verification_logs WHERE fiduciary_id=? AND verified_at BETWEEN ? AND ?";
                 break;
             case "MINOR_GUARDIAN_AUDIT":
                 // Non-OK findings first, then newest consents first; period filters on consent time

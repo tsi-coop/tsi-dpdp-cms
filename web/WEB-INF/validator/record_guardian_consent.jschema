@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "record_guardian_consent",
+  "type": "object",
+  "properties": {
+    "_func": { "type": "string" },
+    "fiduciary_id": { "type": "string" },
+    "principal_id": { "type": "string" },
+    "guardian_principal_id": { "type": "string" },
+    "verification_mechanism": { "type": "string", "maxLength": 50 },
+    "provider_name": { "type": "string", "maxLength": 100 },
+    "verification_ref_id": { "type": "string", "maxLength": 255 },
+    "appointing_authority": { "type": "string", "enum": ["COURT", "DESIGNATED_AUTHORITY", "LOCAL_LEVEL_COMMITTEE"] },
+    "order_reference": { "type": "string", "maxLength": 255 },
+    "order_date": { "type": "string" },
+    "valid_until": { "type": "string" },
+    "proof_metadata": { "type": "object" }
+  },
+  "required": ["_func", "principal_id", "guardian_principal_id", "verification_mechanism", "appointing_authority", "order_reference", "order_date"]
+}

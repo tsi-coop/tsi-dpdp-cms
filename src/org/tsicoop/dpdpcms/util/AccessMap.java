@@ -81,6 +81,8 @@ public final class AccessMap {
         m.put("consent.minor_guardian_audit", "consents:read");
         m.put("consent.record_consent", "consents:write");
         m.put("consent.record_parent_consent", "consents:write");
+        m.put("consent.record_guardian_consent", "consents:write");
+        m.put("consent.end_guardianship", "consents:write");
         m.put("consent.validate_consent", "consents:read");
         m.put("consent.withdraw_consent", "consents:write");
         m.put("fiduciary.create_fiduciary", "fiduciaries:manage");

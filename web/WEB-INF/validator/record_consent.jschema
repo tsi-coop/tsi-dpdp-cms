@@ -42,6 +42,9 @@
     "is_minor": {
       "type": "boolean"
     },
+    "has_lawful_guardian": {
+      "type": "boolean"
+    },
     "data_point_consents": {
       "type": "array",
       "items": {

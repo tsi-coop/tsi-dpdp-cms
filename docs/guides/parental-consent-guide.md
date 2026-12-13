@@ -1,4 +1,4 @@
-# Parental Consent (Children's Data) Guide
+# Parental and Guardian Consent Guide
 
 Document version: 1.1
 Applies to: TSI DPDP CMS v0.5.4 and later. The audit view came in v0.5.4. The block on tracking and targeted ads came in v0.6.2.
@@ -121,6 +121,44 @@ A verification does not expire in the CMS. Later consents from the same child ca
 Withdrawal and erasure need no guardian reference.
 
 Worked example: `web/tour/parent-consent.html`, the education demo, runs these calls. Its guardian OTP is a placeholder that accepts `123456` in the browser. It shows the flow. It is not verification. A purpose may carry `"requires_parental_consent": true`. The demo uses it to decide what to show. The CMS ignores it.
+
+## Persons with a disability who have a lawful guardian
+
+Section 9(1) also needs the verifiable consent of the lawful guardian of a person with a disability who has one. Rule 11 asks you to take care that the guardian was appointed by a court, a designated authority or a local level committee. Check the current Rules with counsel. Since v0.7 the CMS records this apart from age. Such a person is not a child, so the block on tracking and targeted ads does not apply.
+
+Your application checks the appointment order. The CMS does not. It records what you send.
+
+1. If you know there is a guardian but have not checked the appointment, send `has_lawful_guardian: true` with `record_consent`. The consent is recorded. `validate_consent` answers `GUARDIAN_VERIFICATION_PENDING`.
+2. Once checked, call `record_guardian_consent`. It needs an API key. A principal's own token is refused.
+
+```json
+{
+  "_func": "record_guardian_consent",
+  "principal_id": "u-81c2",
+  "guardian_principal_id": "u-44af",
+  "verification_mechanism": "DOCUMENT_CHECK",
+  "verification_ref_id": "<your reference for the check>",
+  "appointing_authority": "LOCAL_LEVEL_COMMITTEE",
+  "order_reference": "<number of the appointment order>",
+  "order_date": "2026-01-15",
+  "valid_until": "2029-01-14"
+}
+```
+
+`appointing_authority` is `COURT`, `DESIGNATED_AUTHORITY` or `LOCAL_LEVEL_COMMITTEE`. `valid_until` is optional.
+
+3. Send the returned `verification_log_id` with each `record_consent` the guardian gives. A "yes" without it is refused with `403`. A "no" is always taken. Ask the guardian again for anything the person agreed to before, since only the guardian's consent counts.
+4. When an order is revoked or replaced, the DPO ends the guardianship on the Principals screen, with a reason. A passed `valid_until` ends it too.
+
+After it ends, `validate_consent` answers `GUARDIANSHIP_ENDED` for consent the guardian gave. Ask the person again. Their own consent counts from then on. Confirm this with counsel where capacity is in doubt.
+
+Do not send the type of disability or any medical detail, in any field. The CMS does not need it.
+
+Use `validate_consent` before you process. `get_active_consent` returns the record as it was given, with `guardianship_status`.
+
+The website widget cannot check a guardian. It refuses new consent for such a person and still takes withdrawals.
+
+A script that runs these calls is in [examples/integration/guardian-consent](../../examples/integration/guardian-consent/).
 
 ## 3. What the CMS stores
 

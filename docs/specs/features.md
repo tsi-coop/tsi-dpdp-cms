@@ -77,7 +77,8 @@ For: fiduciary applications, which record it; the DPO and Auditor, who review it
 - A minor's consent is not valid until the guardian is verified.
 - The guardian's proof is kept only in the verification row, where it can be erased. The audit entry points to that row and does not copy the proof.
 - Purposes marked `child_restricted` (tracking, behavioural monitoring or targeted advertising, s.9(3)): a child's "yes" is refused and audited, checks answer `RESTRICTED_FOR_CHILD`, and the RoPA marks them "Not for children".
-- The Minor Consent Audit shows each record as OK, missing a reference, or mismatched, and can be exported.
+- The Guardian Consent Audit shows each record as OK, missing a reference, or mismatched, and can be exported.
+- A lawful guardian of a person with a disability is recorded apart from age, with the appointing authority and order (s.9(1), r.11). Only the guardian's consent counts while it lasts. The DPO can end it, and the guardian's consent then stops counting.
 
 ## Data Principal rights and grievances
 
@@ -125,7 +126,7 @@ For: DPO, Auditor and Admin.
 - Append-only consent records: each change adds a record linked to the one it replaces, and is also written to the audit ledger.
 - Evidence certificates with a cryptographic trail and attestation, from the Legal Evidence Center.
 - DPO and Admin dashboards.
-- Background CSV exports: consents, principals, compliance, grievances, audit, parental consent, minor guardian audit, notification log, admin logs and RoPA.
+- Background CSV exports: consents, principals, compliance, grievances, audit, guardian verifications, guardian consent audit, notification log, admin logs and RoPA.
 
 ## Integration and notifications
 

@@ -22,7 +22,7 @@ public final class AppActivation {
 
     public static final String NOT_ACTIVATED = "NOT_ACTIVATED", ACTIVE = "ACTIVE", DEACTIVATED = "DEACTIVATED";
 
-    private static final Set<String> NEW_CONSENT = Set.of("record_consent", "record_parent_consent", "link_user");
+    private static final Set<String> NEW_CONSENT = Set.of("record_consent", "record_parent_consent", "record_guardian_consent", "link_user");
 
     private AppActivation() { }
 
