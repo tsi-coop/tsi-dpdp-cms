@@ -276,6 +276,7 @@
                 <p><strong>Type:</strong> <span id="detail-type"></span></p>
                 <p><strong>Channel:</strong> <span id="detail-channel"></span></p>
                 <p><strong>Submitted By:</strong> <span id="detail-user-id"></span></p>
+                <p id="detail-guardian-row" class="hidden"><strong>Raised by parent or guardian:</strong> <span id="detail-guardian"></span></p>
                 <p><strong>Submitted On:</strong> <span id="detail-date"></span></p>
             </div>
             <div class="space-y-1">
@@ -656,6 +657,9 @@
         document.getElementById('detail-type').textContent = (grievance.type || '').replace(/_/g, ' ');
         document.getElementById('detail-channel').textContent = channelLabel(grievance.channel);
         document.getElementById('detail-user-id').textContent = grievance.user_id;
+        const actedBy = grievance.raised_by_guardian;
+        document.getElementById('detail-guardian-row').classList.toggle('hidden', !actedBy);
+        document.getElementById('detail-guardian').textContent = actedBy ? actedBy.guardian_principal_id : '';
         document.getElementById('detail-date').textContent = new Date(grievance.submission_timestamp).toLocaleString();
         document.getElementById('detail-status').innerHTML = createStatusBadge(grievance.status);
         document.getElementById('detail-deadline').textContent = new Date(grievance.due_date).toLocaleDateString();

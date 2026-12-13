@@ -25,8 +25,6 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Children's data | Which parent or guardian acted is recorded for consent only, not for a withdrawal, erasure, grievance or rights request made for the person. |
-| Children's data | A child who turns 18 stays marked as a child. Nothing clears the mark. |
 | Erasure and retention | `consent_records` is append-only by the CMS's code, not by a database rule. The CMS now never changes or deletes them, so the rule can refuse every update and delete. |
 | Breach management | Nature, location, likely impact, mitigation and the person responsible are not structured fields. |
 | Breach management | Only one Board milestone is recorded. The initial intimation and the detailed report are not recorded separately. |
@@ -36,6 +34,7 @@ None open.
 | Audit and evidence | Consent events reach the audit log about every 2 minutes, not at once. A crash can lose them. |
 | Integration | New alert texts are in English only. |
 | Database account | The application's database account can change tables and switch off triggers. The default Docker setup uses `tsi_admin`, which owns the tables. |
+| Organisation separation | No database row-level security. Organisations in a shared database are kept apart by the application's checks only. |
 | Key rotation | `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting the data. |
 | Assurance | No external penetration test. Several ISMS documents are not written. |
 

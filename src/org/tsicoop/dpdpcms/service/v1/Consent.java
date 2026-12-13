@@ -12,6 +12,7 @@ import org.tsicoop.dpdpcms.util.PrincipalLock;
 import org.tsicoop.dpdpcms.util.PolicyBlock;
 import org.tsicoop.dpdpcms.util.ConsentDates;
 import org.tsicoop.dpdpcms.util.ConsentMerge;
+import org.tsicoop.dpdpcms.util.GuardianActions;
 import org.tsicoop.dpdpcms.util.Guardianship;
 import org.tsicoop.dpdpcms.util.GuardianshipStore;
 import org.tsicoop.dpdpcms.util.ConsentPurposes;
@@ -358,6 +359,24 @@ public class Consent implements Action {
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
                     handleRecordGuardianVerification(input, fiduciaryId, appId, req, res);
                     break;
+                case "mark_adult":
+                    // The CMS holds no date of birth, so your application says when a child turns 18.
+                    if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "A child is marked as an adult by your application, not with a principal's token.", req.getRequestURI());
+                        return;
+                    }
+                    if (fiduciaryId == null || userId == null || userId.isEmpty()) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'fiduciary_id' and 'user_id' are required for 'mark_adult'.", req.getRequestURI());
+                        return;
+                    }
+                    if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    if (!markAdult(fiduciaryId, userId)) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "This person is not recorded as a child.", req.getRequestURI());
+                        return;
+                    }
+                    new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "PRINCIPAL_MARKED_ADULT", "no longer recorded as a child");
+                    OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); }});
+                    break;
                 case "end_guardianship":
                     if (req.getAttribute(InputProcessor.AUTH_TOKEN) == null) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Only console staff can end a guardianship.", req.getRequestURI());
@@ -506,6 +525,7 @@ public class Consent implements Action {
                         return;
                     }
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    if (rejectGuardianReference(input, fiduciaryId, userId, req, res)) return;
                     JSONObject withdrawNote = staffNote(input, userId, fiduciaryId, loginUserId, req, res);
                     if (withdrawNote == REFUSED) return;
 
@@ -513,6 +533,7 @@ public class Consent implements Action {
                             LoginRateLimiter.getClientIp(req), req.getHeader("User-Agent"),
                             CaptureMechanism.of(Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null),
                             null, withdrawNote);
+                    noteGuardian(GuardianActions.WITHDRAWAL, result, input);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, result);
                     break;
 
@@ -526,6 +547,7 @@ public class Consent implements Action {
                         return;
                     }
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    if (rejectGuardianReference(input, fiduciaryId, userId, req, res)) return;
                     if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")) && needsGuardian(fiduciaryId, userId)) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Erasure for this person has to be asked for by a parent or guardian, through the organisation. With your own sign-in you can withdraw consent.", req.getRequestURI());
                         return;
@@ -545,6 +567,7 @@ public class Consent implements Action {
                             LoginRateLimiter.getClientIp(req), req.getHeader("User-Agent"),
                             CaptureMechanism.of(Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null),
                             null, erasureNote);
+                    noteGuardian(GuardianActions.ERASURE, result, input);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, result);
                     break;
                 default:
@@ -672,6 +695,17 @@ public class Consent implements Action {
         } finally { pool.cleanup(null, ps, conn); }
     }
 
+    /** The child has turned 18. Consent already given stays until the person changes it. False if not recorded as a child. */
+    private boolean markAdult(UUID fiduciaryId, String userId) throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null; PreparedStatement ps = null;
+        try {
+            conn = pool.getConnection();
+            ps = conn.prepareStatement("UPDATE data_principal SET age_category = 'ADULT' WHERE fiduciary_id = ? AND user_id = ? AND age_category = 'MINOR'");
+            ps.setObject(1, fiduciaryId); ps.setString(2, userId);
+            return ps.executeUpdate() > 0;
+        } finally { pool.cleanup(null, ps, conn); }
+    }
+
     /** True if the log exists, is for this child at this fiduciary and carries a verification time. */
     private boolean hasVerifiedGuardianLog(UUID logId, String userId, UUID fiduciaryId) throws SQLException {
         if (logId == null) return false;
@@ -770,6 +804,25 @@ public class Consent implements Action {
         }else{
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Parental Consent Failed","");
         }
+    }
+
+    /** 400 if a parent's or guardian's verification is named that does not fit this person. */
+    private boolean rejectGuardianReference(JSONObject input, UUID fiduciaryId, String userId, HttpServletRequest req, HttpServletResponse res) throws SQLException {
+        String problem;
+        PoolDB pool = new PoolDB(); Connection conn = pool.getConnection();
+        try {
+            problem = GuardianActions.problem(conn, Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), fiduciaryId, userId,
+                    (String) input.get(GuardianActions.FIELD));
+        } finally { pool.cleanup(null, null, conn); }
+        if (problem != null) OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", problem + ".", req.getRequestURI());
+        return problem != null;
+    }
+
+    private void noteGuardian(String action, JSONObject result, JSONObject input) throws SQLException {
+        if (result == null || !Boolean.TRUE.equals(result.get("success"))) return;
+        PoolDB pool = new PoolDB(); Connection conn = pool.getConnection();
+        try { GuardianActions.record(conn, action, result.get("record_id"), (String) input.get(GuardianActions.FIELD)); }
+        finally { pool.cleanup(null, null, conn); }
     }
 
     private boolean needsGuardian(UUID fiduciaryId, String userId) throws SQLException {

@@ -38,15 +38,18 @@ public final class GuardianshipStore {
 
     /** True if consent for this person has to come from someone else: a child, or a lawful guardian pending or in force. */
     public static boolean needsGuardian(Connection conn, UUID fiduciaryId, String userId) throws SQLException {
+        if (isChild(conn, fiduciaryId, userId)) return true;
+        String status = load(conn, fiduciaryId, userId).status;
+        return Guardianship.PENDING.equals(status) || Guardianship.VERIFIED.equals(status);
+    }
+
+    /** True if the person is recorded as a child at this fiduciary. */
+    public static boolean isChild(Connection conn, UUID fiduciaryId, String userId) throws SQLException {
         try (PreparedStatement p = conn.prepareStatement("SELECT age_category FROM data_principal WHERE fiduciary_id = ? AND user_id = ?")) {
             p.setObject(1, fiduciaryId);
             p.setString(2, userId);
-            try (ResultSet r = p.executeQuery()) {
-                if (r.next() && Constants.AGE_MINOR.equalsIgnoreCase(r.getString(1))) return true;
-            }
+            try (ResultSet r = p.executeQuery()) { return r.next() && Constants.AGE_MINOR.equalsIgnoreCase(r.getString(1)); }
         }
-        String status = load(conn, fiduciaryId, userId).status;
-        return Guardianship.PENDING.equals(status) || Guardianship.VERIFIED.equals(status);
     }
 
     /** The purposes the person's active record for this policy says yes to. */

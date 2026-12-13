@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "mark_adult",
+  "type": "object",
+  "properties": {
+    "_func": { "type": "string" },
+    "fiduciary_id": { "type": "string" },
+    "user_id": { "type": "string" }
+  },
+  "required": ["_func", "user_id"]
+}

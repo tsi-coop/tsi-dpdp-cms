@@ -77,6 +77,15 @@ expect "consent with the guardian's reference is recorded" 201
 validate
 expect "it may be acted on" 200 '.consent_granted == true'
 
+echo "   The guardian also acts for the person: withdrawal"
+withdraw() { call "$(jq -nc --arg u "$PERSON" --arg l "$1" '{_func:"withdraw_consent", user_id:$u, verification_log_id:$l}')"; }
+withdraw "00000000-0000-0000-0000-000000000000"
+expect "an unknown reference is refused" 400
+withdraw "$LOG_ID"
+expect "the withdrawal is recorded as the guardian's" 200
+record "$(jq -nc --arg l "$LOG_ID" '{verification_log_id:$l}')"
+expect "the guardian consents again" 201
+
 if [ ! -t 0 ]; then
   echo "4. Skipped: run in a terminal to try ending the guardianship."
 else

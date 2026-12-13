@@ -246,6 +246,7 @@ paths:
                 - $ref: "#/components/schemas/RecordConsentRequest"
                 - $ref: "#/components/schemas/RecordParentConsentRequest"
                 - $ref: "#/components/schemas/RecordGuardianConsentRequest"
+                - $ref: "#/components/schemas/MarkAdultRequest"
                 - $ref: "#/components/schemas/GetActiveConsentRequest"
                 - $ref: "#/components/schemas/GetConsentRecordDetailsRequest"
                 - $ref: "#/components/schemas/ListConsentHistoryRequest"
@@ -260,6 +261,7 @@ paths:
                   record_consent: "#/components/schemas/RecordConsentRequest"
                   record_parent_consent: "#/components/schemas/RecordParentConsentRequest"
                   record_guardian_consent: "#/components/schemas/RecordGuardianConsentRequest"
+                  mark_adult: "#/components/schemas/MarkAdultRequest"
                   get_active_consent: "#/components/schemas/GetActiveConsentRequest"
                   get_consent_record_details: "#/components/schemas/GetConsentRecordDetailsRequest"
                   list_consent_history: "#/components/schemas/ListConsentHistoryRequest"
@@ -1274,6 +1276,18 @@ components:
         proof_metadata: { type: object }
       required: [_func, principal_id, guardian_principal_id, verification_mechanism, appointing_authority, order_reference, order_date]
 
+    MarkAdultRequest:
+      type: object
+      x-tsi-scope: WRITE
+      description: >-
+        A child has turned 18. Needs an API key: a Principal JWT is refused.
+        The mark as a child is cleared. Consent already given stays until it is
+        changed. `409` if the person is not recorded as a child.
+      properties:
+        _func: { type: string, enum: [mark_adult] }
+        user_id: { type: string }
+      required: [_func, user_id]
+
     RecordParentConsentResponse:
       type: object
       properties:
@@ -1407,6 +1421,10 @@ components:
         the listed purposes are denied; everything else stays granted) -
         omit it for a full withdrawal.
       properties:
+        verification_log_id:
+          type: string
+          format: uuid
+          description: "Optional. The parent's or lawful guardian's verification, when your application acts for them. Must fit the person (400). Not with a Principal JWT."
         _func: { type: string, enum: [withdraw_consent] }
         user_id: { type: string }
         fiduciary_id: { type: string, format: uuid }
@@ -1439,6 +1457,10 @@ components:
         the purpose. Data that must still be kept (s.8(7)) is reported with
         `update_purge_status` `LEGAL_HOLD_APPLIED`, not deleted.
       properties:
+        verification_log_id:
+          type: string
+          format: uuid
+          description: "Optional. The parent's or lawful guardian's verification, when your application acts for them. Must fit the person (400). Not with a Principal JWT."
         _func: { type: string, enum: [erasure_request] }
         user_id: { type: string }
         fiduciary_id: { type: string, format: uuid }
@@ -1516,6 +1538,10 @@ components:
         `language`, shown in the guide's own example, is read nowhere in
         source - a dead field, harmless to send but with no effect.
       properties:
+        verification_log_id:
+          type: string
+          format: uuid
+          description: "Optional. The parent's or lawful guardian's verification, when your application acts for them. Must fit the person (400). Not with a Principal JWT."
         _func: { type: string, enum: [submit_grievance] }
         user_id: { type: string }
         fiduciary_id: { type: string, format: uuid }
@@ -1724,6 +1750,10 @@ components:
       type: object
       x-tsi-scope: WRITE
       properties:
+        verification_log_id:
+          type: string
+          format: uuid
+          description: "Optional. The parent's or lawful guardian's verification, when your application acts for them. Must fit the person (400). Not with a Principal JWT."
         _func: { type: string, enum: [submit_rights_request] }
         user_id: { type: string }
         type: { type: string, enum: [ACCESS, CORRECTION] }

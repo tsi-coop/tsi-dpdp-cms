@@ -7,7 +7,9 @@ Upgrading
 - API request bodies are now parsed strictly. A body with a key given twice, with anything after the JSON object, or that is not a JSON object, gets `400` "The request body is not valid JSON". Before, the last copy of a key won and trailing text was ignored. Check that your integrations send clean JSON.
 - `record_parent_consent` and `link_user` now need an API key. A principal's own token gets `403`, since it could be used to mark another person as a child, or to take or switch off their consent.
 - A child, or a person with a lawful guardian, can no longer give consent or ask for erasure with their own sign-in (rights portal or wallet). Withdrawal still works. Your application acts for the parent or guardian with its API key.
-- Apply `db/40_guardianship.sql` before deploying. On Docker, `scripts/db-migrate.sh 40` does this.
+- Apply `db/40_guardianship.sql` and `db/41_guardian_actions.sql` before deploying.
+- Withdrawals, erasures, grievances and rights requests can record the parent or guardian who acted (optional `verification_log_id`). There is a new Guardian Actions Audit export.
+- When a child turns 18, your application can clear the mark with `mark_adult`. On Docker, `scripts/db-migrate.sh 40` does this.
 
 Changes
 

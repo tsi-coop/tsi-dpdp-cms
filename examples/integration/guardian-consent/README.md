@@ -6,7 +6,7 @@ See the [Parental and Guardian Consent Guide](../../../docs/guides/parental-cons
 
 ## Set up
 
-1. Run a v0.7 instance. An existing database needs `db/40_guardianship.sql`.
+1. Run a v0.7 instance. An existing database needs `db/40_guardianship.sql` and `db/41_guardian_actions.sql`.
 2. In the console, upload `examples/policy/retail/apna_mart_customer_v1.json`, send it for review and publish its RoPA entries. That makes it live.
 3. Create an App, link it to the purpose `purpose_account_loyalty`, activate it and create an API key with read and write access.
 
@@ -27,6 +27,7 @@ It needs `curl` and `jq`. Set `BASE_URL` if the CMS is not at `http://localhost:
 | Appointment checked | `record_guardian_consent` | Returns a `verification_log_id`. |
 | Consent without that reference | `record_consent` | `403` |
 | Guardian consents | `record_consent` with `verification_log_id` | Recorded, and may be acted on. |
+| Guardian withdraws for the person | `withdraw_consent` with `verification_log_id` | Recorded with the guardian. An unknown reference gets `400`. |
 | Guardianship ended by the DPO | `validate_consent` | `GUARDIANSHIP_ENDED`. The person is asked again. |
 
 The order reference and names in the script are made up. The CMS does not check an appointment. Your application does.

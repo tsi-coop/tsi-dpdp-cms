@@ -166,6 +166,9 @@ public class Rights implements Action {
         String id, reference, contact; UUID dpo = null;
         try {
             conn = pool.getConnection();
+            String guardianLog = (String) input.get(org.tsicoop.dpdpcms.util.GuardianActions.FIELD);
+            String guardianProblem = org.tsicoop.dpdpcms.util.GuardianActions.problem(conn, viaPrincipal, fiduciaryId, userId, guardianLog);
+            if (guardianProblem != null) { OutputProcessor.errorResponse(res, 400, "Bad Request", guardianProblem + ".", req.getRequestURI()); return; }
             try (PreparedStatement s = conn.prepareStatement("SELECT nextval('rights_request_reference_seq')"); ResultSet r = s.executeQuery()) {
                 r.next(); reference = RightsRules.referenceNumber(java.time.LocalDate.now().getYear(), r.getLong(1));
             }
@@ -179,6 +182,7 @@ public class Rights implements Action {
                 ins.setString(5, description.trim()); ins.setTimestamp(6, due); ins.setObject(7, dpo); ins.setString(8, channel);
                 try (ResultSet ir = ins.executeQuery()) { ir.next(); id = ir.getString(1); }
             }
+            org.tsicoop.dpdpcms.util.GuardianActions.record(conn, org.tsicoop.dpdpcms.util.GuardianActions.RIGHTS_REQUEST, id, guardianLog);
             contact = org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, fiduciaryId, userId, (String) input.get("language"));
         } finally { pool.cleanup(null, null, conn); }
 
@@ -236,6 +240,8 @@ public class Rights implements Action {
                 p.setObject(1, id);
                 try (ResultSet r = p.executeQuery()) { r.next(); out = toJson(r); }
             }
+            JSONObject actedBy = org.tsicoop.dpdpcms.util.GuardianActions.actedBy(conn, id);
+            if (actedBy != null) out.put("raised_by_guardian", actedBy);
             // The DPO's view carries the data map; the principal's does not.
             if (c.isStaff()) out.put("data_map", buildDataMap(conn, row.fiduciaryId, row.userId));
             out.put("dpo_contact", org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, row.fiduciaryId, row.userId, (String) input.get("language")));

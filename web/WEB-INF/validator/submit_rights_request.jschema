@@ -3,6 +3,9 @@
   "title": "Generated schema for Root",
   "type": "object",
   "properties": {
+    "verification_log_id": {
+      "type": "string"
+    },
     "_func": {
       "type": "string"
     },

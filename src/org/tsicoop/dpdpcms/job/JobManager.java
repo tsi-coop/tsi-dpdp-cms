@@ -517,6 +517,9 @@ public class JobManager implements ServletContextListener {
             case "PARENT_CONSENT":
                 sql = "SELECT id, verified_at, child_principal_id as principal, guardian_principal_id as guardian, verification_mechanism, provider_name, verification_ref_id, proof_metadata, relationship, appointing_authority, order_reference, order_date, valid_until FROM parental_verification_logs WHERE fiduciary_id=? AND verified_at BETWEEN ? AND ?";
                 break;
+            case "GUARDIAN_ACTIONS":
+                sql = org.tsicoop.dpdpcms.util.GuardianActions.REPORT_SQL;
+                break;
             case "MINOR_GUARDIAN_AUDIT":
                 // Non-OK findings first, then newest consents first; period filters on consent time
                 sql = "SELECT * FROM (" + MinorConsentAudit.ROWS_SQL + " AND cr.timestamp BETWEEN ? AND ?) t " +

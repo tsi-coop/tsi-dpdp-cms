@@ -9,6 +9,9 @@
     "user_id": {
       "type": "string"
     },
+    "verification_log_id": {
+      "type": "string"
+    },
     "_func": {
       "type": "string"
     }

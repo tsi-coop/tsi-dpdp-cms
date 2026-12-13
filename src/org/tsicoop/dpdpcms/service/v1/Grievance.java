@@ -197,6 +197,13 @@ public class Grievance implements Action {
         try {
             conn = pool.getConnection();
 
+            String guardianLog = (String) input.get(org.tsicoop.dpdpcms.util.GuardianActions.FIELD);
+            String guardianProblem = org.tsicoop.dpdpcms.util.GuardianActions.problem(conn, viaPrincipal, fiduciaryId, userId, guardianLog);
+            if (guardianProblem != null) {
+                OutputProcessor.errorResponse(res, 400, "Bad Request", guardianProblem + ".", req.getRequestURI());
+                return;
+            }
+
             if (consentRecordId != null) {
                 // The consent record must be this principal's, at this fiduciary.
                 try (PreparedStatement c = conn.prepareStatement("SELECT 1 FROM consent_records WHERE id = ? AND fiduciary_id = ? AND user_id = ?")) {
@@ -242,6 +249,7 @@ public class Grievance implements Action {
             rs = pstmt.executeQuery();
             if (rs.next()) {
                 newGrievanceId = rs.getString(1);
+                org.tsicoop.dpdpcms.util.GuardianActions.record(conn, org.tsicoop.dpdpcms.util.GuardianActions.GRIEVANCE, newGrievanceId, guardianLog);
                 JSONObject out = new JSONObject();
                 out.put("success", true);
                 out.put("grievance_id", newGrievanceId);
@@ -412,6 +420,8 @@ public class Grievance implements Action {
                     g.put("feedback_comment", rs.getString("feedback_comment"));
                     g.put("feedback_at", rs.getTimestamp("feedback_at").toInstant().toString());
                 }
+                JSONObject actedBy = org.tsicoop.dpdpcms.util.GuardianActions.actedBy(conn, id);
+                if (actedBy != null) g.put("raised_by_guardian", actedBy);
                 g.put("files", listAttachmentMetadata(conn, id));
                 g.put("dpo_contact", org.tsicoop.dpdpcms.util.DpoContact.forPrincipal(conn, grievanceFiduciaryId, rs.getString("user_id"), language));
                 try {

@@ -7,6 +7,7 @@ import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.tsicoop.dpdpcms.util.GuardianActions;
 import org.tsicoop.dpdpcms.ces.CESService;
 import org.tsicoop.dpdpcms.framework.*;
 
@@ -189,8 +190,8 @@ class LifecycleSanityDbTest {
         assertEquals("GUARDIAN_VERIFICATION_PENDING", validate(kid, ACCOUNT).get("reason"));
         assertEquals("PENDING", ok(200, consent(body("_func", "get_active_consent", "user_id", kid), APP)).json().get("guardian_verification_status"));
 
-        ok(201, consent(body("_func", "record_parent_consent", "child_principal_id", kid, "guardian_principal_id", mum,
-                "verification_mechanism", "OTP", "provider_name", "x", "verification_ref_id", "r"), APP));
+        String parentLog = (String) ok(201, consent(body("_func", "record_parent_consent", "child_principal_id", kid, "guardian_principal_id", mum,
+                "verification_mechanism", "OTP", "provider_name", "x", "verification_ref_id", "r"), APP)).json().get("verification_log_id");
         assertEquals(Boolean.TRUE, validate(kid, ACCOUNT).get("consent_granted"), "the same consent, once the parent is verified");
         assertEquals("VERIFIED", ok(200, consent(body("_func", "get_active_consent", "user_id", kid), APP)).json().get("guardian_verification_status"));
 
@@ -206,6 +207,47 @@ class LifecycleSanityDbTest {
         assertEquals(Boolean.TRUE, validate(kid, ACCOUNT).get("consent_granted"));
         ok(200, own(kid, "withdraw_consent"));
         assertEquals(Boolean.FALSE, validate(kid, ACCOUNT).get("consent_granted"));
+
+        aParentActsForTheChild(kid, mum, parentLog);
+    }
+
+    private static Call grievance(JSONObject b) { return call((q, r) -> new Grievance().post(q, r), b, APP); }
+    private static Call rights(JSONObject b) { return call((q, r) -> new Rights().post(q, r), b, APP); }
+
+    /** The application may name the parent's verification on a withdrawal, erasure, grievance or rights request. */
+    private void aParentActsForTheChild(String kid, String mum, String parentLog) throws Exception {
+        ok(201, record(kid, choices(ACCOUNT, true)));
+        assertEquals(400, consent(body("_func", "withdraw_consent", "user_id", kid, "verification_log_id", UUID.randomUUID().toString()), APP).status);
+        assertEquals(400, own(kid, "withdraw_consent", "verification_log_id", parentLog).status, "not with their own sign-in");
+        assertEquals(400, consent(body("_func", "withdraw_consent", "user_id", "someone-else", "verification_log_id", parentLog), APP).status);
+        ok(200, consent(body("_func", "withdraw_consent", "user_id", kid, "verification_log_id", parentLog), APP));
+        String g = (String) ok(201, grievance(body("_func", "submit_grievance", "user_id", kid, "fiduciary_id", fid.toString(), "type", "DATA_ACCESS",
+                "subject", "s", "description", "raised by the parent", "verification_log_id", parentLog))).json().get("grievance_id");
+        String r = (String) ok(201, rights(body("_func", "submit_rights_request", "user_id", kid, "type", "ACCESS",
+                "description", "a copy of my child's data", "verification_log_id", parentLog))).json().get("request_id");
+        ok(200, consent(body("_func", "erasure_request", "user_id", kid, "reason", "x", "verification_log_id", parentLog), APP));
+
+        for (Call seen : List.of(grievance(body("_func", "get_grievance", "grievance_id", g, "fiduciary_id", fid.toString())),
+                rights(body("_func", "get_rights_request", "request_id", r, "user_id", kid)))) {
+            assertEquals(mum, ((JSONObject) ok(200, seen).json().get("raised_by_guardian")).get("guardian_principal_id"), seen.out.toString());
+        }
+        java.sql.Timestamp from = java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(3600)), to = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(60));
+        String report = "SELECT action || ' ' || finding || ' ' || COALESCE(guardian, '-') FROM (" + GuardianActions.REPORT_SQL + ") t WHERE principal = ?";
+        List<String> actions = rows(report, fid, from, to, kid);
+        for (String action : List.of("WITHDRAWAL", "ERASURE", "GRIEVANCE", "RIGHTS_REQUEST")) {
+            assertTrue(actions.contains(action + " GUARDIAN_NAMED " + mum), action + " in " + actions);
+        }
+        assertTrue(actions.contains("WITHDRAWAL NO_GUARDIAN_NAMED -"), "the child's own withdrawal is listed too: " + actions);
+
+        // At 18 the application clears the mark. The parent's consent stands until the new adult gives their own.
+        ok(201, record(kid, choices(ACCOUNT, true)));
+        assertEquals(403, own(kid, "mark_adult").status);
+        ok(200, consent(body("_func", "mark_adult", "user_id", kid), APP));
+        assertEquals(409, consent(body("_func", "mark_adult", "user_id", kid), APP).status);
+        assertEquals(Boolean.TRUE, validate(kid, ACCOUNT).get("consent_granted"));
+        ok(201, own(kid, "record_consent", "policy_id", policyId, "data_point_consents", choices(ACCOUNT, false)));
+        ok(201, own(kid, "record_consent", "policy_id", policyId, "data_point_consents", choices(ACCOUNT, true)));
+        assertEquals(Boolean.TRUE, validate(kid, ACCOUNT).get("consent_granted"), "their own yes");
     }
 
     /** Declared, verified, consented by the guardian, carried into a later record, then ended. */

@@ -273,6 +273,7 @@
                 <p><strong>Type:</strong> <span id="detail-type"></span></p>
                 <p><strong>Principal:</strong> <span id="detail-user-id"></span></p>
                 <p><strong>Submitted:</strong> <span id="detail-date"></span> via <span id="detail-channel"></span></p>
+                <p id="detail-guardian-row" class="hidden"><strong>Raised by parent or guardian:</strong> <span id="detail-guardian"></span></p>
             </div>
             <div class="space-y-1">
                 <p><strong>Status:</strong> <span id="detail-status"></span></p>
@@ -454,6 +455,8 @@
         document.getElementById('modal-reference').textContent = q.reference_number;
         document.getElementById('detail-type').textContent = typeLabel(q.type);
         document.getElementById('detail-user-id').textContent = q.user_id;
+        document.getElementById('detail-guardian-row').classList.toggle('hidden', !q.raised_by_guardian);
+        document.getElementById('detail-guardian').textContent = q.raised_by_guardian ? q.raised_by_guardian.guardian_principal_id : '';
         document.getElementById('detail-date').textContent = new Date(q.submission_timestamp).toLocaleString();
         document.getElementById('detail-channel').textContent = (q.channel || '').replace(/_/g, ' ').toLowerCase();
         document.getElementById('detail-status').innerHTML = statusBadge(q.status, q.overdue);

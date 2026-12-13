@@ -168,6 +168,24 @@ This rule does not cover calls with your API key. After a parent is verified, a 
 
 For a child, `get_active_consent` returns `guardian_verification_status` (`PENDING` or `VERIFIED`). Processors should use `validate_consent`, which already refuses a pending one.
 
+## When a parent or guardian acts for the person
+
+You can send the `verification_log_id` with `withdraw_consent`, `erasure_request`, `submit_grievance` and `submit_rights_request`. It is optional. It records which parent or guardian acted.
+
+It must be a verification of that person, and for a lawful guardian the current one. Otherwise the call returns `400`. A principal's own token may not send it.
+
+The DPO sees the guardian on the grievance and rights request screens. The Guardian Actions Audit export (Reports) lists these actions for children and persons with a lawful guardian, with or without a guardian named.
+
+The CMS records what your application says. It cannot tell who was at your screen.
+
+## When a child turns 18
+
+The CMS holds no date of birth. Your application sends `mark_adult` with the `user_id`, using its API key. The restrictions on children then stop, and the person can use their own sign-in like any adult.
+
+The parent's consent stays until it is changed. You can then get a new consent from the new adult, and record it without a `verification_log_id`.
+
+The person leaves the Guardian Consent Audit. The records and the parent's verification are kept.
+
 ## 3. What the CMS stores
 
 - One `parental_verification_logs` row per verification: child, guardian, method, provider, reference, proof, fiduciary and time. Export it from Reports -> Parent Consent Log.

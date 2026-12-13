@@ -76,6 +76,8 @@ For: fiduciary applications, which record it; the DPO and Auditor, who review it
 - Mark a person as a minor, and record the guardian's verification and its reference.
 - A minor's consent is not valid until the guardian is verified.
 - With their own sign-in, a child or a person with a lawful guardian can withdraw consent but not give it or ask for erasure.
+- Withdrawals, erasures, grievances and rights requests can record the parent or guardian who acted, with an audit export.
+- The application can mark a child as an adult at 18.
 - The guardian's proof is kept only in the verification row, where it can be erased. The audit entry points to that row and does not copy the proof.
 - Purposes marked `child_restricted` (tracking, behavioural monitoring or targeted advertising, s.9(3)): a child's "yes" is refused and audited, checks answer `RESTRICTED_FOR_CHILD`, and the RoPA marks them "Not for children".
 - The Guardian Consent Audit shows each record as OK, missing a reference, or mismatched, and can be exported.
