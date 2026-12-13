@@ -65,7 +65,7 @@ The shipped `docker-compose.yml` has placeholder passwords (like `secure_dev_pas
    | `POSTGRES_PASSWD` | A strong password. With a database on a different server, use the password of the database user you create in Step 2. |
    | `APP_DB_PASSWD` | Another strong password, for the account the application connects with (Step 4b). |
    | `JWT_SECRET` | A random value |
-   | `DB_ENCRYPTION_KEY` | A random value. Never change it later: data already encrypted with it becomes unreadable. |
+   | `DB_ENCRYPTION_KEY` | A random value. Do not just edit it later: change it only as in [Changing the secrets](#changing-the-secrets). |
    | `TSI_LOOKUP_SALT` | A random value |
    | `TSI_BOOTSTRAP_TOKEN` | A random value. You use it once, in Step 6. |
    | `TSI_KEYSTORE_PASS` | A strong password (not `changeit`). Used in Step 2. |
@@ -396,7 +396,7 @@ chmod 600 server/.env
 openssl rand -hex 32     # run once per secret, and copy each result
 ```
 
-Open `server/.env` and set real values for `POSTGRES_PASSWD`, `JWT_SECRET`, `DB_ENCRYPTION_KEY` (never change it later: data already encrypted with it becomes unreadable), `TSI_LOOKUP_SALT`, `TSI_BOOTSTRAP_TOKEN`, `TSI_KEYSTORE_PASS` (not `changeit`) and `ALLOWED_ORIGINS`. Set `TSI_DPDP_CMS_ENV=production`. Set `POSTGRES_HOST`: `jdbc:postgresql://localhost:5432` for a database on this server, or `jdbc:postgresql://<db-host>:5432` for one on a different server. Treat files such as `production.env` the same way: never commit real values. Save a copy of the file somewhere safe now. Without `DB_ENCRYPTION_KEY`, your backups cannot be read.
+Open `server/.env` and set real values for `POSTGRES_PASSWD`, `JWT_SECRET`, `DB_ENCRYPTION_KEY` (change it only as in [Changing the secrets](#changing-the-secrets)), `TSI_LOOKUP_SALT`, `TSI_BOOTSTRAP_TOKEN`, `TSI_KEYSTORE_PASS` (not `changeit`) and `ALLOWED_ORIGINS`. Set `TSI_DPDP_CMS_ENV=production`. Set `POSTGRES_HOST`: `jdbc:postgresql://localhost:5432` for a database on this server, or `jdbc:postgresql://<db-host>:5432` for one on a different server. Treat files such as `production.env` the same way: never commit real values. Save a copy of the file somewhere safe now. Without `DB_ENCRYPTION_KEY`, your backups cannot be read.
 
 > Checkpoint: no `<placeholder>` values are left in `server/.env`, and `TSI_DPDP_CMS_ENV=production` is set.
 
@@ -516,6 +516,38 @@ Schedule it nightly with `crontab -e`:
 ```
 
 > Checkpoint: run it once by hand, then actually restore from the result on a spare machine. A backup you have never restored is a guess, not a guarantee.
+
+---
+
+## Changing the secrets
+
+`JWT_SECRET`: set the new value and restart. Everyone signs in again.
+
+`TSI_LOOKUP_SALT`: set the new value and restart. Nothing needs re-encrypting. It only makes one-way hashes, such as of IP addresses on consent records, so hashes from before and after the change no longer match.
+
+`DB_ENCRYPTION_KEY`: stored values are encrypted with it, so they must be re-encrypted. Do not only edit `.env`. The application is stopped while this runs, which is usually a few minutes at most.
+
+1. Make the new key and save it somewhere safe first: `openssl rand -hex 32`
+2. Run the script. It asks for the new key, stops the application, takes a backup and re-encrypts everything in one step. If anything fails, nothing changes.
+
+   *Database in Docker:*
+
+   ```bash
+   ./scripts/rotate-db-key.sh
+   ```
+
+   *Database on a different server:* stop the application and take a backup yourself, then run it as a Postgres superuser. A managed service that gives no superuser may refuse to store the new key, and then nothing changes.
+
+   ```bash
+   PSQL="psql 'host=<db-host> user=<superuser> dbname=<db> sslmode=require'" ./scripts/rotate-db-key.sh
+   ```
+
+3. Set `DB_ENCRYPTION_KEY` in `.env` to the new key.
+4. Recreate the containers with `docker compose up -d` (Binary: restart Jetty). `docker start` keeps the old key.
+
+> Checkpoint: you can sign in to the console. Sign-in uses the key, so it fails if `.env` and the database do not match.
+
+Keep the old key for as long as you keep backups made with it. To restore one, give its key: `DB_ENCRYPTION_KEY=<old key> ./scripts/restore.sh <file> --live`. Then the database and `.env` must both use that key again, or rotate to the new one.
 
 ---
 

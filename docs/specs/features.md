@@ -128,6 +128,7 @@ For: DPO, Auditor and Admin.
 - A daily checkpoint of the ledger, shown to the DPO with a download to keep outside the CMS.
 - A nightly check that active consent records and their audit entries agree.
 - The audit entry for a consent, withdrawal or erasure is saved together with the record, so a crash cannot lose it.
+- The database encryption key can be changed with a script.
 - `scripts/verify-audit-chain.sh` recomputes the chain outside the app, from the raw rows, and can show each step. The restore drill runs it on every backup it checks.
 - Append-only consent records: each change adds a record linked to the one it replaces, and is also written to the audit ledger. The database refuses changes to them, except the few the CMS makes on purpose.
 - Evidence certificates with a cryptographic trail and attestation, from the Legal Evidence Center.

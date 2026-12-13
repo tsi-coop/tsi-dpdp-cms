@@ -7,9 +7,9 @@ import java.util.Set;
 
 /**
  * Refuses missing, placeholder or published development secrets outside local development.
- * Length: JWT_SECRET must be at least 32 characters (it can be changed at any time). DB_ENCRYPTION_KEY and
- * TSI_LOOKUP_SALT cannot be changed without re-encrypting stored data, so an existing short one only produces a
- * warning: refusing to start would leave the operator with no safe way to fix it.
+ * Length: JWT_SECRET must be at least 32 characters (it can be changed at any time). A short DB_ENCRYPTION_KEY or
+ * TSI_LOOKUP_SALT only produces a warning, so an upgrade does not stop a running installation. DB_ENCRYPTION_KEY is
+ * changed with scripts/rotate-db-key.sh.
  */
 public final class SecretGuard {
     private SecretGuard() {}
@@ -47,7 +47,7 @@ public final class SecretGuard {
         for (String name : SECRETS) {
             String v = env.get(name);
             if (v != null && !v.isBlank() && v.length() < MIN_LENGTH && !LENGTH_IS_FATAL.contains(name)) {
-                out.add(name + " is shorter than " + MIN_LENGTH + " characters. It cannot be changed without re-encrypting stored data, so use a longer value for new installations.");
+                out.add(name + " is shorter than " + MIN_LENGTH + " characters. To change it, see Changing the secrets in the production deployment guide.");
             }
         }
         return out;

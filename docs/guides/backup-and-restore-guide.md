@@ -148,6 +148,8 @@ The database backup alone is not enough to rebuild the system:
 - `DB_ENCRYPTION_KEY`, in your `.env`. Personal data is encrypted with it. Without it, a restored database cannot be read.
 - The signing keystore. Certificates signed with it can only be checked with the same key.
 
+If you change `DB_ENCRYPTION_KEY` (see the [Production Deployment Guide](production-deployment-guide.md#changing-the-secrets)), keep the old key too. Backups made before the change need it.
+
 This step puts both into one encrypted file, which is only useful to someone who has your passphrase.
 
 1. Create a passphrase file:
