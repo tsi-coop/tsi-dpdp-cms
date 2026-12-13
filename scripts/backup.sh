@@ -69,7 +69,7 @@ docker inspect -f '{{.State.Running}}' "$DB_CONTAINER" >/dev/null 2>&1 || die "c
 
 log "Dumping database '$POSTGRES_DB' from '$DB_CONTAINER'..."
 # Write to a temp name first so a failed dump never leaves a truncated file that looks valid.
-docker exec "$DB_CONTAINER" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists \
+docker exec "$DB_CONTAINER" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-privileges \
   | gzip > "$LOCAL_BACKUP_DIR/$DUMP_FILE.part"
 gzip -t "$LOCAL_BACKUP_DIR/$DUMP_FILE.part"
 mv "$LOCAL_BACKUP_DIR/$DUMP_FILE.part" "$LOCAL_BACKUP_DIR/$DUMP_FILE"

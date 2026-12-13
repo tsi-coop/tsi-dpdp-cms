@@ -142,6 +142,13 @@ if [ "$MODE" = "--live" ]; then
   apply_enc_key "$DB_CONTAINER" "$POSTGRES_DB" "$POSTGRES_USER"
   run_checks "$DB_CONTAINER" "$POSTGRES_DB" "$POSTGRES_USER"
 
+  # A restore drops the application account's rights (see app-account.sql): grant them again if the account exists.
+  APP_DB_USER="${APP_DB_USER:-tsi_app}"
+  if [ "$(db_psql -tAc "SELECT 1 FROM pg_roles WHERE rolname = '$APP_DB_USER'")" = "1" ]; then
+    log "Granting '$APP_DB_USER' its rights again..."
+    db_psql -q -v app_user="$APP_DB_USER" -v owner="$POSTGRES_USER" < "$SCRIPT_DIR/app-account.sql" >/dev/null
+  fi
+
   if [ -n "$UPLOADS_FILE" ]; then
     docker volume inspect "$EXPORTS_VOLUME" >/dev/null 2>&1 || die "volume '$EXPORTS_VOLUME' does not exist."
     RTS="$(date +%Y%m%d_%H%M%S)"

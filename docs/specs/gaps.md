@@ -25,7 +25,6 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Database account | The application's database account can change tables and switch off triggers. The default Docker setup uses `tsi_admin`, which owns the tables. |
 | Organisation separation | No database row-level security. Organisations in a shared database are kept apart by the application's checks only. |
 | Key rotation | `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting the data. |
 | Assurance | No external penetration test. Several ISMS documents are not written. |

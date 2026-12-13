@@ -63,6 +63,7 @@ The shipped `docker-compose.yml` has placeholder passwords (like `secure_dev_pas
    | Setting | What to put |
    |---|---|
    | `POSTGRES_PASSWD` | A strong password. With a database on a different server, use the password of the database user you create in Step 2. |
+   | `APP_DB_PASSWD` | Another strong password, for the account the application connects with (Step 4b). |
    | `JWT_SECRET` | A random value |
    | `DB_ENCRYPTION_KEY` | A random value. Never change it later: data already encrypted with it becomes unreadable. |
    | `TSI_LOOKUP_SALT` | A random value |
@@ -148,10 +149,11 @@ Prepare the database server
   ```
 
   The last line stores the encryption key as a database setting. It is what `db/03z_enc_key.sh` does for the database in Docker. It must be run by a Postgres admin: the database owner is refused (`permission denied to set parameter "app.enc_key"`). Use the exact `DB_ENCRYPTION_KEY` value from your `.env`, and never change it later.
-- Allow only the application server. In `postgresql.conf` set `listen_addresses` to the server's private address, and in `pg_hba.conf` add one line (the address is the application server's):
+- Allow only the application server. In `postgresql.conf` set `listen_addresses` to the server's private address, and in `pg_hba.conf` add these lines (the address is the application server's):
 
   ```
   hostssl  tsi_cms  tsi_admin  10.0.1.15/32  scram-sha-256
+  hostssl  tsi_cms  tsi_app    10.0.1.15/32  scram-sha-256
   ```
 
   Then reload Postgres. On a managed service, do the same with its security group or firewall rule. Keep the server on a private subnet with no public IP, and never open port 5432 to the internet.
@@ -185,6 +187,9 @@ services:
     user: "999:999"            # run the app as the low-privilege 'jetty' user, not root
     volumes:
       - ./keystore:/etc/tsi:ro # the signing keystore from Step 2a
+    environment:
+      POSTGRES_USER: tsi_app   # the restricted account from Step 4b
+      POSTGRES_PASSWD: ${APP_DB_PASSWD:?set APP_DB_PASSWD in .env}
 
   postgres_db:
     volumes:
@@ -206,6 +211,8 @@ services:
       - ./keystore:/etc/tsi:ro # the signing keystore from Step 2a
     environment:
       POSTGRES_HOST: "jdbc:postgresql://${DB_HOST}:5432"   # DB_HOST from your .env; change the port if yours differs
+      POSTGRES_USER: tsi_app   # the restricted account from Step 4b
+      POSTGRES_PASSWD: ${APP_DB_PASSWD:?set APP_DB_PASSWD in .env}
     depends_on: !reset []      # do not wait for the bundled database
 
   postgres_db:
@@ -217,6 +224,7 @@ services:
 What each part does:
 
 - `user: "999:999"`: the shipped file runs the app as `root` to work around a file-permission issue. If the app were ever compromised, `root` would give an attacker control of the whole container. This runs it as the unprivileged `jetty` user instead (Step 4 fixes the permission issue properly).
+- `POSTGRES_USER` and `POSTGRES_PASSWD`: the app connects with an account that cannot change tables or triggers. `tsi_admin` in your `.env` stays the owner, used for setup and upgrades.
 - The keystore mount: makes your keystore visible to the app at `/etc/tsi/keystore.p12`, read-only.
 - The Postgres settings (Database in Docker): turn SSL on with your certificate.
 - The database port (Database in Docker): already limited to this machine by `DB_PORT_MAP` in Step 1.
@@ -240,6 +248,34 @@ docker compose run --rm --user root --entrypoint sh jetty_app \
 ```
 
 This also starts the database container, which is fine.
+
+### Step 4b: Give the application its own database account
+
+The application does not need to own the database. This creates `tsi_app`, which reads and writes data but cannot create, change or drop tables or triggers, and cannot alter the audit log.
+
+*Database in Docker:*
+
+```bash
+set -a; source .env; set +a
+docker compose up -d postgres_db
+sleep 20    # on first start the schema is loading
+docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -v app_password="$APP_DB_PASSWD" -v owner="$POSTGRES_USER" < scripts/app-account.sql
+```
+
+*Database on a different server:* run it as a Postgres admin.
+
+```bash
+set -a; source .env; set +a
+psql "host=<db-host> user=<admin> dbname=$POSTGRES_DB sslmode=require" \
+  -v app_password="$APP_DB_PASSWD" -v owner="$POSTGRES_USER" -f scripts/app-account.sql
+```
+
+A managed service may refuse with `permission denied`. Run `GRANT tsi_admin TO <admin>;` once, then run the script again.
+
+> Checkpoint: the script ends without an `ERROR`.
+
+Already running with `tsi_admin`? Do the same: add `APP_DB_PASSWD` to `.env`, add the two `environment` lines from Step 3, run this script, then `docker compose up -d`. Run the script again after you restore a database by hand. `scripts/restore.sh` does it for you.
 
 ### Step 5: Start the system and check it
 
@@ -428,7 +464,19 @@ Put the database on a private subnet with no public IP, reachable only from the 
 - Make sure `POSTGRES_HOST` in `server/.env` points to it (Step 1).
 - On the database server, open port 5432 only to the application server, for example `sudo ufw allow from <app-server-ip> to any port 5432 proto tcp`. On a managed service, use its security group or firewall rule. Never open it to the internet.
 
+Then give the application its own account, as below.
+
 > Checkpoint: from the application server, `psql "host=<db-host> user=<user> dbname=<db> sslmode=require" -c "SHOW ssl;"` prints `on`, and `nc -zv <db-host> 5432` from any other machine fails to connect. A managed Postgres service normally has SSL on already.
+
+### Step 4b: Give the application its own database account
+
+As in [Docker Step 4b](#step-4b-give-the-application-its-own-database-account), run the script as a Postgres admin, after the schema is loaded:
+
+```bash
+psql -h <db-host> -U <admin> -d <db> -v app_password='<a strong password>' -v owner=tsi_admin -f scripts/app-account.sql
+```
+
+Then set `POSTGRES_USER=tsi_app` and `POSTGRES_PASSWD=<that password>` in `server/.env`, and allow `tsi_app` in `pg_hba.conf` as you did for the owner. Use the owner account for upgrades and backups.
 
 ### Step 5: Start, create the admin, and check
 
@@ -446,7 +494,7 @@ set -euo pipefail
 STAMP=$(date +%Y%m%d_%H%M%S)
 OUT=/var/backups/tsi-dpdp-cms; mkdir -p "$OUT"
 
-pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -F c -f "$OUT/db_${STAMP}.dump"
+pg_dump -U tsi_admin -d "$POSTGRES_DB" -F c --no-privileges -f "$OUT/db_${STAMP}.dump"   # the owner account
 tar czf "$OUT/exports_${STAMP}.tar.gz" "$TSI_EXPORT_PATH"
 tar czf "$OUT/secrets_${STAMP}.tar.gz" /path/to/server/.env "$TSI_KEYSTORE_PATH"
 
@@ -493,7 +541,7 @@ Docker
    done
    ```
 
-Binary: back up, deploy the new WAR, then run each script with `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f db/<file>.sql` and restart Jetty.
+Binary: back up, deploy the new WAR, then run each script with `psql -h <host> -U tsi_admin -d <db> -v ON_ERROR_STOP=1 -f db/<file>.sql` (the owner account) and restart Jetty.
 
 ### Upgrading to v0.6.2 (from v0.6.1)
 

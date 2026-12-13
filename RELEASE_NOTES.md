@@ -14,6 +14,7 @@ Upgrading
 - Apply `db/45_audit_outbox.sql` before deploying. Without it, consent cannot be recorded.
 - A crash can no longer lose the audit entry for a consent, withdrawal or erasure.
 - The alerts about rights requests and closed purposes are now in all supported languages. Apply `db/46_alert_translations.sql`.
+- Production can now run the application with a database account that cannot change tables or triggers (production guide, Step 4b). Dev and demo setups are unchanged.
 - A nightly check compares consent records with their audit entries. Apply `db/44_record_checks.sql`.
 - Withdrawal and erasure through the wallet now write audit entries.
 - Erasure through the wallet now clears the CMS's own free text and files, and is recorded even when consent was already withdrawn.
