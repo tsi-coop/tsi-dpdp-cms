@@ -20,3 +20,6 @@ __pycache__/
 /backup/backup.env
 /certs/
 /keystore/
+
+# SBOM and vulnerability reports (scripts/sbom.sh)
+/sbom-reports/

@@ -1,4 +1,4 @@
-# Scripts: migration, backup and restore (Docker installs)
+# Scripts: migration, backup, restore and SBOM
 
 | Script | What it does |
 |---|---|
@@ -6,7 +6,8 @@
 | `backup.sh` | Backs up the database, the report files and, if you choose, the secrets. |
 | `restore.sh` | Lists backups, proves that one restores (including the audit chain check below), restores it into the live system, or recovers the secrets. |
 | `verify-audit-chain.sh` | Recomputes the audit ledger's hash chain and says whether it is intact. Read-only. `--show N` walks through the first N rows step by step. `--container <name>` checks another database container. The check itself is `audit-chain-check.sql`. |
-| `db-common.sh` | Used by the others. Not run directly. |
+| `sbom.sh` | Lists what the application and database images contain, and their known vulnerabilities. Changes nothing. See [SBOM and vulnerability report](#sbom-and-vulnerability-report). |
+| `db-common.sh` | Used by `db-migrate.sh`, `backup.sh` and `restore.sh`. Not run directly. |
 
 `db-migrate.sh` and `restore.sh --live` take a safety backup first. It goes to `LOCAL_BACKUP_DIR` as `<database>_before_*.sql.gz`. It holds the database only, and is not encrypted. Keep it private, and delete it when you no longer need it.
 
@@ -16,6 +17,29 @@ To upgrade a source checkout to the personas release:
 ./scripts/db-migrate.sh 29
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build jetty_app
 ```
+
+## SBOM and vulnerability report
+
+Run it from time to time, and before a release, to decide whether to upgrade anything.
+
+```bash
+mvn clean package
+./scripts/sbom.sh                   # this checkout
+./scripts/sbom.sh --pull            # the same, on the newest base and database images
+./scripts/sbom.sh --image <name>    # an image you already have
+```
+
+The reports go to `sbom-reports/<date>/`, which git ignores.
+
+| File | Contents |
+|---|---|
+| `summary.txt` | High and critical findings by package, with the versions that fix them |
+| `app.cdx.json` | CycloneDX SBOM of the application image |
+| `database.cdx.json` | CycloneDX SBOM of the database image |
+
+It needs Docker and internet access. It uses [Trivy](https://github.com/aquasecurity/trivy), pinned by digest in the script. Set `SEVERITY=CRITICAL,HIGH,MEDIUM` to see more.
+
+It does not cover the scripts that pages load from other sites, or the Jetty and Java of an install without Docker.
 
 ## Backup and restore
 
