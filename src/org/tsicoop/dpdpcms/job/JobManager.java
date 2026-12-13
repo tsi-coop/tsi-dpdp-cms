@@ -594,8 +594,12 @@ public class JobManager implements ServletContextListener {
                 }
                 pw.println();
             }
+            // PrintWriter does not throw when a write fails, for example on a full disk.
+            if (pw.checkError()) throw new java.io.IOException("The export file could not be written in full.");
         }catch(Exception e) {
             e.printStackTrace();
+            if (pw != null) { pw.close(); pw = null; outFile.delete(); } // half a file must not pass for the export
+            throw e; // the job is then marked FAILED
         }finally
         {
             pool.cleanup(rs,pstmt,conn);

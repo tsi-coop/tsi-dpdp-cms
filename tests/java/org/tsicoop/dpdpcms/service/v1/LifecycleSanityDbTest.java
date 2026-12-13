@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -172,6 +173,20 @@ class LifecycleSanityDbTest {
 
         aPersonWithALawfulGuardian();
         aChildWithTheirOwnSignIn();
+        theDatabaseRefusesToAlterTheEvidence();
+    }
+
+    /** db/42: what was recorded cannot be altered or removed, even with SQL. */
+    private void theDatabaseRefusesToAlterTheEvidence() throws Exception {
+        String off = scalar("SELECT id::text FROM consent_records WHERE fiduciary_id = ? AND NOT is_active_consent LIMIT 1", fid);
+        for (String tamper : List.of("UPDATE consent_records SET data_point_consents = '[]'::jsonb WHERE id = ?::uuid",
+                "UPDATE consent_records SET user_id = 'another' WHERE id = ?::uuid",
+                "UPDATE consent_records SET timestamp = timestamp - interval '1 day' WHERE id = ?::uuid",
+                "UPDATE consent_records SET is_active_consent = TRUE WHERE id = ?::uuid",
+                "DELETE FROM consent_records WHERE id = ?::uuid")) {
+            java.sql.SQLException e = assertThrows(java.sql.SQLException.class, () -> sql(tamper, off), tamper);
+            assertTrue(e.getMessage().contains("append-only"), e.getMessage());
+        }
     }
 
     private static Consumer<Call> signedInAs(String user) {

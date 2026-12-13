@@ -45,7 +45,7 @@ class RetentionDbTest {
     }
 
     // ---- fixtures ----
-    private static void sql(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); ps.executeUpdate(); } finally { pool.cleanup(null, ps, c); } }
+    private static void sql(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; try { if (q.startsWith("UPDATE consent_records")) { c.setAutoCommit(false); org.tsicoop.dpdpcms.util.ConsentChange.allow(c); } ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); ps.executeUpdate(); if (!c.getAutoCommit()) { c.commit(); c.setAutoCommit(true); } } finally { pool.cleanup(null, ps, c); } }
     private static String scalar(String q, Object... p) throws Exception { PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null; ResultSet rs = null; try { ps = c.prepareStatement(q); for (int i = 0; i < p.length; i++) ps.setObject(i + 1, p[i]); rs = ps.executeQuery(); return rs.next() ? rs.getString(1) : null; } finally { pool.cleanup(rs, ps, c); } }
     private static UUID fiduciary() throws Exception { UUID id = UUID.randomUUID(); sql("INSERT INTO fiduciaries (id, name, primary_domain) VALUES (?, ?, ?)", id, "f" + id.toString().substring(0, 8), id.toString().substring(0, 8) + ".test"); return id; }
     private static UUID apiKey(UUID f) throws Exception { UUID a = UUID.randomUUID(), k = UUID.randomUUID(); sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", a, f, "App " + a.toString().substring(0, 6)); sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", k, new PasswordHasher().hashPassword(SECRET), f, a); return k; }
@@ -377,7 +377,7 @@ class RetentionDbTest {
     private static Instant at(JSONObject e, String key) { return Instant.parse((String) e.get(key)); }
     private static void runScript() throws Exception {
         PoolDB pool = new PoolDB(); Connection c = pool.getConnection();
-        try (java.sql.Statement s = c.createStatement()) { s.execute(Files.readString(Paths.get("db/30_retention_dates.sql"))); } // not prepared: the script uses the jsonb ? operator
+        try (java.sql.Statement s = c.createStatement()) { s.execute("SET tsi.consent_change = 'on'"); s.execute(Files.readString(Paths.get("db/30_retention_dates.sql"))); s.execute("RESET tsi.consent_change"); } // not prepared: the script uses the jsonb ? operator
         finally { pool.cleanup(null, null, c); }
     }
     @SuppressWarnings("unchecked")

@@ -489,6 +489,7 @@ public class CESService {
                 }
             }
             if (!corrected.isEmpty()) {
+                org.tsicoop.dpdpcms.util.ConsentChange.allow(conn);
                 try (PreparedStatement u = conn.prepareStatement("UPDATE consent_records SET data_point_consents = ?::jsonb, last_updated_at = NOW() WHERE id = ?::uuid")) {
                     u.setString(1, entries.toJSONString());
                     u.setString(2, recordId);

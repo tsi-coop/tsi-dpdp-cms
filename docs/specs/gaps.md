@@ -25,7 +25,6 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Erasure and retention | `consent_records` is append-only by the CMS's code, not by a database rule. The CMS now never changes or deletes them, so the rule can refuse every update and delete. |
 | Breach management | Nature, location, likely impact, mitigation and the person responsible are not structured fields. |
 | Breach management | Only one Board milestone is recorded. The initial intimation and the detailed report are not recorded separately. |
 | Breach management | No breach response runbook. |

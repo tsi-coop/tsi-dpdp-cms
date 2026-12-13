@@ -131,6 +131,7 @@ public final class VisitorRetention {
                 p.setString(2, userId);
                 p.executeUpdate();
             }
+            ConsentChange.allow(conn);
             for (String sql : ALSO) {
                 try (PreparedStatement p = conn.prepareStatement(sql)) {
                     p.setObject(1, s.fiduciaryId);

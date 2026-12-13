@@ -126,7 +126,7 @@ For: DPO, Auditor and Admin.
 - A security alert when failed logins pass a threshold in 15 minutes: an audit entry, a log line and a banner on the admin dashboard.
 - An append-only, hash-chained audit ledger. Search it, and verify the chain on demand; a daily job also verifies it.
 - `scripts/verify-audit-chain.sh` recomputes the chain outside the app, from the raw rows, and can show each step. The restore drill runs it on every backup it checks.
-- Append-only consent records: each change adds a record linked to the one it replaces, and is also written to the audit ledger.
+- Append-only consent records: each change adds a record linked to the one it replaces, and is also written to the audit ledger. The database refuses changes to them, except the few the CMS makes on purpose.
 - Evidence certificates with a cryptographic trail and attestation, from the Legal Evidence Center.
 - DPO and Admin dashboards.
 - Background CSV exports: consents, principals, compliance, grievances, audit, guardian verifications, guardian consent audit, notification log, admin logs and RoPA.

@@ -2126,6 +2126,7 @@ public class Consent implements Action {
             // Scoped to this fiduciary: without it, naming another tenant's principal as the "anonymous" id
             // would re-assign that person's consent records in every fiduciary.
             String updateConsentSql = "UPDATE consent_records SET user_id = ?, last_updated_at = NOW() WHERE user_id = ? AND fiduciary_id = ?";
+            org.tsicoop.dpdpcms.util.ConsentChange.allow(conn);
             pstmtUpdateConsent = conn.prepareStatement(updateConsentSql);
             pstmtUpdateConsent.setString(1, authenticatedUserId);
             pstmtUpdateConsent.setString(2, anonymousUserId);
