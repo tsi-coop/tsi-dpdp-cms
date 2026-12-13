@@ -11,6 +11,14 @@ Upgrading
 - Apply `db/42_consent_records_append_only.sql` after deploying the new version, not before. The database then refuses to change or delete consent records. A manual correction has to start a transaction and run `SET LOCAL tsi.consent_change = 'on';`.
 - Withdrawals, erasures, grievances and rights requests can record the parent or guardian who acted (optional `verification_log_id`). There is a new Guardian Actions Audit export.
 - When a child turns 18, your application can clear the mark with `mark_adult`.
+- Apply `db/45_audit_outbox.sql` before deploying. Without it, consent cannot be recorded.
+- A crash can no longer lose the audit entry for a consent, withdrawal or erasure.
+- The alerts about rights requests and closed purposes are now in all supported languages. Apply `db/46_alert_translations.sql`.
+- A nightly check compares consent records with their audit entries. Apply `db/44_record_checks.sql`.
+- Withdrawal and erasure through the wallet now write audit entries.
+- Erasure through the wallet now clears the CMS's own free text and files, and is recorded even when consent was already withdrawn.
+- The audit entry for a withdrawal or erasure is now an object with `consent_record_id` and `consents`, not a list.
+- The Audit screen has a Daily checkpoints page. Apply `db/43_audit_checkpoints.sql`.
 - An export that cannot be written is now shown as failed, not completed. On Docker, `scripts/db-migrate.sh 40` does this.
 
 Changes

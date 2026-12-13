@@ -49,6 +49,8 @@ public final class AccessMap {
         m.put("audit.get_audit_chain_status", "audit:read");
         m.put("audit.get_audit_log", "audit:read");
         m.put("audit.list_audit_logs", "audit:read");
+        m.put("audit.list_audit_checkpoints", "audit:read");
+        m.put("audit.get_record_checks", "audit:read");
         m.put("audit.log_event", "audit:manage");
         m.put("audit.verify_audit_chain", "audit:read");
         m.put("breach.download_breach_report", "breaches:read");

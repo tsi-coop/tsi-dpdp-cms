@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSI DPDP CMS - Consent Record Checks</title>
+    <!-- Load Tailwind CSS -->
+    <style>
+        :root {
+            --tsi-primary: #006A67;
+            --tsi-accent: #008D8A;
+            --background: #f4fbf9;
+            --card-bg: #FFFFFF;
+            --radius: 0.5rem;
+        }
+
+        body {
+            background-color: var(--background);
+            font-family: ui-sans-serif, system-ui, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+        }
+
+        .primary-bg { background-color: var(--tsi-primary); }
+        .primary-text { color: var(--tsi-primary); }
+
+        /* Sidebar Styling */
+        .sidebar {
+            width: 250px;
+            background-color: #f8fafc;
+            box-shadow: 2px 0 5px rgba(0, 0, 0, 0.05);
+            padding-top: 20px;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            z-index: 50;
+            transition: transform 0.3s ease-in-out;
+            transform: translateX(-250px);
+        }
+
+        .sidebar.open { transform: translateX(0); }
+
+        .nav-divider { height: 1px; background-color: #e2e8f0; margin: 10px 12px; }
+        .nav-divider:last-child, .nav-divider + .nav-divider { display: none; }
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 10px 20px;
+            margin: 5px 0;
+            border-radius: 6px;
+            color: #4a5568;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background-color: #e5f5f4;
+            color: var(--tsi-primary);
+            font-weight: 600;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: var(--radius);
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            border: 1px solid #e2e8f0;
+        }
+
+        .table-header {
+            background-color: #f1f5f9;
+            font-weight: 600;
+            color: #4a5568;
+            text-align: left;
+        }
+
+        /* Actor Tags */
+        .actor-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.15rem 0.6rem;
+            border-radius: 9999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .tag-app { background-color: #e0f2fe; color: #0369a1; }
+        .tag-system { background-color: #f1f5f9; color: #475569; }
+        .tag-user { background-color: #f0fdf4; color: #166534; }
+
+        /* Mobile Layout */
+        .mobile-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 20px;
+            background-color: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+        }
+
+        @media (min-width: 1024px) {
+            .sidebar { transform: translateX(0); }
+            .mobile-header { display: none; }
+            body { padding-left: 250px; }
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: var(--radius);
+            max-width: 700px;
+            width: 95%;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            position: relative;
+        }
+    </style>
+    <link rel="stylesheet" href="../../vendor/tailwind.css">
+</head>
+
+<body class="flex lg:p-0">
+
+<!-- Mobile Header -->
+<div class="mobile-header lg:hidden">
+    <button id="menu-toggle" class="p-2 rounded-md hover:bg-gray-100 primary-text">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6"><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+    </button>
+    <span class="text-xl font-bold primary-text">Audit Explorer</span>
+</div>
+
+<!-- Sidebar Navigation -->
+<div id="sidebar" class="sidebar lg:relative flex flex-col justify-between">
+    <div>
+        <div class="px-5 pb-6 border-b border-gray-200 lg:block hidden">
+            <span class="text-xl font-bold primary-text">TSI DPDP CMS</span>
+        </div>
+        <nav class="flex flex-col space-y-1 mt-4 px-3">
+            <a href="dashboard.html" class="nav-link">Dashboard</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="policies.html" class="nav-link">Policies</a>
+            <a href="ropa.html" class="nav-link">ROPA</a>
+            <a href="apps.html" class="nav-link">Apps</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="principals.html" class="nav-link">Principals</a>
+            <a href="compliance.html" class="nav-link">Compliance</a>
+            <a href="grievances.html" class="nav-link">Grievances</a>
+            <a href="rights-requests.html" class="nav-link">Rights</a>
+            <a href="breach.html" class="nav-link">Breach</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="audit.html" class="nav-link active">Audit</a>
+            <a href="legal.html" class="nav-link">Legal</a>
+            <a href="reports.html" class="nav-link">Reports</a>
+            <div class="nav-divider" role="separator"></div>
+            <a href="team.html" class="nav-link">Team</a>
+            <a href="settings.html" class="nav-link">Settings</a>
+        </nav>
+    </div>
+    <div class="p-3 border-t border-gray-200">
+        <div class="mt-2 text-sm text-gray-500 p-2 rounded-md hover:bg-gray-100 cursor-pointer flex justify-between items-center">
+            <span id="username" class="font-bold text-slate-700">DPO User</span>
+            <a href="#" onclick="handleLogout()"><span class="text-xs font-semibold text-red-500">Logout</span></a>
+        </div>
+    </div>
+</div>
+
+<div id="sidebar-backdrop" class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden hidden"></div>
+
+<!-- Main Content Area -->
+<main class="flex-1 p-4 lg:p-8 overflow-y-auto">
+    <a href="audit.html" class="text-sm font-bold primary-text hover:underline">&larr; Audit log</a>
+    <h1 class="text-2xl font-black text-slate-800 tracking-tight mt-2 mb-4">Consent Record Checks</h1>
+
+    <div class="card mb-6 text-sm text-gray-600 max-w-3xl space-y-3">
+        <p><strong>What this is.</strong> A consent record says what a person chose. The audit log should say the same. Each night the CMS compares the two for every active record.</p>
+        <p><strong>Matches</strong>: the record and the log agree.</p>
+        <p><strong>Differs</strong>: the choices in the record are not the ones in the log. Do not change anything. Tell your administrator and ask the person to confirm their choices.</p>
+        <p><strong>No entry</strong>: the log has nothing for this record. It usually means the record was added directly in the database. Tell your administrator.</p>
+        <p><strong>Not checked</strong>: the record was made before checking began, so the log does not say which record it was for.</p>
+        <p class="text-gray-400">This catches mistakes and careless changes. Someone with access to the database could change both.</p>
+    </div>
+
+    <div class="card">
+        <p id="checked-at" class="text-sm text-gray-500 mb-3">Loading...</p>
+        <div id="counts" class="flex flex-wrap gap-6 mb-4 text-sm"></div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead><tr class="text-left text-gray-500 border-b"><th class="py-2 pr-4">Finding</th><th class="py-2 pr-4">Principal</th><th class="py-2 pr-4">Recorded on</th><th class="py-2">Record</th></tr></thead>
+                <tbody id="problems-body"></tbody>
+            </table>
+        </div>
+    </div>
+</main>
+
+<script>
+    function esc(s) {
+        if (s == null) return '';
+        return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#x27;');
+    }
+    const AUTH_TOKEN = localStorage.getItem('authToken');
+    if (localStorage.getItem('role') === 'OPERATOR') {
+        document.querySelectorAll('a[href="policies.html"], a[href="apps.html"], a[href="settings.html"], a[href="team.html"]').forEach(el => el.remove());
+    }
+    document.getElementById('username').textContent = localStorage.getItem('username') || 'DPO User';
+
+    function toggleMenu() {
+        document.getElementById('sidebar').classList.toggle('open');
+        document.getElementById('sidebar-backdrop').classList.toggle('hidden');
+    }
+    document.getElementById('menu-toggle').addEventListener('click', toggleMenu);
+    document.getElementById('sidebar-backdrop').addEventListener('click', toggleMenu);
+
+
+    const checkedAt = document.getElementById('checked-at'), counts = document.getElementById('counts'), tbody = document.getElementById('problems-body');
+    const row = text => `<tr><td colspan="4" class="py-6 text-center text-gray-500">${esc(text)}</td></tr>`;
+
+    async function load() {
+        try {
+            const response = await fetch('/api/v1/admin/audit', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+                body: JSON.stringify({ "_func": "get_record_checks", "fiduciary_id": localStorage.getItem('fiduciary_id') })
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.message || response.status);
+            if (!data.checked_at) { checkedAt.textContent = 'Not checked yet. The first check runs within a few minutes of the server starting, then nightly.'; return; }
+            checkedAt.textContent = 'Last checked ' + new Date(data.checked_at).toLocaleString() + '. Records made in the 15 minutes before that wait for the next check.';
+            counts.innerHTML = [['Matches', data.matched, 'text-green-700'], ['Differs', data.differs, data.differs ? 'text-red-700' : ''], ['No entry', data.no_entry, data.no_entry ? 'text-red-700' : ''], ['Not checked', data.not_checked, 'text-gray-500']]
+                .map(c => `<div class="${c[2]}"><span class="text-2xl font-black">${esc(c[1])}</span> ${esc(c[0])}</div>`).join('');
+            const total = data.differs + data.no_entry;
+            tbody.innerHTML = total === 0 ? row('No problems found.') : data.problems.map(p => `<tr class="border-b">
+                <td class="py-2 pr-4 font-bold text-red-700">${p.finding === 'DIFFERS' ? 'Differs' : 'No entry'}</td>
+                <td class="py-2 pr-4">${esc(p.user_id)}</td>
+                <td class="py-2 pr-4 whitespace-nowrap">${esc(new Date(p.at).toLocaleString())}</td>
+                <td class="py-2 font-mono text-xs">${esc(p.record)}</td>
+            </tr>`).join('') + (total > data.problems.length ? row('Showing the newest ' + data.problems.length + ' of ' + total + '.') : '');
+        } catch (e) {
+            checkedAt.textContent = 'Could not load the record checks: ' + e.message;
+        }
+    }
+
+    load();
+    window.handleLogout = () => { localStorage.clear(); window.location.href = "../index.html"; };
+</script>
+<script src="auditor.js"></script>
+</body>
+</html>

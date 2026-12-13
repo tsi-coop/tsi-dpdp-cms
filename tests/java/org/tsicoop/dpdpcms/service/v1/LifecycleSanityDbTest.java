@@ -7,6 +7,7 @@ import org.json.simple.JSONObject;
 import org.json.simple.parser.JSONParser;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.tsicoop.dpdpcms.util.RecordCheck;
 import org.tsicoop.dpdpcms.util.GuardianActions;
 import org.tsicoop.dpdpcms.ces.CESService;
 import org.tsicoop.dpdpcms.framework.*;
@@ -25,6 +26,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -174,6 +176,9 @@ class LifecycleSanityDbTest {
         aPersonWithALawfulGuardian();
         aChildWithTheirOwnSignIn();
         theDatabaseRefusesToAlterTheEvidence();
+        theDayIsNotedAndARebuiltLogWouldShow();
+        everyRecordAgreesWithItsAuditEntry();
+        aConsentsAuditEntryIsSavedWithIt();
     }
 
     /** db/42: what was recorded cannot be altered or removed, even with SQL. */
@@ -187,6 +192,82 @@ class LifecycleSanityDbTest {
             java.sql.SQLException e = assertThrows(java.sql.SQLException.class, () -> sql(tamper, off), tamper);
             assertTrue(e.getMessage().contains("append-only"), e.getMessage());
         }
+    }
+
+    /** db/43: the day's checkpoint matches the log; one whose hash the log no longer holds says so. */
+    private void theDayIsNotedAndARebuiltLogWouldShow() throws Exception {
+        Audit audit = new Audit();
+        audit.logEvents();
+        audit.saveCheckpoint();
+        audit.saveCheckpoint();
+        assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_checkpoints WHERE day = ?", java.time.LocalDate.now()));
+        sql("INSERT INTO audit_checkpoints (day, last_seq, log_hash) VALUES ('2000-01-01', (SELECT MIN(seq) FROM audit_logs), 'noted before a rewrite') ON CONFLICT DO NOTHING");
+        JSONArray listed = ok(200, call((q, r) -> new Audit().post(q, r), body("_func", "list_audit_checkpoints"), DPO)).array();
+        Map<String, Object> matches = new HashMap<>();
+        for (Object o : listed) matches.put((String) ((JSONObject) o).get("day"), ((JSONObject) o).get("matches"));
+        assertEquals(Boolean.TRUE, matches.get(java.time.LocalDate.now().toString()), listed.toString());
+        assertEquals(Boolean.FALSE, matches.get("2000-01-01"), listed.toString());
+    }
+
+    /** db/45: the entry is in the database as soon as the consent is, then moves to the log once, keeping its time. */
+    private void aConsentsAuditEntryIsSavedWithIt() throws Exception {
+        String user = "outbox-" + UUID.randomUUID().toString().substring(0, 8);
+        new Audit().logEvents();
+        ok(201, record(user, choices(ACCOUNT, true)));
+        ok(200, consent(body("_func", "withdraw_consent", "user_id", user), APP));
+        assertEquals(List.of("CONSENT_GIVEN", "CONSENT_WITHDRAWN"), rows("SELECT audit_action FROM audit_outbox WHERE user_id = ? ORDER BY id", user));
+        String saved = scalar("SELECT to_char(event_time, 'YYYY-MM-DD HH24:MI:SS.MS') FROM audit_outbox WHERE user_id = ? ORDER BY id LIMIT 1", user);
+        new Audit().logEvents();
+        new Audit().logEvents();
+        assertEquals("0", scalar("SELECT COUNT(*)::text FROM audit_outbox WHERE user_id = ?", user));
+        assertEquals(List.of("CONSENT_GIVEN", "CONSENT_WITHDRAWN"), rows("SELECT audit_action FROM audit_logs WHERE user_id = ? ORDER BY seq", user));
+        assertEquals(saved, scalar("SELECT to_char(\"timestamp\", 'YYYY-MM-DD HH24:MI:SS.MS') FROM audit_logs WHERE user_id = ? ORDER BY seq LIMIT 1", user));
+        assertTrue(new Audit().verifyChain().intact());
+    }
+
+    private static JSONObject recordCheck() throws Exception {
+        new Audit().logEvents();
+        RecordCheck.run(java.time.Duration.ZERO);
+        return ok(200, call((q, r) -> new Audit().post(q, r), body("_func", "get_record_checks", "fiduciary_id", fid.toString()), DPO)).json();
+    }
+
+    /** db/44: every record written above, by any route, has its audit entry; a change or addition by SQL is found. */
+    private void everyRecordAgreesWithItsAuditEntry() throws Exception {
+        sql("INSERT INTO record_check_start (since) VALUES ('2000-01-01') ON CONFLICT (id) DO UPDATE SET since = EXCLUDED.since");
+
+        // The wallet's two writes too.
+        String walker = "wallet-" + UUID.randomUUID().toString().substring(0, 8);
+        ok(201, record(walker, choices(ACCOUNT, true, OFFERS, true)));
+        String token = JWTUtil.generateSyncToken(walker, fid.toString());
+        ok(200, call((q, r) -> new Wallet().post(q, r), body("sync_token", token, "command", "REVOKE_PURPOSE", "purpose_id", OFFERS), c -> {}));
+        JSONObject clean = recordCheck();
+        assertEquals(0L, clean.get("no_entry"), clean.toJSONString());
+        assertEquals(0L, clean.get("differs"), clean.toJSONString());
+        assertEquals(3L, clean.get("matched"), "the active records of the child, the ward and the wallet user: " + clean.toJSONString());
+        // Wallet erasure, after everything was already withdrawn: still recorded, and the CMS's own free text is cleared.
+        String complaint = (String) ok(201, grievance(body("_func", "submit_grievance", "user_id", walker, "fiduciary_id", fid.toString(), "type", "DATA_ACCESS",
+                "subject", "s", "description", "my address is wrong"))).json().get("grievance_id");
+        sql("UPDATE grievances SET status = 'RESOLVED' WHERE id = ?::uuid", complaint);
+        ok(200, consent(body("_func", "withdraw_consent", "user_id", walker), APP));
+        ok(200, call((q, r) -> new Wallet().post(q, r), body("sync_token", token, "command", "GLOBAL_ERASURE"), c -> {}));
+        assertNotEquals("my address is wrong", scalar("SELECT description FROM grievances WHERE id = ?::uuid", complaint));
+        new Audit().logEvents();
+        assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE audit_action = 'ERASURE_REQUEST' AND user_id = ?", walker));
+
+        // Someone with the database account changes one record and adds another.
+        String changed = scalar("SELECT id::text FROM consent_records WHERE fiduciary_id = ? AND is_active_consent LIMIT 1", fid);
+        PoolDB pool = new PoolDB(); Connection c = pool.getConnection();
+        try (java.sql.Statement s = c.createStatement()) {
+            s.execute("SET tsi.consent_change = 'on'");
+            s.execute("UPDATE consent_records SET data_point_consents = '[]'::jsonb WHERE id = '" + changed + "'");
+            s.execute("INSERT INTO consent_records (user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, data_point_consents) " +
+                    "SELECT 'never-asked', fiduciary_id, policy_id, policy_version, NOW(), jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, data_point_consents " +
+                    "FROM consent_records WHERE id = '" + changed + "'");
+            s.execute("RESET tsi.consent_change");
+        } finally { pool.cleanup(null, null, c); }
+        JSONObject found = recordCheck();
+        assertEquals(1L, found.get("differs"), found.toJSONString());
+        assertEquals(1L, found.get("no_entry"), found.toJSONString());
     }
 
     private static Consumer<Call> signedInAs(String user) {

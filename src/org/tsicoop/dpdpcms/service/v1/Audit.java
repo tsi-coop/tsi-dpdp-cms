@@ -102,6 +102,12 @@ public class Audit implements Action {
                 case "get_audit_chain_status":
                     handleChainStatus(res, req);
                     break;
+                case "get_record_checks":
+                    handleRecordChecks(input, res, req);
+                    break;
+                case "list_audit_checkpoints":
+                    OutputProcessor.send(res, 200, listCheckpoints());
+                    break;
                 default:
                     OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Unknown function: " + func, req.getRequestURI());
                     break;
@@ -180,6 +186,24 @@ public class Audit implements Action {
         flush();
     }
 
+    /**
+     * For consent given, withdrawn and erasure: saves the entry in the same transaction as the record, so both are kept or
+     * neither is. The next flush moves it into the hash chain (db/45).
+     */
+    public void logWithin(Connection conn, String userId, UUID fiduciaryId, String serviceType, UUID serviceId, String auditAction, String contextDetails) throws SQLException {
+        try (PreparedStatement p = conn.prepareStatement("INSERT INTO audit_outbox (fiduciary_id, user_id, service_type, service_id, audit_action, context_details, event_time) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+            p.setObject(1, fiduciaryId);
+            p.setString(2, AuditLimits.userId(userId));
+            p.setString(3, AuditLimits.serviceType(serviceType));
+            p.setObject(4, serviceId, java.sql.Types.OTHER);
+            p.setString(5, AuditLimits.action(auditAction));
+            p.setString(6, AuditLimits.context(contextDetails));
+            p.setObject(7, LocalDateTime.now());
+            p.executeUpdate();
+        }
+    }
+
     /** Periodic flush of buffered events. Never throws; failures stay queued for the next run. */
     public void logEvents() {
         try {
@@ -197,23 +221,26 @@ public class Audit implements Action {
      */
     private void flush() throws SQLException {
         synchronized (FLUSH_LOCK) {
-            if (auditCache.isEmpty()) return;
-
             PoolDB pool = new PoolDB();
             Connection conn = null;
             try {
                 conn = pool.getConnection();
-                while (!auditCache.isEmpty()) {
-                    List<AuditEntry> batch = new ArrayList<>();
-                    AuditEntry entry;
-                    while (batch.size() < 500 && (entry = auditCache.poll()) != null) batch.add(entry);
-                    if (batch.isEmpty()) break;
+                boolean outbox = true; // entries saved with a consent may be waiting, whatever is in memory
+                while (outbox || !auditCache.isEmpty()) {
+                    List<AuditEntry> batch = new ArrayList<>(); // what this round takes from memory
 
                     try {
-                        writeBatch(conn, batch);
+                        if (outbox) {
+                            outbox = writeBatch(conn, batch, true);
+                        } else {
+                            AuditEntry entry;
+                            while (batch.size() < BATCH && (entry = auditCache.poll()) != null) batch.add(entry);
+                            writeBatch(conn, batch, false);
+                        }
                     } catch (SQLException | RuntimeException e) {
                         try { conn.rollback(); } catch (SQLException ignored) { }
                         System.err.println("CRITICAL: Failed to write audit batch: " + e.getMessage());
+                        outbox = false; // the waiting entries stay where they are until the next run
                         // A batch can fail because ONE entry can never be stored. Find it by writing the entries one at a
                         // time: store what can be stored, set aside only the entry the database refuses for its content
                         // (a data or constraint error), and keep for retry anything that failed for another reason
@@ -222,7 +249,7 @@ public class Audit implements Action {
                         SQLException lastTransient = null;
                         for (AuditEntry single : batch) {
                             try {
-                                writeBatch(conn, List.of(single));
+                                writeBatch(conn, new ArrayList<>(List.of(single)), false);
                             } catch (SQLException | RuntimeException one) {
                                 try { conn.rollback(); } catch (SQLException ignored) { }
                                 String state = one instanceof SQLException ? ((SQLException) one).getSQLState() : null;
@@ -250,13 +277,51 @@ public class Audit implements Action {
         }
     }
 
-    private void writeBatch(Connection conn, List<AuditEntry> batch) throws SQLException {
+    private static final int BATCH = 500;
+
+    /**
+     * Writes one batch to the chain in one transaction. With {@code takeOutbox}, it also takes the entries waiting in
+     * audit_outbox, adds buffered ones to {@code batch}, and writes both in the order they happened.
+     *
+     * @return true if more may be waiting in the outbox
+     */
+    private boolean writeBatch(Connection conn, List<AuditEntry> batch, boolean takeOutbox) throws SQLException {
         conn.setAutoCommit(false);
 
         try (PreparedStatement lock = conn.prepareStatement("SELECT pg_advisory_xact_lock(?)")) {
             lock.setLong(1, AuditChain.ADVISORY_LOCK_KEY);
             lock.execute();
         }
+
+        List<AuditEntry> all = new ArrayList<>();
+        List<Long> waiting = new ArrayList<>();
+        boolean more = false;
+        if (takeOutbox) {
+            // Read inside the lock, so no other instance takes the same rows.
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT id, user_id, fiduciary_id, service_type, service_id, audit_action, context_details, event_time " +
+                         "FROM audit_outbox ORDER BY event_time, id LIMIT " + BATCH)) {
+                while (rs.next()) {
+                    waiting.add(rs.getLong(1));
+                    all.add(new AuditEntry(rs.getString(2), (UUID) rs.getObject(3), rs.getString(4), (UUID) rs.getObject(5),
+                            rs.getString(6), rs.getString(7), rs.getObject(8, LocalDateTime.class)));
+                }
+            }
+            // With more still waiting, buffered entries newer than the last one read are left for the next round.
+            boolean full = all.size() == BATCH;
+            LocalDateTime horizon = full ? all.get(all.size() - 1).eventtime : null;
+            AuditEntry next;
+            while (batch.size() < BATCH && (next = auditCache.peek()) != null && !(full && next.eventtime.isAfter(horizon))) batch.add(auditCache.poll());
+            // Likewise the other way round, when the buffer holds more than one batch.
+            if (batch.size() == BATCH && !auditCache.isEmpty()) {
+                LocalDateTime last = batch.get(batch.size() - 1).eventtime;
+                while (!all.isEmpty() && all.get(all.size() - 1).eventtime.isAfter(last)) { all.remove(all.size() - 1); waiting.remove(waiting.size() - 1); full = true; }
+            }
+            more = full;
+        }
+        all.addAll(batch);
+        all.sort(java.util.Comparator.comparing((AuditEntry e) -> e.eventtime));
+        if (all.isEmpty()) { conn.commit(); return false; }
 
         // Chain head, read inside the lock.
         String prevHash = AuditChain.GENESIS;
@@ -272,7 +337,7 @@ public class Audit implements Action {
         String sql = "INSERT INTO audit_logs (id, fiduciary_id, timestamp, user_id, service_type, service_id, audit_action, context_details, prev_log_hash, current_log_hash, hash_version) " +
                 "VALUES (uuid_generate_v4(), ?, ?, ?, ?, ?, ?, ?, ?, ?, " + AuditChain.HASH_VERSION + ")";
         try (PreparedStatement pstmt = conn.prepareStatement(sql)) {
-            for (AuditEntry log : batch) {
+            for (AuditEntry log : all) {
                 // Millisecond precision (what the hash covers) and strictly increasing along the chain.
                 LocalDateTime t = log.eventtime.truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
                 if (lastTime != null && !t.isAfter(lastTime)) t = lastTime.plusNanos(1_000_000);
@@ -296,7 +361,83 @@ public class Audit implements Action {
             }
             pstmt.executeBatch();
         }
+        if (!waiting.isEmpty()) {
+            try (PreparedStatement p = conn.prepareStatement("DELETE FROM audit_outbox WHERE id = ANY (?)")) {
+                p.setArray(1, conn.createArrayOf("bigint", waiting.toArray()));
+                p.executeUpdate();
+            }
+        }
         conn.commit();
+        return more;
+    }
+
+    // --- Daily checkpoints ----------------------------------------------------------------
+
+    /** Notes where the chain stands, once for each day (db/43). Does nothing if the day already has one. */
+    public void saveCheckpoint() throws SQLException {
+        PoolDB pool = new PoolDB(); Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            try (PreparedStatement p = conn.prepareStatement("INSERT INTO audit_checkpoints (day, last_seq, log_hash) " +
+                    "SELECT ?, seq, current_log_hash FROM audit_logs WHERE current_log_hash IS NOT NULL ORDER BY seq DESC LIMIT 1 " +
+                    "ON CONFLICT (day) DO NOTHING")) {
+                p.setObject(1, java.time.LocalDate.now());
+                p.executeUpdate();
+            }
+        } finally { pool.cleanup(null, null, conn); }
+    }
+
+    /** Every checkpoint, newest first, with whether the log still holds that hash at that entry number. */
+    @SuppressWarnings("unchecked")
+    private JSONArray listCheckpoints() throws SQLException {
+        JSONArray out = new JSONArray();
+        PoolDB pool = new PoolDB(); Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            try (PreparedStatement p = conn.prepareStatement("SELECT c.day, c.taken_at, c.last_seq, c.log_hash, " +
+                    "COALESCE(a.current_log_hash = c.log_hash, FALSE) AS matches FROM audit_checkpoints c " +
+                    "LEFT JOIN audit_logs a ON a.seq = c.last_seq ORDER BY c.day DESC");
+                 ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    JSONObject row = new JSONObject();
+                    row.put("day", r.getString("day"));
+                    row.put("taken_at", r.getTimestamp("taken_at").toInstant().toString());
+                    row.put("last_entry", r.getLong("last_seq"));
+                    row.put("fingerprint", r.getString("log_hash"));
+                    row.put("matches", r.getBoolean("matches"));
+                    out.add(row);
+                }
+            }
+        } finally { pool.cleanup(null, null, conn); }
+        return out;
+    }
+
+    /** The latest nightly comparison of consent records with their audit entries, for one organisation (db/44). */
+    @SuppressWarnings("unchecked")
+    private void handleRecordChecks(JSONObject input, HttpServletResponse res, HttpServletRequest req) throws Exception {
+        String fiduciary = (String) input.get("fiduciary_id");
+        if (fiduciary == null) { OutputProcessor.errorResponse(res, 400, "Bad Request", "fiduciary_id required.", req.getRequestURI()); return; }
+        UUID fiduciaryId = UUID.fromString(fiduciary);
+        if (rejectIfNotOwnFiduciary(fiduciaryId, req, res)) return;
+        JSONObject out = new JSONObject();
+        PoolDB pool = new PoolDB(); Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            try (PreparedStatement p = conn.prepareStatement("SELECT checked_at, matched, not_checked, no_entry, differs, problems::text FROM record_checks WHERE fiduciary_id = ?")) {
+                p.setObject(1, fiduciaryId);
+                try (ResultSet r = p.executeQuery()) {
+                    if (r.next()) {
+                        out.put("checked_at", r.getTimestamp(1).toInstant().toString());
+                        out.put("matched", (long) r.getInt(2));
+                        out.put("not_checked", (long) r.getInt(3));
+                        out.put("no_entry", (long) r.getInt(4));
+                        out.put("differs", (long) r.getInt(5));
+                        out.put("problems", new org.json.simple.parser.JSONParser().parse(r.getString(6)));
+                    }
+                }
+            }
+        } finally { pool.cleanup(null, null, conn); }
+        OutputProcessor.send(res, 200, out);
     }
 
     // --- Chain verification ---------------------------------------------------------------

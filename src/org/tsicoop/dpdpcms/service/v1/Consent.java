@@ -1330,7 +1330,7 @@ public class Consent implements Action {
      * @return JSONObject indicating success.
      * @throws SQLException
      */
-    private JSONObject withdrawConsent(String userId, UUID fiduciaryId, String scopedPolicyId,
+    JSONObject withdrawConsent(String userId, UUID fiduciaryId, String scopedPolicyId,
                                        String serviceType, UUID serviceId, boolean erasure, JSONArray purposeIds,
                                        String clientIp, String userAgent, String captureMechanism) throws SQLException {
         return withdrawConsent(userId, fiduciaryId, scopedPolicyId, serviceType, serviceId, erasure, purposeIds,
@@ -1376,6 +1376,14 @@ public class Consent implements Action {
             }
             currentConsents = written.entries;
 
+            // The audit entry is saved with the record: both or neither. It names the record, for the nightly record check,
+            // and for console staff keeps their reason, the person's reference and who acted.
+            JSONObject wrapped = staffNote == null ? new JSONObject() : new JSONObject(staffNote);
+            wrapped.put("consent_record_id", written.id.toString());
+            wrapped.put("consents", currentConsents);
+            new Audit().logWithin(conn, userId, fiduciaryId, serviceType, serviceId,
+                    erasure ? Constants.ACTION_ERASURE_REQUEST : Constants.ACTION_CONSENT_WITHDRAWN, wrapped.toJSONString());
+
             // --- 5. Commit Transaction ---
             conn.commit();
 
@@ -1388,6 +1396,7 @@ public class Consent implements Action {
                 result.put("message", "Consent successfully withdrawn and recorded.");
             result.put("record_id", finalNewRecordId.toString());
             result.put("action", action);
+            if (staffNote != null) result.put("reference", staffNote.get("reference"));
 
             try {
                 String notifType = notificationType != null ? notificationType : (erasure ? Constants.NOTIF_ERASURE_REQUESTED : Constants.NOTIF_WITHDRAWAL_ACK);
@@ -1407,22 +1416,8 @@ public class Consent implements Action {
             pool.cleanup(null, null, conn);
         }
 
-        // --- log audit event
-        // Done by console staff: the audit entry also keeps their reason, the person's reference and who acted.
-        String auditDetails = currentConsents.toJSONString();
-        if (staffNote != null && currentConsents != null) {
-            JSONObject wrapped = new JSONObject(staffNote);
-            wrapped.put("consents", currentConsents);
-            auditDetails = wrapped.toJSONString();
-            if (result != null && Boolean.TRUE.equals(result.get("success"))) result.put("reference", staffNote.get("reference"));
-        }
-        if(erasure){
-            new Audit().logEventAsync(userId, fiduciaryId, serviceType, serviceId , Constants.ACTION_ERASURE_REQUEST, auditDetails);
-            // The CMS's own copies: free text and files are cleared, the opaque ID stays as proof (see ErasureScrub).
-            if (result != null && Boolean.TRUE.equals(result.get("success"))) org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(fiduciaryId, userId);
-        }else{
-            new Audit().logEventAsync(userId, fiduciaryId, serviceType, serviceId , Constants.ACTION_CONSENT_WITHDRAWN, auditDetails);
-        }
+        // The CMS's own copies: free text and files are cleared, the opaque ID stays as proof (see ErasureScrub).
+        if (erasure && result != null && Boolean.TRUE.equals(result.get("success"))) org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(fiduciaryId, userId);
         return result;
     }
 
@@ -1739,6 +1734,15 @@ public class Consent implements Action {
             output.put("sync_token", JWTUtil.generateSyncToken(userId, fiduciaryId.toString()));
             output.put("message", "Consent recorded successfully.");
 
+            // The audit entry is saved with the record: both or neither.
+            JSONObject auditContext = new JSONObject();
+            auditContext.put("policy_id", policyId);
+            auditContext.put("policy_version", policyVersion);
+            auditContext.put("consent_record_id", written.id.toString());
+            auditContext.put("data_point_consents", dataPointConsents);
+            if (captureMechanism != null) auditContext.put("capture_mechanism", captureMechanism);
+            new Audit().logWithin(conn, userId, fiduciaryId, "APP", appId, "CONSENT_GIVEN", auditContext.toJSONString());
+
             conn.commit(); // Commit transaction
 
             recorded = true;
@@ -1756,13 +1760,6 @@ public class Consent implements Action {
         }
 
         if(recorded){
-            // Audit Log: Log the consent record event
-            JSONObject auditContext = new JSONObject();
-            auditContext.put("policy_id", policyId);
-            auditContext.put("policy_version", policyVersion);
-            auditContext.put("data_point_consents", dataPointConsents);
-            if (captureMechanism != null) auditContext.put("capture_mechanism", captureMechanism);
-            new Audit().logEventAsync(userId, fiduciaryId, "APP", appId , "CONSENT_GIVEN", auditContext.toJSONString());
             try {
                 new CESService().insertNotification("PRINCIPAL", userId, fiduciaryId.toString(), Constants.NOTIF_CONSENT_GIVEN);
             } catch (SQLException e) {

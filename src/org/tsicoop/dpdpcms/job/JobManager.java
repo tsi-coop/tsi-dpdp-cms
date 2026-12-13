@@ -61,6 +61,8 @@ public class JobManager implements ServletContextListener {
     }
 
     private void checkAndExecuteJobs() {
+        saveAuditCheckpoint();
+        runDailyRecordCheck();
         Heartbeat.beat();
         try {
             scheduleNightlyFullRun();
@@ -204,6 +206,39 @@ public class JobManager implements ServletContextListener {
             System.out.println("[JobManager] Nomination sweep: " + r[0] + " expired, " + r[1] + " activated.");
         } catch (Exception e) {
             System.err.println("[JobManager] Nomination sweep failed: " + e.getMessage());
+        }
+    }
+
+    /** Once a day: compares the active consent records with their audit entries, on the audit thread. */
+    private void runDailyRecordCheck() {
+        PoolDB pool = null;
+        Connection conn = null;
+        try {
+            pool = new PoolDB();
+            conn = pool.getConnection();
+            if (!claimDailyRun(conn, "CONSENT_RECORD_CHECK", LocalDate.now())) return;
+        } catch (Exception e) {
+            System.err.println("[JobManager] Record check claim failed: " + e.getMessage());
+            return;
+        } finally {
+            if (pool != null && conn != null) pool.cleanup(null, null, conn);
+        }
+        AUDIT_VERIFIER.execute(() -> {
+            try {
+                new Audit().logEvents();
+                org.tsicoop.dpdpcms.util.RecordCheck.run(org.tsicoop.dpdpcms.util.RecordCheck.GRACE);
+            } catch (Exception e) {
+                System.err.println("[JobManager] Record check failed: " + e.getMessage());
+            }
+        });
+    }
+
+    /** The day's first run notes where the audit chain stands; later runs that day change nothing. */
+    private void saveAuditCheckpoint() {
+        try {
+            new Audit().saveCheckpoint();
+        } catch (Exception e) {
+            System.err.println("[JobManager] Audit checkpoint failed: " + e.getMessage());
         }
     }
 

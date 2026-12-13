@@ -25,13 +25,6 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Breach management | Nature, location, likely impact, mitigation and the person responsible are not structured fields. |
-| Breach management | Only one Board milestone is recorded. The initial intimation and the detailed report are not recorded separately. |
-| Breach management | No breach response runbook. |
-| Audit and evidence | The audit chain's latest hash is not sent outside the database each day, so a rebuilt chain would not be detected. |
-| Audit and evidence | No job compares active consent records with their audit entries. |
-| Audit and evidence | Consent events reach the audit log about every 2 minutes, not at once. A crash can lose them. |
-| Integration | New alert texts are in English only. |
 | Database account | The application's database account can change tables and switch off triggers. The default Docker setup uses `tsi_admin`, which owns the tables. |
 | Organisation separation | No database row-level security. Organisations in a shared database are kept apart by the application's checks only. |
 | Key rotation | `DB_ENCRYPTION_KEY` and `TSI_LOOKUP_SALT` cannot be rotated without re-encrypting the data. |

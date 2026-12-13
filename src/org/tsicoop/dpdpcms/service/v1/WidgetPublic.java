@@ -392,10 +392,10 @@ public final class WidgetPublic {
                 p.setString(4, requestId);
                 p.executeUpdate();
             }
+            audit(conn, c, userId, "CONSENT_WITHDRAWN", taken);
+            audit(conn, c, userId, "CONSENT_GIVEN", given);
             conn.commit();
 
-            audit(c, userId, "CONSENT_WITHDRAWN", taken);
-            audit(c, userId, "CONSENT_GIVEN", given);
             out.put("visitor_token", JWTUtil.generateVisitorToken(userId, appId));
             OutputProcessor.send(res, status, out);
         } finally {
@@ -476,7 +476,7 @@ public final class WidgetPublic {
     }
 
     @SuppressWarnings("unchecked")
-    private static void audit(Context c, String userId, String action, Consent.Written written) {
+    private static void audit(Connection conn, Context c, String userId, String action, Consent.Written written) throws SQLException {
         if (written == null) return;
         JSONObject context = new JSONObject();
         context.put("consent_record_id", written.id.toString());
@@ -484,7 +484,7 @@ public final class WidgetPublic {
         context.put("data_point_consents", written.entries);
         context.put("capture_mechanism", CaptureMechanism.WIDGET_ANONYMOUS);
         context.put("origin", c.origin);
-        new Audit().logEventAsync(userId, c.widget.fiduciaryId, Constants.SERVICE_TYPE_APP, c.widget.appId, action, context.toJSONString());
+        new Audit().logWithin(conn, userId, c.widget.fiduciaryId, Constants.SERVICE_TYPE_APP, c.widget.appId, action, context.toJSONString());
     }
 
     private static String hex(int bytes) {

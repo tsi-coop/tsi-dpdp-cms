@@ -185,19 +185,47 @@ public class DefaultNotificationMessages {
         });
         // --- Access (s.11) and correction (s.12) requests. English only for now: other languages fall back to it. ---
         RAW.put(Constants.NOTIF_RIGHTS_SUBMITTED, new String[]{
-                "We have received your request. Your reference number is in My Rights, where you can follow its progress."
+                "We have received your request. Your reference number is in My Rights, where you can follow its progress.",
+                "हमें आपका अनुरोध प्राप्त हो गया है। आपका संदर्भ नंबर My Rights में है, जहाँ आप इसकी प्रगति देख सकते हैं।",
+                "உங்கள் கோரிக்கையை நாங்கள் பெற்றுள்ளோம். உங்கள் குறிப்பு எண் My Rights பகுதியில் உள்ளது; அங்கு அதன் முன்னேற்றத்தைப் பார்க்கலாம்.",
+                "మీ అభ్యర్థన మాకు అందింది. మీ రిఫరెన్స్ నంబర్ My Rights లో ఉంది, అక్కడ మీరు దాని పురోగతిని చూడవచ్చు.",
+                "আমরা আপনার অনুরোধ পেয়েছি। আপনার রেফারেন্স নম্বর My Rights-এ আছে, যেখানে আপনি এর অগ্রগতি দেখতে পারবেন।",
+                "आम्हाला तुमची विनंती मिळाली आहे. तुमचा संदर्भ क्रमांक My Rights मध्ये आहे, जिथे तुम्ही तिची प्रगती पाहू शकता.",
+                "અમને તમારી વિનંતી મળી છે. તમારો સંદર્ભ નંબર My Rights માં છે, જ્યાં તમે તેની પ્રગતિ જોઈ શકો છો.",
+                "ನಿಮ್ಮ ವಿನಂತಿ ನಮಗೆ ತಲುಪಿದೆ. ನಿಮ್ಮ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ My Rights ನಲ್ಲಿದೆ, ಅಲ್ಲಿ ನೀವು ಅದರ ಪ್ರಗತಿಯನ್ನು ನೋಡಬಹುದು."
         });
         RAW.put(Constants.NOTIF_RIGHTS_ASSIGNED, new String[]{
                 "A request from a data principal has been assigned to you. Open it in the console to review it."
         });
         RAW.put(Constants.NOTIF_RIGHTS_FULFILLED, new String[]{
-                "Your request has been completed. See My Rights for the outcome."
+                "Your request has been completed. See My Rights for the outcome.",
+                "आपका अनुरोध पूरा कर दिया गया है। परिणाम My Rights में देखें।",
+                "உங்கள் கோரிக்கை நிறைவேற்றப்பட்டது. முடிவை My Rights பகுதியில் பார்க்கவும்.",
+                "మీ అభ్యర్థన పూర్తయింది. ఫలితాన్ని My Rights లో చూడండి.",
+                "আপনার অনুরোধ সম্পন্ন হয়েছে। ফলাফল My Rights-এ দেখুন।",
+                "तुमची विनंती पूर्ण करण्यात आली आहे. निकाल My Rights मध्ये पाहा.",
+                "તમારી વિનંતી પૂર્ણ કરવામાં આવી છે. પરિણામ My Rights માં જુઓ.",
+                "ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲಾಗಿದೆ. ಫಲಿತಾಂಶವನ್ನು My Rights ನಲ್ಲಿ ನೋಡಿ."
         });
         RAW.put(Constants.NOTIF_RIGHTS_REJECTED, new String[]{
-                "Your request could not be completed. See My Rights for the reason. You can raise a complaint if you disagree."
+                "Your request could not be completed. See My Rights for the reason. You can raise a complaint if you disagree.",
+                "आपका अनुरोध पूरा नहीं किया जा सका। कारण My Rights में देखें। यदि आप सहमत नहीं हैं, तो आप शिकायत दर्ज कर सकते हैं।",
+                "உங்கள் கோரிக்கையை நிறைவேற்ற இயலவில்லை. காரணத்தை My Rights பகுதியில் பார்க்கவும். நீங்கள் உடன்படவில்லை என்றால் புகார் அளிக்கலாம்.",
+                "మీ అభ్యర్థనను పూర్తి చేయలేకపోయాము. కారణాన్ని My Rights లో చూడండి. మీరు ఏకీభవించకపోతే ఫిర్యాదు చేయవచ్చు.",
+                "আপনার অনুরোধ সম্পন্ন করা যায়নি। কারণ My Rights-এ দেখুন। আপনি একমত না হলে অভিযোগ জানাতে পারেন।",
+                "तुमची विनंती पूर्ण करता आली नाही. कारण My Rights मध्ये पाहा. तुम्ही सहमत नसल्यास तक्रार नोंदवू शकता.",
+                "તમારી વિનંતી પૂર્ણ કરી શકાઈ નથી. કારણ My Rights માં જુઓ. જો તમે સંમત ન હો, તો તમે ફરિયાદ નોંધાવી શકો છો.",
+                "ನಿಮ್ಮ ವಿನಂತಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಕಾರಣವನ್ನು My Rights ನಲ್ಲಿ ನೋಡಿ. ನೀವು ಒಪ್ಪದಿದ್ದರೆ ದೂರು ನೀಡಬಹುದು."
         });
         RAW.put(Constants.NOTIF_PURPOSE_CLOSED, new String[]{
-                "A purpose for which you had given consent has been closed. Your consent for it has ended and your data will be handled according to our retention rules. Your choices are in Manage Consent."
+                "A purpose for which you had given consent has been closed. Your consent for it has ended and your data will be handled according to our retention rules. Your choices are in Manage Consent.",
+                "जिस उद्देश्य के लिए आपने सहमति दी थी, वह बंद कर दिया गया है। उसके लिए आपकी सहमति समाप्त हो गई है और आपका डेटा हमारे डेटा रखने के नियमों के अनुसार संभाला जाएगा। आपके विकल्प Manage Consent में हैं।",
+                "நீங்கள் ஒப்புதல் அளித்த ஒரு நோக்கம் முடிக்கப்பட்டுள்ளது. அதற்கான உங்கள் ஒப்புதல் முடிவுற்றது; உங்கள் தரவு எங்கள் தரவு வைத்திருப்பு விதிகளின்படி கையாளப்படும். உங்கள் தேர்வுகள் Manage Consent பகுதியில் உள்ளன.",
+                "మీరు సమ్మతి ఇచ్చిన ఒక ప్రయోజనం మూసివేయబడింది. దానికి మీ సమ్మతి ముగిసింది, మీ డేటాను మా నిల్వ నియమాల ప్రకారం నిర్వహిస్తాము. మీ ఎంపికలు Manage Consent లో ఉన్నాయి.",
+                "যে উদ্দেশ্যের জন্য আপনি সম্মতি দিয়েছিলেন, সেটি বন্ধ করা হয়েছে। সেটির জন্য আপনার সম্মতি শেষ হয়েছে এবং আপনার ডেটা আমাদের সংরক্ষণ নিয়ম অনুযায়ী পরিচালিত হবে। আপনার পছন্দগুলি Manage Consent-এ আছে।",
+                "ज्या उद्देशासाठी तुम्ही सहमती दिली होती तो बंद करण्यात आला आहे. त्यासाठीची तुमची सहमती संपली आहे आणि तुमचा डेटा आमच्या डेटा साठवणूक नियमांनुसार हाताळला जाईल. तुमचे पर्याय Manage Consent मध्ये आहेत.",
+                "જે હેતુ માટે તમે સંમતિ આપી હતી તે બંધ કરવામાં આવ્યો છે. તેના માટેની તમારી સંમતિ સમાપ્ત થઈ છે અને તમારો ડેટા અમારા ડેટા જાળવણી નિયમો મુજબ સંભાળવામાં આવશે. તમારા વિકલ્પો Manage Consent માં છે.",
+                "ನೀವು ಸಮ್ಮತಿ ನೀಡಿದ್ದ ಒಂದು ಉದ್ದೇಶವನ್ನು ಮುಚ್ಚಲಾಗಿದೆ. ಅದಕ್ಕೆ ನಿಮ್ಮ ಸಮ್ಮತಿ ಕೊನೆಗೊಂಡಿದೆ ಮತ್ತು ನಿಮ್ಮ ಡೇಟಾವನ್ನು ನಮ್ಮ ಉಳಿಸಿಕೊಳ್ಳುವ ನಿಯಮಗಳ ಪ್ರಕಾರ ನಿರ್ವಹಿಸಲಾಗುತ್ತದೆ. ನಿಮ್ಮ ಆಯ್ಕೆಗಳು Manage Consent ನಲ್ಲಿವೆ."
         });
         RAW.put(Constants.NOTIF_PURGE_SLA, new String[]{
                 "A purge request has been open longer than the allowed time and is still not confirmed. Open Compliance to follow it up with the processor."

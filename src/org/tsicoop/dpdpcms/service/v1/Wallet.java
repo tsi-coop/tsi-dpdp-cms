@@ -358,6 +358,7 @@ public class Wallet implements Action {
     }
 
     private JSONObject handleRevokePurpose(PrincipalContext ctx, String purposeId) throws Exception {
+        String written = null; JSONArray consentsWritten = null;
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;
@@ -410,17 +411,19 @@ public class Wallet implements Action {
             // history tab does an exact string match on this value to decide whether to show
             // WITHDRAWN/PARTIALLY WITHDRAWN; a wallet-specific label like "WALLET_REVOKE" was
             // silently falling through to "ACTIVE" instead.
-            String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', ?::jsonb, TRUE, clock_timestamp(), 'en', '0.0.0.0', 'WALLET', ?)";
+            String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', '" + Constants.ACTION_CONSENT_WITHDRAWN + "', ?::jsonb, TRUE, clock_timestamp(), 'en', '0.0.0.0', 'WALLET', ?) RETURNING id";
             try (PreparedStatement iStmt = conn.prepareStatement(iSql)) {
                 iStmt.setString(1, ctx.userId);
                 try { iStmt.setObject(2, UUID.fromString(ctx.fiduciaryId)); } catch (Exception ex) { iStmt.setString(2, ctx.fiduciaryId); }
                 iStmt.setString(3, pId);
                 iStmt.setString(4, pVer);
                 iStmt.setString(5, consents.toJSONString());
+                consentsWritten = consents;
                 iStmt.setObject(6, UUID.fromString(oldId)); // the consent this withdrawal replaces
-                iStmt.executeUpdate();
+                try (ResultSet ir = iStmt.executeQuery()) { ir.next(); written = ir.getString(1); }
             }
 
+            if (written != null) auditRecord(conn, ctx, Constants.ACTION_CONSENT_WITHDRAWN, written, consentsWritten);
             conn.commit();
             JSONObject res = new JSONObject();
             res.put("success", true);
@@ -434,60 +437,23 @@ public class Wallet implements Action {
         }
     }
 
+    /**
+     * The same erasure as through the portal or the API: recorded even when everything was already withdrawn, audited,
+     * and followed by clearing the CMS's own free text and files about the person.
+     */
     private JSONObject handleGlobalErasure(PrincipalContext ctx) throws Exception {
-        Connection conn = null;
-        PreparedStatement pstmt = null;
-        ResultSet rs = null;
-        PoolDB pool = new PoolDB();
-        String sSql = "SELECT id, policy_id, policy_version, data_point_consents, created_at FROM consent_records WHERE user_id = ? AND fiduciary_id::text = ? AND is_active_consent = TRUE LIMIT 1";
+        return new Consent().withdrawConsent(ctx.userId, UUID.fromString(ctx.fiduciaryId), null, Constants.SERVICE_TYPE_APP, null,
+                true, null, "0.0.0.0", null, org.tsicoop.dpdpcms.util.CaptureMechanism.WALLET);
+    }
 
-        try {
-            conn = pool.getConnection();
-            conn.setAutoCommit(false);
-            org.tsicoop.dpdpcms.util.PrincipalLock.acquire(conn, UUID.fromString(ctx.fiduciaryId), ctx.userId);
-            pstmt = conn.prepareStatement(sSql);
-            pstmt.setString(1, ctx.userId);
-            pstmt.setString(2, ctx.fiduciaryId);
-            rs = pstmt.executeQuery();
-
-            if (rs.next()) {
-                String oldId = rs.getString("id");
-                String pId = rs.getString("policy_id");
-                String pVer = rs.getString("policy_version");
-                JSONArray consents = (JSONArray) new JSONParser().parse(rs.getString("data_point_consents"));
-
-                for (Object obj : consents) ((JSONObject) obj).put("timestamp_updated", Instant.now().toString());
-                consents = Consent.deny(consents, rs.getTimestamp("created_at").toInstant(), null,
-                        Consent.policyContent(conn, pId, pVer, UUID.fromString(ctx.fiduciaryId)), Constants.ACTION_ERASURE_REQUEST);
-
-                String dSql = "UPDATE consent_records SET is_active_consent = FALSE, last_updated_at = NOW() WHERE id = ?";
-                try (PreparedStatement dStmt = conn.prepareStatement(dSql)) {
-                    dStmt.setObject(1, UUID.fromString(oldId));
-                    dStmt.executeUpdate();
-                }
-
-                String iSql = "INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, consent_status_general, consent_mechanism, data_point_consents, is_active_consent, created_at, language_selected, ip_address, capture_mechanism, supersedes_record_id) VALUES (uuid_generate_v4(), ?, ?, ?, ?, clock_timestamp(), 'IN', 'ERASURE_REQUEST', 'ERASURE_REQUEST', ?::jsonb, FALSE, clock_timestamp(), 'en', '0.0.0.0', 'WALLET', ?)";
-                try (PreparedStatement iStmt = conn.prepareStatement(iSql)) {
-                    iStmt.setString(1, ctx.userId);
-                    try { iStmt.setObject(2, UUID.fromString(ctx.fiduciaryId)); } catch (Exception ex) { iStmt.setString(2, ctx.fiduciaryId); }
-                    iStmt.setString(3, pId);
-                    iStmt.setString(4, pVer);
-                    iStmt.setString(5, consents.toJSONString());
-                    iStmt.setObject(6, UUID.fromString(oldId)); // the consent this erasure request replaces
-                    iStmt.executeUpdate();
-                }
-            }
-            conn.commit();
-            JSONObject res = new JSONObject();
-            res.put("success", true);
-            res.put("message", "Global erasure request recorded.");
-            return res;
-        } catch (Exception e) {
-            if (conn != null) conn.rollback();
-            throw e;
-        } finally {
-            pool.cleanup(rs, pstmt, conn);
-        }
+    /** The audit entry for a record the wallet wrote, as the other routes write one. */
+    @SuppressWarnings("unchecked")
+    private void auditRecord(Connection conn, PrincipalContext ctx, String action, String recordId, JSONArray consents) throws SQLException {
+        JSONObject context = new JSONObject();
+        context.put("consent_record_id", recordId);
+        context.put("consents", consents);
+        context.put("capture_mechanism", org.tsicoop.dpdpcms.util.CaptureMechanism.WALLET);
+        new Audit().logWithin(conn, ctx.userId, UUID.fromString(ctx.fiduciaryId), Constants.SERVICE_TYPE_APP, null, action, context.toJSONString());
     }
 
     /**
