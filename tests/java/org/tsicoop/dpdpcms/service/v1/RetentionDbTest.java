@@ -192,7 +192,7 @@ class RetentionDbTest {
                 assertEquals(201, record(o, u, "p0", false).status);
                 CountDownLatch go = new CountDownLatch(1);
                 List<Future<Call>> calls = new ArrayList<>();
-                for (String n : names) calls.add(pool.submit(() -> { go.await(); return record(o, u, n, true); }));
+                for (String n : names) calls.add(pool.submit(() -> { go.await(); try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) { return record(o, u, n, true); } }));
                 go.countDown();
                 for (Future<Call> f : calls) { Call k = f.get(60, TimeUnit.SECONDS); assertEquals(201, k.status, k.out.toString()); }
                 for (String n : names) assertEquals(Boolean.TRUE, entry(o, u, n) == null ? null : entry(o, u, n).get("consent_granted"), n + " was lost");
@@ -298,6 +298,7 @@ class RetentionDbTest {
 
     @Test
     void theUpgradeScriptFillsTheDatesFromHistoryAndIsSafeToRerun() throws Exception {
+        org.tsicoop.dpdpcms.framework.AllOrganisationsExtension.assumeOwner();
         Org o = new Org("en", "m", "a", "n", "w");
         String u = user();
         Instant t0 = Instant.parse("2025-01-01T00:00:00Z");

@@ -610,7 +610,10 @@ public class Policy implements Action {
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;
-        PoolDB pool = new PoolDB();
+        PoolDB pool;
+        try (OrgScope.Scope every = OrgScope.all()) { // IDs are unique across organisations (db/47)
+            pool = new PoolDB(); // the connection keeps this scope
+        }
         String sql = "SELECT COUNT(*) FROM consent_policies WHERE id = ? AND version = ?";
         try {
             conn = pool.getConnection();

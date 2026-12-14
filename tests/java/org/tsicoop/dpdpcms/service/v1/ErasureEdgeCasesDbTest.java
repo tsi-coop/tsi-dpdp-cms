@@ -125,7 +125,7 @@ class ErasureEdgeCasesDbTest {
             try (PreparedStatement p = c.prepareStatement("INSERT INTO legal_holds (fiduciary_id, user_id, reason, placed_by, valid_until) VALUES (?, ?, 'Court case pending', 'dpo', NOW() + interval '30 days')")) {
                 p.setObject(1, fid); p.setString(2, u); p.executeUpdate();
             }
-            Future<JSONObject> purge = ex.submit(() -> new CESService().insertPurgeRequest(u, fid.toString(), "p1", app, Constants.PURGE_TRIGGER_ERASURE, Constants.EVENT_PURGE_INITIATED));
+            Future<JSONObject> purge = ex.submit(() -> { try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) { return new CESService().insertPurgeRequest(u, fid.toString(), "p1", app, Constants.PURGE_TRIGGER_ERASURE, Constants.EVENT_PURGE_INITIATED); } });
             Thread.sleep(700);
             assertFalse(purge.isDone(), "the purge waits for the hold to finish");
             c.commit();
@@ -149,7 +149,7 @@ class ErasureEdgeCasesDbTest {
                 p.setString(1, u); p.setObject(2, fid); p.setString(3, app);
                 try (ResultSet r = p.executeQuery()) { r.next(); purgeId = r.getString(1); }
             }
-            Future<Call> hold = ex.submit(() -> call(1, body("_func", "place_legal_hold", "user_id", u, "reason", "Court case pending for this person.", "valid_until", java.time.Instant.now().plusSeconds(30L * 86400).toString()), DPO));
+            Future<Call> hold = ex.submit(() -> { try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) { return call(1, body("_func", "place_legal_hold", "user_id", u, "reason", "Court case pending for this person.", "valid_until", java.time.Instant.now().plusSeconds(30L * 86400).toString()), DPO); } });
             Thread.sleep(700);
             assertFalse(hold.isDone(), "placing the hold waits for the purge to finish");
             c.commit();

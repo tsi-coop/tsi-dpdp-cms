@@ -14,6 +14,7 @@
 -- psql variable: show = how many rows to walk through step by step (0 for none).
 
 SET client_min_messages = warning;
+SET tsi.org = '*'; -- the whole chain, also for an account that row-level security applies to (db/47)
 
 CREATE OR REPLACE FUNCTION pg_temp.chain_field(v text) RETURNS text LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN v IS NULL THEN '|-1:'

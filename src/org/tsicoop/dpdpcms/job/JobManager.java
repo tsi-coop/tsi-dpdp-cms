@@ -61,6 +61,12 @@ public class JobManager implements ServletContextListener {
     }
 
     private void checkAndExecuteJobs() {
+        try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) { // jobs serve every organisation
+            runDueJobs();
+        }
+    }
+
+    private void runDueJobs() {
         saveAuditCheckpoint();
         runDailyRecordCheck();
         Heartbeat.beat();
@@ -224,7 +230,7 @@ public class JobManager implements ServletContextListener {
             if (pool != null && conn != null) pool.cleanup(null, null, conn);
         }
         AUDIT_VERIFIER.execute(() -> {
-            try {
+            try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) {
                 new Audit().logEvents();
                 org.tsicoop.dpdpcms.util.RecordCheck.run(org.tsicoop.dpdpcms.util.RecordCheck.GRACE);
             } catch (Exception e) {
@@ -263,7 +269,7 @@ public class JobManager implements ServletContextListener {
         // The walk reads every audit row, so it runs on its own thread: on a large chain it must not hold up
         // the export and CES jobs that share the scheduler thread.
         AUDIT_VERIFIER.execute(() -> {
-            try {
+            try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) {
                 Audit audit = new Audit();
                 audit.logEvents();
                 org.tsicoop.dpdpcms.util.AuditChain.Result r = audit.verifyChain();

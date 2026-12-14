@@ -30,6 +30,7 @@ For: Admin, and the DPO for their own team.
 - A website App can use the hosted widget, its own banner through the API, or both. Each is switched on and off separately.
 - Four roles: Admin, DPO, Operator and Auditor. The Admin adds DPOs and Auditors; the DPO adds Operators. The Auditor is read-only, and the console shows it so.
 - Every DPO, Operator and Auditor is bound to one fiduciary. Refusals are audited as `ACCESS_DENIED`.
+- The database also keeps organisations apart (row-level security), where the application connects with its own account, as in production. See [Organisation separation](../guides/production-deployment-guide.md#organisation-separation).
 - Two-step sign-in (TOTP), required in production for the Admin, DPO and Auditor. Sessions expire and can be revoked. Logins are rate-limited.
 - Account recovery with a Master Recovery Key.
 - White-labelling: `BRAND_NAME` rebrands the console, rights portal, tour and report footers.

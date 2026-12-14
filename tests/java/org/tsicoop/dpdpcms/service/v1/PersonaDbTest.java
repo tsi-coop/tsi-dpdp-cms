@@ -245,6 +245,7 @@ class PersonaDbTest {
 
     @Test
     void theUpgradeScriptSeedsUsedPersonasAndIsSafeToRerun() throws Exception {
+        org.tsicoop.dpdpcms.framework.AllOrganisationsExtension.assumeOwner();
         Org o = new Org();
         String a = newId(), b = newId(), c = newId();
         insert(o, a, "1.0", "ACTIVE", content(a, "beneficiary"));

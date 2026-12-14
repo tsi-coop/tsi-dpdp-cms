@@ -152,6 +152,13 @@ public class InterceptingFilter implements Filter {
 
     @Override
     public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
+        // Who the caller is has to be looked up across organisations. The scope is narrowed once that is known (db/47).
+        try (OrgScope.Scope signIn = OrgScope.all()) {
+            route(request, response, chain);
+        }
+    }
+
+    private void route(ServletRequest request, ServletResponse response, FilterChain chain) throws IOException, ServletException {
         HttpServletRequest req = (HttpServletRequest) request;
         HttpServletResponse res = (HttpServletResponse) response;
         String method = req.getMethod();
@@ -203,7 +210,9 @@ public class InterceptingFilter implements Filter {
                 return;
             }
             if (!AccessControl.check(req, res, "job", "download_file")) return;
-            new Job().post(req, res);
+            try (OrgScope.Scope org = operatorScope(req)) {
+                new Job().post(req, res);
+            }
             return;
         }
 
@@ -403,15 +412,25 @@ public class InterceptingFilter implements Filter {
             // --- Instantiate and execute Servlet ---
             Action action = ((Action) Class.forName(classname).getConstructor().newInstance());
 
-            // The service's own validate method (e.g., checking method, specific input fields)
-            boolean validRequest = action.validate(method, req, res);
-            if (validRequest) {
-                action.post(req, res);
+            // Sign-in, setup and the public pages work across organisations; everyone signed in, in their own only.
+            try (OrgScope.Scope org = CLIENT_URI_PATH.equalsIgnoreCase(apiCategory) ? OrgScope.of(InputProcessor.getCallerFiduciaryId(req))
+                    : ADMIN_URI_PATH.equalsIgnoreCase(apiCategory) && !ADMIN_NOAUTH_FUNCS.contains(func.toLowerCase()) ? operatorScope(req)
+                    : OrgScope.all()) {
+                // The service's own validate method (e.g., checking method, specific input fields)
+                boolean validRequest = action.validate(method, req, res);
+                if (validRequest) {
+                    action.post(req, res);
+                }
             }
         } catch (Exception e) { // Catch any other unexpected exceptions
             e.printStackTrace();
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Internal Server Error", "An unexpected error occurred: " + e.getMessage(), uri);
         }
+    }
+
+    /** A platform ADMIN works across organisations; every other operator in their own. */
+    private static OrgScope.Scope operatorScope(HttpServletRequest req) {
+        return InputProcessor.isAdminCaller(req) ? OrgScope.all() : OrgScope.of(InputProcessor.getVerifiedFiduciaryId(req));
     }
 
     @Override

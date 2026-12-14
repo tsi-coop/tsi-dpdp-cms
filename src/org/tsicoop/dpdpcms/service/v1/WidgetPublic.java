@@ -76,34 +76,37 @@ public final class WidgetPublic {
                 throw new Refusal(403, "not_available", "This widget is not available for this web address.");
             res.setHeader("Access-Control-Allow-Origin", origin);
 
-            if ("OPTIONS".equalsIgnoreCase(req.getMethod())) {
-                res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
-                res.setHeader("Access-Control-Allow-Headers", "Content-Type, " + TOKEN_HEADER);
-                res.setHeader("Access-Control-Max-Age", "600");
-                res.setStatus(HttpServletResponse.SC_NO_CONTENT);
-                return;
-            }
-            if (!"POST".equalsIgnoreCase(req.getMethod())) throw new Refusal(405, "method", "Only POST is supported.");
-            String type = req.getContentType();
-            if (type == null || !type.toLowerCase().startsWith("application/json")) throw new Refusal(415, "content_type", "Send application/json.");
-            // The App's limit comes first, so that it bounds how many per-address counters can be created.
-            String app = c.widget.appId.toString();
-            if (!LoginRateLimiter.isAllowed("widget-app:" + app, PER_APP_PER_MINUTE, MINUTE)
-                    || !LoginRateLimiter.isAllowed("widget:" + app + ":" + LoginRateLimiter.getClientIp(req), PER_ADDRESS_PER_MINUTE, MINUTE))
-                throw new Refusal(429, "rate_limited", "Too many requests. Try again shortly.");
+            // From here on, this App's organisation only (db/47).
+            try (OrgScope.Scope org = OrgScope.of(c.widget.fiduciaryId)) {
+                if ("OPTIONS".equalsIgnoreCase(req.getMethod())) {
+                    res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
+                    res.setHeader("Access-Control-Allow-Headers", "Content-Type, " + TOKEN_HEADER);
+                    res.setHeader("Access-Control-Max-Age", "600");
+                    res.setStatus(HttpServletResponse.SC_NO_CONTENT);
+                    return;
+                }
+                if (!"POST".equalsIgnoreCase(req.getMethod())) throw new Refusal(405, "method", "Only POST is supported.");
+                String type = req.getContentType();
+                if (type == null || !type.toLowerCase().startsWith("application/json")) throw new Refusal(415, "content_type", "Send application/json.");
+                // The App's limit comes first, so that it bounds how many per-address counters can be created.
+                String app = c.widget.appId.toString();
+                if (!LoginRateLimiter.isAllowed("widget-app:" + app, PER_APP_PER_MINUTE, MINUTE)
+                        || !LoginRateLimiter.isAllowed("widget:" + app + ":" + LoginRateLimiter.getClientIp(req), PER_ADDRESS_PER_MINUTE, MINUTE))
+                    throw new Refusal(429, "rate_limited", "Too many requests. Try again shortly.");
 
-            JSONObject input = body(req);
-            if (!WidgetRules.isFunction(input.get("_func"))) throw new Refusal(403, "function", "That function is not available to the widget.");
-            String problem = WidgetRules.requestProblem(input);
-            if (problem != null) throw new Refusal(400, "invalid_request", problem);
+                JSONObject input = body(req);
+                if (!WidgetRules.isFunction(input.get("_func"))) throw new Refusal(403, "function", "That function is not available to the widget.");
+                String problem = WidgetRules.requestProblem(input);
+                if (problem != null) throw new Refusal(400, "invalid_request", problem);
 
-            c.closed = new Consent().getClosedPurposes(c.widget.fiduciaryId);
-            c.notice = WidgetStore.visitorNotice(c.widget.fiduciaryId);
-            if (c.notice != null) c.purposes = c.notice.purposes();
-            switch ((String) input.get("_func")) {
-                case WidgetRules.GET_CONFIG: OutputProcessor.send(res, 200, config(c)); break;
-                case WidgetRules.GET_CONSENT: OutputProcessor.send(res, 200, consent(c)); break;
-                default: record(c, res, input);
+                c.closed = new Consent().getClosedPurposes(c.widget.fiduciaryId);
+                c.notice = WidgetStore.visitorNotice(c.widget.fiduciaryId);
+                if (c.notice != null) c.purposes = c.notice.purposes();
+                switch ((String) input.get("_func")) {
+                    case WidgetRules.GET_CONFIG: OutputProcessor.send(res, 200, config(c)); break;
+                    case WidgetRules.GET_CONSENT: OutputProcessor.send(res, 200, consent(c)); break;
+                    default: record(c, res, input);
+                }
             }
         } catch (Refusal r) {
             OutputProcessor.errorResponse(res, r.status, r.code, r.getMessage(), req.getRequestURI());

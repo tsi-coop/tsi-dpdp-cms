@@ -220,6 +220,13 @@ public class Audit implements Action {
      * cached in memory, so a failed or re-queued batch cannot fork it.
      */
     private void flush() throws SQLException {
+        // One chain for the whole install: its head, and the entries waiting for it, are every organisation's (db/47).
+        try (OrgScope.Scope every = OrgScope.all()) {
+            flushAll();
+        }
+    }
+
+    private void flushAll() throws SQLException {
         synchronized (FLUSH_LOCK) {
             PoolDB pool = new PoolDB();
             Connection conn = null;
@@ -375,6 +382,12 @@ public class Audit implements Action {
 
     /** Notes where the chain stands, once for each day (db/43). Does nothing if the day already has one. */
     public void saveCheckpoint() throws SQLException {
+        try (OrgScope.Scope every = OrgScope.all()) {
+            saveCheckpointOfChain();
+        }
+    }
+
+    private void saveCheckpointOfChain() throws SQLException {
         PoolDB pool = new PoolDB(); Connection conn = null;
         try {
             conn = pool.getConnection();
@@ -391,9 +404,12 @@ public class Audit implements Action {
     @SuppressWarnings("unchecked")
     private JSONArray listCheckpoints() throws SQLException {
         JSONArray out = new JSONArray();
-        PoolDB pool = new PoolDB(); Connection conn = null;
+        PoolDB pool;
+        try (OrgScope.Scope every = OrgScope.all()) { // a checkpoint is compared with the whole log
+            pool = new PoolDB(); // the connection keeps this scope
+        }
+        Connection conn = pool.getConnection();
         try {
-            conn = pool.getConnection();
             try (PreparedStatement p = conn.prepareStatement("SELECT c.day, c.taken_at, c.last_seq, c.log_hash, " +
                     "COALESCE(a.current_log_hash = c.log_hash, FALSE) AS matches FROM audit_checkpoints c " +
                     "LEFT JOIN audit_logs a ON a.seq = c.last_seq ORDER BY c.day DESC");
@@ -451,10 +467,12 @@ public class Audit implements Action {
      */
     public AuditChain.Result verifyChain() throws SQLException {
         AuditChain.Walker walker = new AuditChain.Walker();
-        PoolDB pool = new PoolDB();
-        Connection conn = null;
+        PoolDB pool;
+        try (OrgScope.Scope every = OrgScope.all()) {
+            pool = new PoolDB(); // the connection keeps this scope
+        }
+        Connection conn = pool.getConnection();
         try {
-            conn = pool.getConnection();
             long afterSeq = 0;
             String sql = "SELECT seq, id, fiduciary_id, \"timestamp\", user_id, service_type, service_id, audit_action, context_details, " +
                     "prev_log_hash, current_log_hash, hash_version FROM audit_logs WHERE seq > ? ORDER BY seq LIMIT " + VERIFY_PAGE;

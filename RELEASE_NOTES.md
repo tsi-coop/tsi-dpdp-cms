@@ -15,6 +15,7 @@ Upgrading
 - A crash can no longer lose the audit entry for a consent, withdrawal or erasure.
 - The alerts about rights requests and closed purposes are now in all supported languages. Apply `db/46_alert_translations.sql`.
 - Production can now run the application with a database account that cannot change tables or triggers (production guide, Step 4b). Dev and demo setups are unchanged.
+- Organisations in a shared database are now also kept apart by the database itself. Apply `db/47_row_level_security.sql` and deploy the new version together, with the application stopped in between. An older version connecting as `tsi_app` would see no rows. It works when the application connects as `tsi_app`. See [Organisation separation](docs/guides/production-deployment-guide.md#organisation-separation).
 - `DB_ENCRYPTION_KEY` can now be changed with `scripts/rotate-db-key.sh`.
 - A nightly check compares consent records with their audit entries. Apply `db/44_record_checks.sql`.
 - Withdrawal and erasure through the wallet now write audit entries.

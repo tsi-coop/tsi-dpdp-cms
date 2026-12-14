@@ -7,6 +7,7 @@
 | `restore.sh` | Lists backups, proves that one restores (including the audit chain check below), restores it into the live system, or recovers the secrets. |
 | `rotate-db-key.sh` | Changes `DB_ENCRYPTION_KEY` by re-encrypting the stored values. See the [Production Deployment Guide](../docs/guides/production-deployment-guide.md#changing-the-secrets). |
 | `app-account.sql` | Creates the restricted database account for production. See the same guide, Step 4b. |
+| `rls-off.sql` | Switches off row-level security (`db/47`) if it causes trouble. Run as the owner. See the guide, [Organisation separation](../docs/guides/production-deployment-guide.md#organisation-separation). |
 | `verify-audit-chain.sh` | Recomputes the audit ledger's hash chain and says whether it is intact. Read-only. `--show N` walks through the first N rows step by step. `--container <name>` checks another database container. The check itself is `audit-chain-check.sql`. |
 | `sbom.sh` | Lists what the application and database images contain, and their known vulnerabilities. Changes nothing. See [SBOM and vulnerability report](#sbom-and-vulnerability-report). |
 | `build-css.sh` | Rebuilds the pages' stylesheet. See [Stylesheet and copied libraries](#stylesheet-and-copied-libraries). |

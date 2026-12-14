@@ -1,6 +1,6 @@
 # Production Deployment Guide
 
-Document version: 1.2
+Document version: 1.3
 Audience: whoever takes a TSI DPDP CMS install from evaluation to production.
 
 ---
@@ -252,6 +252,8 @@ This also starts the database container, which is fine.
 ### Step 4b: Give the application its own database account
 
 The application does not need to own the database. This creates `tsi_app`, which reads and writes data but cannot create, change or drop tables or triggers, and cannot alter the audit log.
+
+It also keeps organisations apart in the database (row-level security, `db/47`). See [Organisation separation](#organisation-separation).
 
 *Database in Docker:*
 
@@ -516,6 +518,28 @@ Schedule it nightly with `crontab -e`:
 ```
 
 > Checkpoint: run it once by hand, then actually restore from the result on a spare machine. A backup you have never restored is a guess, not a guarantee.
+
+---
+
+## Organisation separation
+
+This applies to Docker and Binary installs.
+
+Organisations that share one database are kept apart twice. The application checks every request. The database then shows a connection only the rows of the organisation it is working for (row-level security, `db/47`). So a query that forgets the organisation still returns only its rows.
+
+- It works when the application connects as `tsi_app` (Step 4b). The owner account is not subject to it. Dev and demo setups connect as the owner, so nothing changes for them.
+- A signed-in operator, an API key and a signed-in person get their own organisation. Sign-in, platform admins, scheduled jobs and the audit chain see all of them.
+- A connection that names no organisation sees no rows. To query the database yourself as `tsi_app`, run `SET tsi.org = '*';` first.
+- It does not protect against someone who has the `tsi_app` password. They can set the organisation themselves. Keep that password as safe as the owner's.
+- Upgrades, backups, restores and key rotation use the owner account.
+
+To switch it off, run this as the owner. It takes effect at once. Run `db/47_row_level_security.sql` again to switch it back on.
+
+```bash
+docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" < scripts/rls-off.sql
+```
+
+(Database on a different server: `psql -h <db-host> -U <owner> -d <db> -f scripts/rls-off.sql`.)
 
 ---
 

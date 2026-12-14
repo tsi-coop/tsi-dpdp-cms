@@ -40,7 +40,11 @@ public class ConsoleAuthFilter implements Filter {
         HttpServletResponse res = (HttpServletResponse) response;
 
         String token = readSessionCookie(req);
-        if (token == null || !JWTUtil.isTokenValid(token)) {
+        boolean valid;
+        try (OrgScope.Scope signIn = OrgScope.all()) { // the check reads the operator's account
+            valid = token != null && JWTUtil.isTokenValid(token);
+        }
+        if (!valid) {
             res.sendRedirect("/index.html");
             return;
         }

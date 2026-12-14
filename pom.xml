@@ -163,6 +163,11 @@
                 <filtering>true</filtering>
             </resource>
         </resources>
+        <testResources>
+            <testResource>
+                <directory>tests/resources</directory>
+            </testResource>
+        </testResources>
 
         <plugins>
             <plugin>

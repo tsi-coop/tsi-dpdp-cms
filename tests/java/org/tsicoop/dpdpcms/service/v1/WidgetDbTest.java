@@ -488,7 +488,7 @@ class WidgetDbTest {
             Browser b = new Browser(s);
             String text = request("accept_all", requestId(), "1.0", s.p("c1"), true).toJSONString();
             List<Callable<Integer>> same = new ArrayList<>();
-            for (int i = 0; i < 6; i++) same.add(() -> { Browser one = new Browser(s); return one.send(text).status; });
+            for (int i = 0; i < 6; i++) same.add(() -> { try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) { Browser one = new Browser(s); return one.send(text).status; } });
             for (Future<Integer> f : pool.invokeAll(same)) assertEquals(200, f.get());
             assertEquals(1, visitors(s));
 
@@ -497,7 +497,7 @@ class WidgetDbTest {
             List<Callable<Integer>> different = new ArrayList<>();
             for (int i = 0; i < 8; i++) {
                 boolean on = i % 2 == 0;
-                different.add(() -> { Browser tab = new Browser(s); tab.token = token; return tab.save("preferences", s.p("c1"), on, s.p("c2"), !on).status; });
+                different.add(() -> { try (org.tsicoop.dpdpcms.framework.OrgScope.Scope every = org.tsicoop.dpdpcms.framework.OrgScope.all()) { Browser tab = new Browser(s); tab.token = token; return tab.save("preferences", s.p("c1"), on, s.p("c2"), !on).status; } });
             }
             for (Future<Integer> f : pool.invokeAll(different)) assertEquals(200, f.get());
             assertEquals("1", scalar("SELECT count(*) FROM consent_records WHERE fiduciary_id = ? AND user_id = ? AND is_active_consent", s.org.id, id));

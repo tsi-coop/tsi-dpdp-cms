@@ -62,37 +62,40 @@ public class Wallet implements Action {
                 return;
             }
 
-            JSONObject result = new JSONObject();
-            switch (command.toUpperCase()) {
-                case "GET_CONSENT_DETAILS":
-                    // policy_id is an optional fallback (sourced from the PCA) used only when no
-                    // active consent record exists yet, so the wallet can still show the
-                    // organisation's policy title/persona and offer to collect first-time consent.
-                    result = handleGetConsentDetails(ctx, (String) input.get("policy_id"));
-                    break;
-                case "REVOKE_PURPOSE":
-                    String purposeId = (String) input.get("purpose_id");
-                    result = handleRevokePurpose(ctx, purposeId);
-                    break;
-                case "GLOBAL_ERASURE":
-                    if (needsGuardian(UUID.fromString(ctx.fiduciaryId), ctx.userId)) {
-                        OutputProcessor.errorResponse(res, 403, "Forbidden", "Erasure for this person has to be asked for by a parent or guardian, through the organisation.", req.getRequestURI());
+            // From here on, the organisation named in the signed token only (db/47).
+            try (OrgScope.Scope org = OrgScope.of(UUID.fromString(ctx.fiduciaryId))) {
+                JSONObject result = new JSONObject();
+                switch (command.toUpperCase()) {
+                    case "GET_CONSENT_DETAILS":
+                        // policy_id is an optional fallback (sourced from the PCA) used only when no
+                        // active consent record exists yet, so the wallet can still show the
+                        // organisation's policy title/persona and offer to collect first-time consent.
+                        result = handleGetConsentDetails(ctx, (String) input.get("policy_id"));
+                        break;
+                    case "REVOKE_PURPOSE":
+                        String purposeId = (String) input.get("purpose_id");
+                        result = handleRevokePurpose(ctx, purposeId);
+                        break;
+                    case "GLOBAL_ERASURE":
+                        if (needsGuardian(UUID.fromString(ctx.fiduciaryId), ctx.userId)) {
+                            OutputProcessor.errorResponse(res, 403, "Forbidden", "Erasure for this person has to be asked for by a parent or guardian, through the organisation.", req.getRequestURI());
+                            return;
+                        }
+                        result = handleGlobalErasure(ctx);
+                        break;
+                    case "GET_POLICY_PURPOSES":
+                        result = handleGetPolicyPurposes(ctx, (String) input.get("policy_id"));
+                        break;
+                    case "GRANT_CONSENT":
+                        result = handleGrantConsent(ctx, (String) input.get("policy_id"), (JSONArray) input.get("data_point_consents"));
+                        break;
+                    default:
+                        OutputProcessor.errorResponse(res, 400, "Bad Request", "Unsupported wallet command.", req.getRequestURI());
                         return;
-                    }
-                    result = handleGlobalErasure(ctx);
-                    break;
-                case "GET_POLICY_PURPOSES":
-                    result = handleGetPolicyPurposes(ctx, (String) input.get("policy_id"));
-                    break;
-                case "GRANT_CONSENT":
-                    result = handleGrantConsent(ctx, (String) input.get("policy_id"), (JSONArray) input.get("data_point_consents"));
-                    break;
-                default:
-                    OutputProcessor.errorResponse(res, 400, "Bad Request", "Unsupported wallet command.", req.getRequestURI());
-                    return;
-            }
+                }
 
-            OutputProcessor.send(res, 200, result);
+                OutputProcessor.send(res, 200, result);
+            }
 
         } catch (Exception e) {
             e.printStackTrace();

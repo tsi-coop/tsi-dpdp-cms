@@ -352,7 +352,10 @@ public class Fiduciary implements Action {
         Connection conn = null;
         PreparedStatement pstmt = null;
         ResultSet rs = null;
-        PoolDB pool = new PoolDB();
+        PoolDB pool;
+        try (OrgScope.Scope every = OrgScope.all()) { // names and domains are unique across organisations (db/47)
+            pool = new PoolDB(); // the connection keeps this scope
+        }
 
         StringBuilder sqlBuilder = new StringBuilder("SELECT COUNT(*) FROM fiduciaries WHERE (1=0"); // Start with 1=0 to easily append OR clauses
         List<Object> params = new ArrayList<>();

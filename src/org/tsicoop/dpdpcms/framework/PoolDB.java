@@ -82,8 +82,13 @@ public class PoolDB extends DB {
         }
 
         Connection connection = dataSource.getConnection();
-        if (connection.getAutoCommit() != autocommit) {
-            connection.setAutoCommit(autocommit);
+        try {
+            if (!connection.getAutoCommit()) connection.setAutoCommit(true);
+            OrgScope.apply(connection); // before any transaction starts
+            if (!autocommit) connection.setAutoCommit(false);
+        } catch (SQLException e) {
+            connection.close();
+            throw e;
         }
         return connection;
     }

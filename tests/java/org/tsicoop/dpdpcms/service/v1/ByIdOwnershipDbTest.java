@@ -208,6 +208,7 @@ class ByIdOwnershipDbTest {
 
     @Test
     void audit_rowWithNoFiduciaryIsPlatformOnly() throws Exception {
+        org.tsicoop.dpdpcms.framework.AllOrganisationsExtension.assumeOwner();
         // A raw, unhashed row would break the audit chain for every other test, so it is removed again
         // (temporarily lifting the append-only trigger, which only a test with owner rights can do).
         UUID rowId = UUID.randomUUID();

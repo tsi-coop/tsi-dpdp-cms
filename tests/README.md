@@ -4,7 +4,9 @@ How testing is organised:
 
 - [`regression-test-cases.md`](regression-test-cases.md) lists what must be tested: every capability, including the screens and operations, with its last checked result.
 - JUnit (`mvn clean test`) is the automated part. A regression case that can be automated names its JUnit class in an `Automated:` line, so the two stay linked.
-- There is no hosted CI. Before a release, run the suite yourself three times: in the default mode, with `MFA_ENFORCE=true`, and without a database. Then update the "Last Verified" lines.
+- There is no hosted CI. Before a release, run the suite yourself four times: in the default mode, with `MFA_ENFORCE=true`, without a database, and as `tsi_app`. Then update the "Last Verified" lines.
+- The `tsi_app` run checks the suite under row-level security (`db/47`). Create the account with `scripts/app-account.sql`, then set `POSTGRES_USER` and `POSTGRES_PASSWD` to it. Tests that change the schema are skipped. Use a fresh database, not one an earlier run has filled.
+- A test that starts its own thread must set the scope in it (`OrgScope.all()`), or the thread sees no rows as `tsi_app`.
 
 | Test | What it covers |
 |---|---|

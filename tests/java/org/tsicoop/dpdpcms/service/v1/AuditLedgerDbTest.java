@@ -109,6 +109,7 @@ class AuditLedgerDbTest {
 
     @Test
     void tamperedContextIsDetectedThenRepaired() throws Exception {
+        org.tsicoop.dpdpcms.framework.AllOrganisationsExtension.assumeOwner();
         new Audit().logEventSync("tamper", null, "TEST", null, "TAMPER_TARGET", "original");
         PoolDB pool = new PoolDB();
         Connection c = pool.getConnection();

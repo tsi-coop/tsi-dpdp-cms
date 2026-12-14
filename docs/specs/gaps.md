@@ -25,7 +25,6 @@ None open.
 
 | Area | Gap |
 |---|---|
-| Organisation separation | No database row-level security. Organisations in a shared database are kept apart by the application's checks only. |
 | Assurance | No external penetration test. Several ISMS documents are not written. |
 
 ## Later

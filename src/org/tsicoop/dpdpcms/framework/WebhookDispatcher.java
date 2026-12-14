@@ -109,7 +109,7 @@ public class WebhookDispatcher {
                 sendOnce(config, fiduciaryId, category, eventType, deliveryId, body);
                 return;
             }
-            DELIVERY_EXECUTOR.execute(() -> attempt(new Delivery(deliveryId, fiduciaryId, category, eventType, body, 0)));
+            DELIVERY_EXECUTOR.execute(forEveryOrganisation(() -> attempt(new Delivery(deliveryId, fiduciaryId, category, eventType, body, 0))));
         } catch (Exception e) {
             // Webhook dispatch must never fail the calling operation.
             logDeliveryFailure(fiduciaryId, category, eventType, e.getMessage());
@@ -146,14 +146,14 @@ public class WebhookDispatcher {
             try { target = WebhookSender.check(webhookUrl, WebhookSender.allowList()); }
             catch (WebhookSender.Refused r) { logDeliveryFailure(fiduciaryId, category, eventType, r.getMessage()); return; }
             java.util.Map<String, String> headers = signedHeaders((String) config.get("secret"), body, deliveryId, 1);
-            DELIVERY_EXECUTOR.execute(() -> {
+            DELIVERY_EXECUTOR.execute(forEveryOrganisation(() -> {
                 try {
                     int status = WebhookSender.post(target, headers, body, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
                     if (status < 200 || status >= 300) logDeliveryFailure(fiduciaryId, category, eventType, "HTTP " + status);
                 } catch (Exception e) {
                     logDeliveryFailure(fiduciaryId, category, eventType, e.getMessage());
                 }
-            });
+            }));
         } catch (Exception e) {
             logDeliveryFailure(fiduciaryId, category, eventType, e.getMessage());
         }
@@ -187,7 +187,7 @@ public class WebhookDispatcher {
             try { target = WebhookSender.check(webhookUrl, WebhookSender.allowList()); }
             catch (WebhookSender.Refused r) { recordOutcome(d, false, null, abbreviate(r.getMessage())); return; }
             java.util.Map<String, String> headers = signedHeaders((String) config.get("secret"), d.body, d.id, d.attempts + 1);
-            DELIVERY_EXECUTOR.execute(() -> {
+            DELIVERY_EXECUTOR.execute(forEveryOrganisation(() -> {
                 try {
                     int status = WebhookSender.post(target, headers, d.body, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS);
                     if (status >= 200 && status < 300) recordOutcome(d, true, status, null);
@@ -196,7 +196,7 @@ public class WebhookDispatcher {
                 } catch (Exception e) {
                     recordOutcome(d, false, null, abbreviate(e.getMessage() != null ? e.getMessage() : e.toString()));
                 }
-            });
+            }));
         } catch (Exception e) {
             recordOutcome(d, false, null, abbreviate(e.getMessage() != null ? e.getMessage() : e.toString()));
         }
@@ -268,6 +268,15 @@ public class WebhookDispatcher {
         }
     }
 
+    /** The worker threads have no request to take an organisation from, and serve all of them (db/47). */
+    private static Runnable forEveryOrganisation(Runnable work) {
+        return () -> {
+            try (OrgScope.Scope every = OrgScope.all()) {
+                work.run();
+            }
+        };
+    }
+
     // ---------------------------------------------------------------------------------------
     // Retry worker
     // ---------------------------------------------------------------------------------------
@@ -278,8 +287,8 @@ public class WebhookDispatcher {
         retryWorker = Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, "webhook-retry-worker"); t.setDaemon(true); return t;
         });
-        retryWorker.scheduleWithFixedDelay(WebhookDispatcher::processDue, 30, 30, TimeUnit.SECONDS);
-        retryWorker.scheduleWithFixedDelay(WebhookDispatcher::cleanup, 1, 60, TimeUnit.MINUTES);
+        retryWorker.scheduleWithFixedDelay(forEveryOrganisation(WebhookDispatcher::processDue), 30, 30, TimeUnit.SECONDS);
+        retryWorker.scheduleWithFixedDelay(forEveryOrganisation(WebhookDispatcher::cleanup), 1, 60, TimeUnit.MINUTES);
     }
 
     public static synchronized void stopRetryWorker() {
@@ -322,7 +331,7 @@ public class WebhookDispatcher {
             if (pool != null) pool.cleanup(rs, pstmt, conn);
         }
         for (Delivery d : claimed) {
-            DELIVERY_EXECUTOR.execute(() -> attempt(d));
+            DELIVERY_EXECUTOR.execute(forEveryOrganisation(() -> attempt(d)));
         }
     }
 
