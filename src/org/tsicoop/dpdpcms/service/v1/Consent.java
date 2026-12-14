@@ -1,5 +1,6 @@
 package org.tsicoop.dpdpcms.service.v1; // Package changed as requested
 
+import org.tsicoop.dpdpcms.util.EarlierConsentRules;
 import org.tsicoop.dpdpcms.util.LegalBasis;
 import org.tsicoop.dpdpcms.util.ReconsentStore;
 import org.tsicoop.dpdpcms.ces.CESService;
@@ -312,6 +313,47 @@ public class Consent implements Action {
                         OutputProcessor.send(res, HttpServletResponse.SC_CREATED, output);
                     }
                     break;
+                case "load_earlier_consents":
+                case "list_earlier_consent_loads": {
+                    // Loading consents for a whole customer base is the DPO's decision, not an app's or an operator's.
+                    if (!"DPO".equalsIgnoreCase(InputProcessor.getVerifiedRole(req))) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Only the DPO can load earlier consents.", req.getRequestURI());
+                        return;
+                    }
+                    if (fiduciaryId == null) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'fiduciary_id' is required.", req.getRequestURI());
+                        return;
+                    }
+                    if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    if (func.equalsIgnoreCase("list_earlier_consent_loads")) {
+                        OutputProcessor.send(res, HttpServletResponse.SC_OK, EarlierConsents.loads(fiduciaryId));
+                        break;
+                    }
+                    String loadPolicyId = (String) input.get("policy_id");
+                    String loadId = (String) input.get("load_id");
+                    Object people = input.get("people");
+                    if (loadPolicyId == null || loadPolicyId.isEmpty() || loadId == null || loadId.isEmpty() || loadId.length() > 64
+                            || !(people instanceof JSONArray) || ((JSONArray) people).isEmpty() || ((JSONArray) people).size() > EarlierConsentRules.MAX_PEOPLE_PER_CALL) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "'policy_id', 'load_id' and 'people' (1 to " + EarlierConsentRules.MAX_PEOPLE_PER_CALL + " of them) are required.", req.getRequestURI());
+                        return;
+                    }
+                    String loadVersion = PolicyVersion.resolveActive(loadPolicyId, fiduciaryId);
+                    JSONObject loadPolicy = loadVersion == null ? null : getPolicy(loadPolicyId, loadVersion, fiduciaryId);
+                    if (loadPolicy == null) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Policy '" + loadPolicyId + "' is not live.", req.getRequestURI());
+                        return;
+                    }
+                    String fileName = input.get("file_name") instanceof String ? (String) input.get("file_name") : "";
+                    boolean dryRun = !Boolean.FALSE.equals(input.get("dry_run"));
+                    JSONArray results = new EarlierConsents(fiduciaryId, loginUserId, loadPolicyId, loadVersion, loadPolicy, loadId,
+                            fileName.length() > 200 ? fileName.substring(0, 200) : fileName, dryRun).process((JSONArray) people);
+                    JSONObject loadOut = new JSONObject();
+                    loadOut.put("dry_run", dryRun);
+                    loadOut.put("results", results);
+                    OutputProcessor.send(res, HttpServletResponse.SC_OK, loadOut);
+                    break;
+                }
+
                 case "get_withdrawal_implications": {
                     // What withdrawing would mean, per purpose, from the policy the fiduciary published. Read-only.
                     String implPolicyId = (String) input.get("policy_id");

@@ -386,6 +386,7 @@ mvn test
 - `PolicyAdditionsDbTest` (legal basis types and s.7 clauses, the `LEGAL_BASIS_CHANGED` audit event and the RoPA's clause
   and justification, "ask everyone again" through activation, what `get_active_consent` says needs an answer, non-consent
   purposes in `validate_consent` and the wallet) needs the same database variables, `db/32` and `db/38`.
+- `EarlierConsentsDbTest` (loading consents given before the Act) needs the same database variables.
 - `LifecycleSanityDbTest` runs one principal through the whole life of the Apna Mart sample policy, with the same calls the console and an App make: upload, review, RoPA approval, going live, App link, consent (including the child and s.7 refusals), checks, withdrawal, erasure, and the purge requests the DPO sees. It then takes a person with a lawful guardian from declared to verified to ended. It needs the same database variables and `db/38` to `db/40`. Run it after every change.
 - `ExamplePoliciesTest` checks that every policy under `examples/policy` passes the checks a new version meets on upload,
   with no warnings. It needs no database. `ChildRestrictionTest` covers the `child_restricted` rules, `NoticeRoutesTest` the withdrawal route, Board statement and DPO contact, `DpoContactTest` the contact given in replies, and

@@ -391,6 +391,14 @@ Steps: Open Reports and choose Notification Log: the End Date locks to the Start
 Expected Result: The two-day `create_job` call is refused with `400` (one day at a time) and no job is queued. The one-day export has one row per notification on that day, for this fiduciary only, with `created_at`, `recipient_type`, `recipient`, `notification_type`, `read_at`, `breach_id` (breach notifications only), `message_en` and `message_all_languages`. The earlier rows keep the old wording and the new row has the new wording. Rows created before the upgrade have empty message columns.
 Last Verified: not yet run
 
+### TC-DPO-21: Load consents given before the Act
+Type: UI / API · Priority: High
+Preconditions: An active policy with a consent purpose, a child-restricted purpose and a legal-obligation purpose; a DPO, an Operator and an Auditor; a Notification webhook.
+Steps: As DPO open Principals and choose Load earlier consents. Download the sample file. Load a CSV with several good people, a date in the future, the legal-obligation purpose, and a child (`is_child` yes) with the restricted purpose. Check the file, then load it. Load the same file again. Withdraw one person and load again. Sign in as Operator and Auditor, and call `load_earlier_consents` with an API key.
+Expected Result: Checking changes nothing. Bad rows are listed with a reason and can be downloaded. Good people are recorded as earlier consents with the original date and get one notice each. Loading again adds nothing. The withdrawal stands. Others do not see the button and are refused with `403`.
+Automated: `EarlierConsentsDbTest`, `EarlierConsentRulesTest` (screen steps are manual).
+Last Verified: not yet run
+
 ### TC-DPO-16a: Minor guardian-reference audit (panel and export)
 Type: UI / API · Priority: High
 Preconditions: A fiduciary with: a MINOR principal whose consent carries a valid `verification_log_id`; a MINOR principal with a consent and no reference; a MINOR principal whose reference is for a different child; a MINOR principal whose log's guardian differs from `guardian_id`; an ADULT principal with no reference; a MINOR principal belonging to another fiduciary.

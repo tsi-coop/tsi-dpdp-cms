@@ -69,6 +69,7 @@ For: Data Principals, through the fiduciary's own applications; fiduciary and pr
 - Google Consent Mode: the DPO maps each purpose to Google's consent types. The web team adds a Tag Manager template, or one tag before the widget.
 - A reference banner, preference centre and privacy page for websites with their own backend.
 - Anonymous website visitors can be deleted after a DPO-set period without activity: at least 365 days, off by default.
+- Consents given before the Act (s.5(2)): the DPO loads them from a CSV file on the Principals page. The file is checked first. Each record is marked as an earlier consent with its original date, and the person is sent the notice. People the CMS already holds are skipped. Retention periods run from the date of loading.
 
 ## Children's data
 

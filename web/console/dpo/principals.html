@@ -215,6 +215,49 @@
 <main class="flex-1 p-4 lg:p-8 overflow-y-auto">
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-2xl font-black text-slate-800 tracking-tight">Data Principal - Consent Review</h1>
+        <button type="button" id="earlier-open-btn" class="hidden bg-teal-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-teal-700">Load earlier consents</button>
+    </div>
+
+    <!-- Consents given before the Act (s.5(2)); DPO only -->
+    <div class="card mb-6 hidden" id="earlier-panel">
+        <div class="flex justify-between items-center mb-2">
+            <h2 class="text-lg font-bold text-slate-700 tracking-tight">Load earlier consents (s.5(2))</h2>
+            <button type="button" id="earlier-close-btn" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-300">Close</button>
+        </div>
+        <p class="text-xs text-slate-500 mb-3">
+            For people who agreed before the Act. Each is recorded as an earlier consent, with the original date, and sent the notice.
+            Anyone the CMS already holds a record for is skipped. Retention periods run from the date of loading.
+            Mark children in the is_child column: the CMS cannot tell otherwise.
+        </p>
+        <div class="flex flex-col md:flex-row gap-4 items-end mb-3">
+            <label class="flex-1 text-sm font-medium text-gray-700">Policy
+                <select id="earlier-policy" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm text-sm"></select>
+            </label>
+            <label class="flex-1 text-sm font-medium text-gray-700">CSV file
+                <input type="file" id="earlier-file" accept=".csv,text/csv" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm text-sm">
+            </label>
+            <button type="button" id="earlier-sample-btn" class="text-sm text-indigo-600 hover:text-indigo-900 font-medium">Download sample file</button>
+        </div>
+        <div class="flex flex-wrap gap-3 items-center mb-2">
+            <button type="button" id="earlier-check-btn" class="bg-teal-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-teal-700">Check file</button>
+            <button type="button" id="earlier-load-btn" class="hidden bg-teal-600 text-white px-4 py-2 rounded-md text-sm font-bold hover:bg-teal-700">Load</button>
+            <button type="button" id="earlier-list-btn" class="hidden text-sm text-indigo-600 hover:text-indigo-900 font-medium">Download list of those not loaded</button>
+        </div>
+        <progress id="earlier-progress" class="hidden w-full"></progress>
+        <p id="earlier-message" class="text-sm font-medium text-slate-700"></p>
+        <h3 class="text-sm font-black text-slate-400 uppercase tracking-widest mt-4 mb-1">Past loads</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead>
+                <tr class="bg-slate-50 text-[10px] uppercase font-black text-slate-400 tracking-widest border-b border-slate-100">
+                    <th class="px-4 py-3">Date</th>
+                    <th class="px-4 py-3">File</th>
+                    <th class="px-4 py-3">People loaded</th>
+                </tr>
+                </thead>
+                <tbody id="earlier-loads" class="divide-y divide-slate-50 text-sm text-slate-600"></tbody>
+            </table>
+        </div>
     </div>
 
     <!-- Principal Search Card -->
@@ -684,6 +727,7 @@
                     <p><strong>Policy Ref:</strong> ${esc(record.policy_id)} (v${esc(record.policy_version || '-')})</p>
                     ${record.ropa_entry_id ? `<p><strong>ROPA Entry:</strong> ${esc(record.ropa_activity_name || record.ropa_entry_id)}</p>` : ''}
                     <p><strong>Time:</strong> ${esc(new Date(record.timestamp).toLocaleString())} (${esc(record.consent_mechanism)})</p>
+                    ${record.capture_mechanism === 'EARLIER_CONSENT' ? '<p><strong>Earlier consent:</strong> given before the Act and loaded by the DPO. The time above is when it was loaded.</p>' : ''}
                     <p><strong>IP:</strong> ${esc(record.ip_address || 'N/A')} | <strong>User Agent:</strong> ${esc(record.user_agent || 'N/A')}</p>
                 `;
 
@@ -700,7 +744,7 @@
                     detailsHtml += `
                         <div class="policy-detail-item">
                             <p class="text-gray-800 font-medium">${esc(purpose)}:</p>
-                            <p class="ml-4">${statusBadge}</p>
+                            <p class="ml-4">${statusBadge}${preferences[purposeId].original_consent_date ? ` \u00b7 originally agreed on ${esc(preferences[purposeId].original_consent_date)}` : ''}</p>
                         </div>
                     `;
                 }
@@ -866,5 +910,6 @@
     window.toggleMenu = toggleMenu;
 </script>
 <script src="auditor.js"></script>
+<script src="earlier-consents.js"></script>
 </body>
 </html>

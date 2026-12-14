@@ -74,6 +74,8 @@ public final class AccessMap {
         m.put("compliance.list_purge_requests", "purges:read");
         m.put("compliance.update_purge_status", "purges:write");
         m.put("consent.erasure_request", "consents:write");
+        m.put("consent.load_earlier_consents", "consents:write");
+        m.put("consent.list_earlier_consent_loads", "consents:read");
         m.put("consent.get_active_consent", "consents:read");
         m.put("consent.get_withdrawal_implications", "consents:read");
         m.put("consent.get_consent_record_details", "consents:read");

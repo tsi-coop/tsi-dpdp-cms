@@ -43,6 +43,7 @@ public class Constants {
 
     // --- Notification Types ---
     public static final String NOTIF_EXPIRY_REMINDER = "EXPIRY_NOTIFICATION"; // Pre-expiry alert
+    public static final String NOTIF_EARLIER_CONSENT = "EARLIER_CONSENT_NOTIFICATION"; // s.5(2), consent given before the Act
     public static final String NOTIF_PURGE_INIT = "PURGE_INIT_NOTIFICATION";
     public static final String NOTIF_PURGE_CONFIRM = "PURGE_CONFIRM_NOTIFICATION"; // Post-erasure proof
     public static final String NOTIF_LEGAL_ONHOLD = "PURGE_ONHOLD_NOTIFICATION";
