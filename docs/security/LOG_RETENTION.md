@@ -18,6 +18,8 @@ What the CMS keeps, for how long, and what removes it. Where the code sets no pe
 
 Audit rows keep whatever principal ID the integration sent at the time. The table cannot be changed, so an ID that was once an email address or phone number stays that way. New integrations should send opaque IDs.
 
+Viewing a person's records is logged too (`PERSONAL_DATA_VIEWED`): who looked, what was opened and the principal ID, never the data. These entries are kept like the rest and add to the size of the table.
+
 ## Minimum period and archiving
 
 The DPDP Rules ask a Data Fiduciary to keep logs of processing for at least 1 year. Nothing in the CMS removes its own records, so this is met. Past that, how long to keep each record is for your counsel to set. Records past that period can be exported and archived. Audit rows can leave the live table only into an archive that still checks against the chain.

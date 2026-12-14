@@ -557,6 +557,20 @@ DELETE FROM users WHERE id = 98412;
 
 ---
 
+### Consents given before the Act
+
+People who agreed before the Act must be sent a notice (s.5(2)). As DPO, open Principals and choose Load earlier consents. Pick the policy and a CSV file with `customer_id`, `purpose_id`, `consent_date`, `language` and, for children, `is_child`. Check the file, then load it. Keep the page open. Loading the same file again is safe. Load only consents given before the Act applied: the CMS does not check the date against it. Retention periods run from the day of loading.
+
+### Access requests
+
+For an access request, open it under Rights and choose Draft summary. It is built from the consent records and the RoPA, so keep the processors in your policy and RoPA complete. Check it, add what the CMS does not know, and mark the request Fulfilled. The person reads it in My Rights.
+
+### Who viewed personal data
+
+Viewing a person's records is logged. Filter the Audit screen by Personal Data Viewed. Entries appear within a few minutes.
+
+---
+
 ## 6. Data Export & Extraction
 
 Besides the JSON client API (see the [System Integration Guide](system-integration-guide.md)), the console offers bulk exports for compliance records and reports. All are CSV (`text/csv`), so they open in any spreadsheet. You are not tied to any vendor.
@@ -609,13 +623,17 @@ What it cannot tell you:
 - It checks no one's age or identity.
 - Consents given before an application flagged the person show as "Missing reference". Review those with the integration's owner. Don't treat them as automatic breaches.
 
+### What affected people are told
+
+To report a breach the DPO fills in what happened, where, what it may mean for people, what is being done and what they can do. Preview Message shows what each person will get: the message template, then these points and the contact from the notice (r.7(1)). The text goes out as typed, in every language of the template, so write it in the languages people need. The headings are in English. Your systems deliver it, through the webhook or by polling.
+
 ### Breach Notification Deadline
 
 Every breach reported since v0.5.4 has a deadline: the time it was detected plus 72 hours.
 
 - The DPO can shorten the window in Settings -> Breach Notification Deadline, to between 1 and 72 hours. It cannot go past the legal 72.
 - The deadline is fixed when the breach is reported. Changing the setting later only affects new breaches.
-- The clock runs while the incident is `OPEN`. It stops the first time the DPO moves it to `CONTAINED` or `RESOLVED`. That is also when the PDF report for the Data Protection Board becomes available.
+- The clock runs while the incident is `OPEN`. It stops the first time the DPO moves it to `CONTAINED` or `RESOLVED`.
 - The DPO Dashboard lists open incidents with a countdown, and flags those past their deadline. The Breach page shows each incident's state: counting, overdue, met, or met late.
 - It is only shown on the dashboard. No emails or push messages are sent, so the DPO must check the Dashboard.
 - Breaches reported before the upgrade show as "not tracked". The CMS does not guess a deadline for them.
@@ -629,6 +647,7 @@ Telling the affected people and telling the Board are two separate duties, with 
 - The DPO is alerted once when the deadline is less than 12 hours away, and once if it passes with nothing recorded.
 - The DPO Dashboard shows both clocks for each breach. Breaches reported before v0.6 show as "not tracked".
 - The PDF report can be downloaded at any time, because the Board's detailed report is due within 72 hours and the breach may still be open. An open breach is marked "interim report".
+- Fill in the cause, findings on who caused it and how it will be prevented under Details for the Board Report, as the investigation goes. Anything empty prints as "Not yet recorded" (r.7(2)).
 
 Details: [Erasure, retention and breach](../security/erasure-retention-breach.md).
 

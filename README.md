@@ -12,7 +12,7 @@ The two videos below show what it does and how it works.
 - [Functionality overview](https://youtu.be/n9zM8ZFAKk8), 4 minutes: what the CMS does, and for whom.
 - [TSI DPDP CMS in action](https://youtu.be/9M1tdKYvz3M), 10 minutes: every module, step by step.
 
-For the full list of what it does, see [Features](docs/specs/features.md).
+For the full list of what it does, see [Features](docs/specs/features.md). To check the implementation against the DPDP Act and Rules, see the [Conformance Matrix](docs/specs/conformance.md).
 
 ## Before You Start
 
@@ -23,7 +23,7 @@ For the full list of what it does, see [Features](docs/specs/features.md).
 ## What's New
 
 - Interoperability proposal (early draft). A separate project proposing how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. TSI DPDP CMS does not implement it yet. [Read more](#consent-manager-interoperability)
-- [v0.7](RELEASE_NOTES.md) (latest release). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Upgrading from v0.6.2 needs database scripts `db/40` to `db/47`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md).
+- [v0.7](RELEASE_NOTES.md) (latest release). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Consents given before the Act can be loaded, access requests get a drafted summary, and breach messages say what the Rules require. Upgrading from v0.6.2 needs database scripts `db/40` to `db/48`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md).
 - [v0.6.2](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.2). A hosted website consent widget (one script tag, no backend) that can also tell Google Consent Mode what a visitor chose. The DPO now activates every App before its API key works. Also personas, legitimate uses (s.7) and the s.7 register, asking everyone again after a policy change, no tracking or targeted ads for children (s.9(3)), and the withdrawal route and Board complaint in every notice. Upgrading from v0.6.1 needs database scripts `db/29` to `db/39`, and every new integration needs DPO activation.
 - [v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1). A security patch for CVE-2026-114938 ("Java4Shell"), a Java flaw in Base64 decoding.
 - [v0.6](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6). Operator MFA, roles and tenant isolation, a tamper-evident audit ledger, consent capture evidence, access and correction requests, nominations, purpose lifecycle, legal holds, Board breach intimation, and guidance on opaque principal IDs. See [what's new and how to upgrade](RELEASE_NOTES.md), and the full version history there.

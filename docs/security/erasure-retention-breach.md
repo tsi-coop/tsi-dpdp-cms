@@ -36,10 +36,15 @@ When it is set, a daily job flags purges still not confirmed after that many day
 * Every few minutes, a sweep ends holds whose date has passed, and resumes the purges they held back. The processor is told, and it is audited.
 * A purge put on hold by hand, with no hold record, is never resumed automatically. Another active hold keeps a purge held.
 
+## Breach: telling the people
+
+`report_breach` needs `location`, `consequences` and `risk_measures` as well as the description and `actionable_steps` (`db/48_breach_details.sql`). With `dry_run` it returns the message and records nothing. Each affected person's notification carries the template followed by what happened, when it was noticed, the effects, the measures, the safety steps and the contact from the notice. It is saved on the notification, so webhooks, polling and the Notification Log all show what was sent.
+
 ## Breach: telling the Board
 
 * Every new breach is tracked for the Data Protection Board from the moment it is reported. `board_notification_deadline` is the detection time plus the fiduciary's breach window: 72 hours by default, and it can only be shortened. Older breaches stay "not tracked".
 * `record_board_intimation`, for a DPO or ADMIN, once only, records when the Board was told and the Board's reference. The time cannot be in the future or before detection. The breach page has a button for it, and the PDF report shows it.
+* `update_breach_details`, for a DPO or ADMIN, fills in or corrects the description, location, effects, measures, cause, findings on who caused it and prevention. The change is audited. Messages already sent do not change. The reports print each of these, or "Not yet recorded".
 * Each breach has two PDFs (`download_breach_report`, `report_type`):
   - the Information report (`INFORMATION`, the default): fiduciary, incident ID, severity, status, detection and report times, description, affected purpose and policy, and extent;
   - the Action report (`ACTION`): the deadline for telling people, the Board intimation, how many people were told, the steps to take, and resolution notes.
@@ -55,7 +60,7 @@ When it is set, a daily job flags purges still not confirmed after that many day
 ## Not done
 
 * Managing retention policies with a 7-year floor. Dropped in v0.7: the 7-year period applies to Consent Managers, not Data Fiduciaries. See [LOG_RETENTION.md](LOG_RETENTION.md).
-* Erasing or pseudonymising the CMS's own copy. Decided in v0.7: the opaque ID stays as proof, and free text and files about the person are cleared (`ErasureScrub`). Replacing the ID with a random token is not planned.
+* Erasing or pseudonymising the CMS's own copy. Decided in v0.7: the opaque ID stays as proof, and free text and files about the person, including the summaries given on access requests, are cleared (`ErasureScrub`). Replacing the ID with a random token is not planned.
 * Requiring a written reason when an operator withdraws or erases for a person. Listed separately in the plan.
 * The texts for the new alerts are in English only.
 

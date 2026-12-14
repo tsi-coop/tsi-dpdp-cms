@@ -622,7 +622,7 @@ On a Docker install, `./scripts/db-migrate.sh 40` does steps 1 to 3 ([scripts](.
 
 ```bash
 set -a; source .env; set +a
-for f in db/4[0-7]_*.sql; do
+for f in db/4[0-8]_*.sql; do
   docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < "$f"
 done
 ```

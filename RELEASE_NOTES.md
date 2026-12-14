@@ -4,10 +4,11 @@
 
 Upgrading
 
-- Back up, stop the application, apply `db/40` to `db/47` in order, then deploy. On Docker, `scripts/db-migrate.sh 40` applies them. See the [steps](docs/guides/production-deployment-guide.md#upgrading-to-v07-from-v062).
+- Back up, stop the application, apply `db/40` to `db/48` in order, then deploy. On Docker, `scripts/db-migrate.sh 40` applies them. See the [steps](docs/guides/production-deployment-guide.md#upgrading-to-v07-from-v062).
 - Check your integrations first. Request bodies are parsed strictly, and `record_parent_consent` and `link_user` now need an API key.
 - A child, or a person with a lawful guardian, can no longer give consent or ask for erasure with their own sign-in. Withdrawal still works.
 - A withdrawal or erasure by console staff now needs a reason and the person's grievance or rights request reference.
+- Reporting a breach now also asks where it happened, what it may mean for people and what is being done. Breach messages are longer, so check your email or SMS templates.
 
 What's new
 
@@ -22,6 +23,12 @@ What's new
 - Monitoring. A `/healthz` endpoint, a Docker healthcheck and an alert on repeated failed logins.
 - The database encryption key can be changed with a script.
 - Alerts about rights requests and closed purposes are in all supported languages.
+- Consents given before the Act. The DPO loads them from a file, and each person is sent the notice.
+- Notices can be written in all 22 Eighth Schedule languages.
+- Access requests. The CMS drafts the summary of data, use and recipients for the DPO to check.
+- Breaches. Each person's message says what happened, the effects, the measures, how to stay safe and whom to contact. The Board report holds the cause, who caused it and how it will be prevented.
+- Viewing a person's records is logged.
+- A [conformance matrix](docs/specs/conformance.md) sets out what the Act and Rules ask, and who does what.
 
 Security
 

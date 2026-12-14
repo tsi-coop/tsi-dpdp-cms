@@ -9,7 +9,7 @@ Migrations: `db/21_consent_capture.sql`, `db/22_grievance_enhancements.sql`.
 | User agent | Taken from the request body | Taken from the `User-Agent` header. What the caller claims goes to `client_metadata.user_agent`. |
 | Client address | The network peer, which is the proxy's address behind nginx | `ClientIp`. `X-Forwarded-For` is trusted only when the peer is in `TRUSTED_PROXY`, and is read from the right, so a client cannot choose its own recorded address. Stored pseudonymised, as before. |
 | Claims by the calling system | Not kept | `client_metadata` JSONB: `user_agent`, `ip_address`, `session_id`. Kept as claimed, never trusted. |
-| How it was captured | Not recorded | `capture_mechanism`: `PRINCIPAL_PORTAL` (principal token), `API_INTEGRATION` (API key), `WALLET`, or `WIDGET_ANONYMOUS` (hosted widget). |
+| How it was captured | Not recorded | `capture_mechanism`: `PRINCIPAL_PORTAL` (principal token), `API_INTEGRATION` (API key), `WALLET`, `WIDGET_ANONYMOUS` (hosted widget), or `EARLIER_CONSENT` (given before the Act and loaded by the DPO, with `original_consent_date` on each purpose). |
 | History | A new record each time, with no link | `supersedes_record_id` links each record to the one it replaced. Nothing is overwritten. |
 | Withdrawal evidence | A placeholder address and no user agent | The real address and user agent, the capture mechanism and the link to the record it replaced. |
 
