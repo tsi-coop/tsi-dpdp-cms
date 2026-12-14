@@ -212,4 +212,32 @@ class RightsDbTest {
         Call after = call(body("_func", "list_rights_requests", "fiduciary_id", fid.toString(), "overdue", true), staff(dpoEmail));
         for (Object o : after.array()) assertNotEquals(id, ((JSONObject) o).get("request_id"), "a closed request is not overdue");
     }
+    /** s.11(1): the draft names what is processed, why, the choice made and who it is shared with; erasure clears it. */
+    @Test
+    void theAccessSummaryIsDraftedFromWhatTheCmsHoldsAndErasedWithThePerson() throws Exception {
+        String user = "summary-" + UUID.randomUUID().toString().substring(0, 8), pol = "pol-" + UUID.randomUUID().toString().substring(0, 8);
+        sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW(), 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pol, fid,
+                "{\"en\":{\"data_categories_details\":[{\"id\":\"pan\",\"name\":\"PAN card\"}],\"data_processing_purposes\":[" +
+                "{\"id\":\"kyc\",\"name\":\"Identity check\",\"data_categories_involved\":[\"pan\"],\"recipients_or_third_parties\":[\"Bureau\"],\"retention_duration_value\":5,\"retention_duration_unit\":\"YEARS\"}," +
+                "{\"id\":\"ads\",\"name\":\"Advertising\"},{\"id\":\"tax\",\"name\":\"Tax records\",\"legal_basis_type\":\"legal_obligation\"}]}}");
+        sql("INSERT INTO consent_records (id, user_id, fiduciary_id, policy_id, policy_version, timestamp, jurisdiction, language_selected, consent_status_general, consent_mechanism, ip_address, data_point_consents, is_active_consent) VALUES (uuid_generate_v4(), ?, ?, ?, '1', NOW(), 'IN', 'en', 'CONSENT_GIVEN', 'CONSENT_GIVEN', 'x', '[{\"data_point_id\":\"kyc\",\"consent_granted\":true,\"collected_at\":\"2026-03-15T10:00:00Z\"},{\"data_point_id\":\"ads\",\"consent_granted\":false}]'::jsonb, TRUE)", user, fid, pol);
+        sql("INSERT INTO ropa_entries (id, fiduciary_id, activity_name, purpose, legal_basis, status, source_purpose_id, processors, cross_border_transfers) VALUES (uuid_generate_v4(), ?, 'KYC', 'Identity check', 'consent', 'active', 'kyc', '[{\"name\":\"Cloudco\",\"role\":\"Hosting\",\"country\":\"SG\"}]'::jsonb, '[{\"destination_country\":\"SG\",\"processor\":\"Cloudco\"}]'::jsonb)", fid);
+
+        String id = (String) call(body("_func", "submit_rights_request", "type", "ACCESS", "user_id", user, "description", "What do you hold about me?"), apiKeyCred(key)).json().get("request_id");
+        assertEquals(403, call(body("_func", "draft_access_summary", "request_id", id, "user_id", user), apiKeyCred(key)).status);
+        assertEquals(403, call(body("_func", "draft_access_summary", "request_id", id), staff(otherDpoEmail)).status);
+        Call drafted = call(body("_func", "draft_access_summary", "request_id", id), staff(dpoEmail));
+        assertEquals(200, drafted.status, drafted.out.toString());
+        String summary = (String) drafted.json().get("summary");
+        for (String expected : new String[]{"Identity check", "PAN card", "You agreed on 15 March 2026.", "Cloudco (Hosting, SG)", "Bureau", "Sent outside India to: SG (Cloudco)", "5 years", "Tax records", "consent is not needed"})
+            assertTrue(summary.contains(expected), expected + " in:\n" + summary);
+        assertFalse(summary.contains("Advertising"), "never agreed, so not listed:\n" + summary);
+
+        assertEquals(200, call(body("_func", "update_rights_request_status", "request_id", id, "status", "FULFILLED", "outcome_note", summary), staff(dpoEmail)).status);
+        PoolDB pool = new PoolDB(); Connection c = pool.getConnection();
+        try { assertEquals(1, org.tsicoop.dpdpcms.util.ErasureScrub.scrub(c, fid, user).rightsRequests); }
+        finally { pool.cleanup(null, null, c); }
+        assertEquals(org.tsicoop.dpdpcms.util.ErasureScrub.ERASED_TEXT, scalar("SELECT outcome_note FROM rights_requests WHERE id = ?::uuid", id));
+    }
+
 }

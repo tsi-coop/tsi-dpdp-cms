@@ -67,6 +67,7 @@ public class Rights implements Action {
             switch (func.toLowerCase()) {
                 case "submit_rights_request": submit(input, fiduciaryId, caller, res, req); break;
                 case "get_rights_request": get(input, caller, res, req); break;
+                case "draft_access_summary": draftSummary(input, caller, res, req); break;
                 case "list_user_rights_requests": listForUser(fiduciaryId, caller, res, req); break;
                 case "list_rights_requests": listForFiduciary(input, fiduciaryId, caller, res, req); break;
                 case "assign_rights_request": assign(input, caller, res, req); break;
@@ -249,6 +250,25 @@ public class Rights implements Action {
         } finally { pool.cleanup(null, null, conn); }
     }
 
+    /** A first draft of the s.11 summary for the DPO to check. Nothing is stored or sent. */
+    private void draftSummary(JSONObject input, Caller c, HttpServletResponse res, HttpServletRequest req) throws SQLException {
+        if (!c.isStaff()) { OutputProcessor.errorResponse(res, 403, "Forbidden", "Staff only.", req.getRequestURI()); return; }
+        UUID id = parseUuid((String) input.get("request_id"));
+        if (id == null) { OutputProcessor.errorResponse(res, 400, "Bad Request", "'request_id' is required.", req.getRequestURI()); return; }
+        PoolDB pool = new PoolDB(); Connection conn = null; RequestRow row; String summary;
+        try {
+            conn = pool.getConnection();
+            row = loadRow(conn, id);
+            if (!mayAccess(row, c, res, req)) return;
+            if (!"ACCESS".equals(row.type)) { OutputProcessor.errorResponse(res, 400, "Bad Request", "A summary is drafted for access requests only.", req.getRequestURI()); return; }
+            summary = org.tsicoop.dpdpcms.util.AccessSummary.draft(conn, row.fiduciaryId, row.userId, row.reference);
+        } finally { pool.cleanup(null, null, conn); }
+        JSONObject out = new JSONObject();
+        out.put("summary", summary);
+        OutputProcessor.send(res, 200, out);
+        new Audit().logEventAsync(row.userId, row.fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, c.loginUserId, "RIGHTS_SUMMARY_DRAFTED", "Ref: " + row.reference);
+    }
+
     private void listForUser(UUID fiduciaryId, Caller c, HttpServletResponse res, HttpServletRequest req) throws SQLException {
         String userId = c.principalId();
         if (userId == null || userId.isEmpty() || fiduciaryId == null) { OutputProcessor.errorResponse(res, 400, "Bad Request", "'user_id' is required.", req.getRequestURI()); return; }
@@ -343,13 +363,19 @@ public class Rights implements Action {
         } finally { pool.cleanup(null, null, conn); }
         OutputProcessor.send(res, 200, new JSONObject() {{ put("success", true); }});
         // Tracking only: nothing is sent to apps. The principal is told about the outcome.
-        new Audit().logEventAsync(row.userId, row.fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, c.loginUserId, "RIGHTS_REQUEST_STATUS_UPDATED", "Ref: " + row.reference + " Status: " + newStatus + (note != null ? " Note: " + note.trim() : ""));
+        new Audit().logEventAsync(row.userId, row.fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, c.loginUserId, "RIGHTS_REQUEST_STATUS_UPDATED", "Ref: " + row.reference + " Status: " + newStatus + auditNote(row.type, note));
         // A person whose data was erased: the request's description is cleared once it closes.
         if (newStatus.equals("FULFILLED") || newStatus.equals("REJECTED")) org.tsicoop.dpdpcms.util.ErasureScrub.runIfErased(row.fiduciaryId, row.userId);
         String notif = newStatus.equals("FULFILLED") ? Constants.NOTIF_RIGHTS_FULFILLED : newStatus.equals("REJECTED") ? Constants.NOTIF_RIGHTS_REJECTED : null;
         if (notif != null) {
             try { new CESService().insertNotification("PRINCIPAL", row.userId, row.fiduciaryId.toString(), notif); } catch (SQLException e) { e.printStackTrace(); }
         }
+    }
+
+    /** The activity log cannot be erased, so the outcome of an access request (a summary about the person) is not copied into it. */
+    private static String auditNote(String type, String note) {
+        if (note == null) return "";
+        return "ACCESS".equals(type) ? " Note: kept on the request" : " Note: " + note.trim();
     }
 
     // ---------------------------------------------------------------------------------------

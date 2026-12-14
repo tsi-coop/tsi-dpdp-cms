@@ -206,7 +206,7 @@
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700">Description</label>
-                <textarea id="breach-description" rows="3" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+                <textarea id="breach-description" rows="3" required placeholder="What happened, when, and how much data" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -246,12 +246,29 @@
                 <p class="mt-1 text-xs text-slate-400">Processed in the background - use this for large lists instead of the text box above.</p>
             </div>
             <div>
+                <label for="breach-location" class="block text-sm font-medium text-gray-700">Where It Happened</label>
+                <textarea id="breach-location" rows="2" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm" placeholder="e.g. The customer database hosted in Mumbai"></textarea>
+            </div>
+            <div>
+                <label for="breach-consequences" class="block text-sm font-medium text-gray-700">What It May Mean for the People Affected</label>
+                <textarea id="breach-consequences" rows="2" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm" placeholder="e.g. Your phone number could be used for fraud calls"></textarea>
+            </div>
+            <div>
+                <label for="breach-measures" class="block text-sm font-medium text-gray-700">What You Are Doing About It</label>
+                <textarea id="breach-measures" rows="2" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm" placeholder="e.g. We have closed the access and reset all sessions"></textarea>
+            </div>
+            <div>
                 <label class="block text-sm font-medium text-gray-700">Actionable Steps for Affected Principals</label>
                 <textarea id="breach-actionable-steps" rows="3" required class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm" placeholder="e.g. Reset your password immediately, watch for phishing emails referencing..."></textarea>
             </div>
+            <div id="breach-preview" class="hidden p-3 rounded-md bg-amber-50 border border-amber-200">
+                <p class="text-sm font-semibold">Each person will be sent this. Check it, then report.</p>
+                <p class="text-xs text-gray-500">Your text goes out as typed, in every language of the message.</p>
+                <div id="breach-preview-body" class="mt-2 text-sm text-gray-700 max-h-48 overflow-y-auto"></div>
+            </div>
             <div class="modal-footer">
                 <button type="button" onclick="closeModal('report-modal-overlay')" class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm font-medium hover:bg-gray-300">Cancel</button>
-                <button type="submit" id="report-submit-btn" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-opacity-90">Report Breach &amp; Notify Principals</button>
+                <button type="submit" id="report-submit-btn" class="primary-bg text-white px-4 py-2 rounded-md text-sm font-medium hover:bg-opacity-90">Preview Message</button>
             </div>
         </form>
     </div>
@@ -300,14 +317,45 @@
             </form>
         </div>
 
-        <h3 class="font-semibold text-lg mt-4 border-b pb-1">Description</h3>
-        <p id="detail-description" class="p-2 bg-gray-50 rounded-md text-gray-700 mt-2 mb-4"></p>
+        <h3 class="font-semibold text-lg mt-4 border-b pb-1">Details for the Board Report</h3>
+        <form id="details-form" class="mt-3 mb-4 space-y-3">
+            <p class="text-xs text-gray-500">Fill in as the investigation goes. The reports show anything empty as not yet recorded. Messages already sent do not change.</p>
+            <div>
+                <label for="details-description" class="block text-sm font-medium text-gray-700">Description</label>
+                <textarea id="details-description" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <div>
+                <label for="details-location" class="block text-sm font-medium text-gray-700">Where it happened</label>
+                <textarea id="details-location" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <div>
+                <label for="details-consequences" class="block text-sm font-medium text-gray-700">Likely effects on the people affected</label>
+                <textarea id="details-consequences" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <div>
+                <label for="details-risk_measures" class="block text-sm font-medium text-gray-700">What is being done about it</label>
+                <textarea id="details-risk_measures" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <div>
+                <label for="details-cause" class="block text-sm font-medium text-gray-700">Cause: events and reasons</label>
+                <textarea id="details-cause" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <div>
+                <label for="details-responsible_findings" class="block text-sm font-medium text-gray-700">Findings on who caused it</label>
+                <textarea id="details-responsible_findings" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <div>
+                <label for="details-prevention" class="block text-sm font-medium text-gray-700">How it will be prevented</label>
+                <textarea id="details-prevention" rows="2" class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
+            </div>
+            <button type="submit" id="details-btn" class="bg-slate-700 text-white px-3 py-1 rounded-md text-sm font-medium hover:bg-slate-800">Save details</button>
+        </form>
 
-        <h3 class="font-semibold text-lg mt-4 border-b pb-1">Actionable Steps Sent to Principals</h3>
+        <h3 class="font-semibold text-lg mt-4 border-b pb-1">Steps for Principals to Protect Themselves</h3>
         <p id="detail-actionable-steps" class="p-2 bg-gray-50 rounded-md text-gray-700 mt-2 mb-4"></p>
 
         <h3 class="font-semibold text-lg mt-4 border-b pb-1">Message Sent to Principals</h3>
-        <div id="detail-sent-message" class="p-2 bg-gray-50 rounded-md text-gray-700 mt-2 mb-4 text-sm"></div>
+        <div id="detail-sent-message" class="p-2 bg-gray-50 rounded-md text-gray-700 mt-2 mb-4 text-sm whitespace-pre-wrap"></div>
 
         <div class="flex justify-between items-center mt-4 border-b pb-1">
             <h3 class="font-semibold text-lg">Principals Notified</h3>
@@ -702,6 +750,21 @@
         btn.disabled = false;
     });
 
+    const DETAIL_FIELDS = ['description', 'location', 'consequences', 'risk_measures', 'cause', 'responsible_findings', 'prevention'];
+    document.getElementById('details-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const payload = { "_func": "update_breach_details", "id": e.target.getAttribute('data-id') };
+        DETAIL_FIELDS.forEach(f => { payload[f] = document.getElementById('details-' + f).value; });
+        try {
+            const response = await fetch(API_URL_BREACH, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${AUTH_TOKEN}` },
+                body: JSON.stringify(payload)
+            });
+            alert(response.ok ? 'Details saved.' : 'Could not save the details.');
+        } catch (err) { alert('Network error.'); }
+    });
+
     async function viewBreach(id) {
         try {
             const response = await fetch(API_URL_BREACH, {
@@ -724,7 +787,8 @@
                 : 'Not tracked (reported before deadlines were introduced)';
             deadlineEl.className = deadlineClass(b);
             renderBoardSection(b, id);
-            document.getElementById('detail-description').textContent = b.description;
+            DETAIL_FIELDS.forEach(f => { document.getElementById('details-' + f).value = b[f] || ''; });
+            document.getElementById('details-form').setAttribute('data-id', id);
             document.getElementById('detail-actionable-steps').textContent = b.actionable_steps;
             document.getElementById('new-status').value = b.status;
             document.getElementById('resolution-notes').value = b.resolution_notes || '';
@@ -796,11 +860,35 @@
         summary.textContent = `${count} Principal ID(s) found in ${file.name}.`;
     });
 
+    // The first press shows the message; the second reports and sends. Any change asks for a fresh look.
+    let previewed = false;
+    function clearPreview() {
+        previewed = false;
+        document.getElementById('breach-preview').classList.add('hidden');
+        document.getElementById('report-submit-btn').textContent = 'Preview Message';
+    }
+    reportForm.addEventListener('input', clearPreview);
+    reportForm.addEventListener('change', clearPreview);
+    reportForm.addEventListener('reset', clearPreview);
+
+    function showPreview(messages) {
+        const body = document.getElementById('breach-preview-body');
+        body.textContent = '';
+        Object.keys(messages).sort((a, b) => (a === 'en' ? -1 : b === 'en' ? 1 : a.localeCompare(b))).forEach(lang => {
+            const block = document.createElement('div');
+            block.style.whiteSpace = 'pre-wrap';
+            block.className = 'mb-3';
+            block.textContent = `[${lang}]\n${messages[lang]}`;
+            body.appendChild(block);
+        });
+        document.getElementById('breach-preview').classList.remove('hidden');
+    }
+
     reportForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const btn = document.getElementById('report-submit-btn');
         btn.disabled = true;
-        btn.textContent = 'Reporting...';
+        btn.textContent = previewed ? 'Reporting...' : 'Preparing...';
 
         try {
             const userIdsRaw = document.getElementById('breach-user-ids').value.trim();
@@ -824,7 +912,11 @@
                 "affected_policy_id": purposeSelect.value ? selectedPurposeOption.dataset.policyId : undefined,
                 "affected_user_ids": affectedUserIds.length ? affectedUserIds : undefined,
                 "affected_user_ids_csv": affectedUserIdsCsv,
-                "actionable_steps": document.getElementById('breach-actionable-steps').value
+                "actionable_steps": document.getElementById('breach-actionable-steps').value,
+                "location": document.getElementById('breach-location').value,
+                "consequences": document.getElementById('breach-consequences').value,
+                "risk_measures": document.getElementById('breach-measures').value,
+                "dry_run": !previewed
             };
 
             const response = await fetch(API_URL_BREACH, {
@@ -833,7 +925,10 @@
                 body: JSON.stringify(payload)
             });
 
-            if (response.ok) {
+            if (response.ok && !previewed) {
+                showPreview((await response.json()).messages);
+                previewed = true;
+            } else if (response.ok) {
                 const result = await response.json();
                 let message = `Breach reported. ${result.affected_principal_count} affected principal(s) notified.`;
                 if (result.csv_job_queued) {
@@ -845,13 +940,14 @@
                 document.getElementById('breach-csv-summary').textContent = '';
                 loadBreaches();
             } else {
-                alert("Failed to report breach.");
+                const problem = await response.json().catch(() => ({}));
+                alert("Failed to report breach. " + (problem.message || problem.error || ''));
             }
         } catch (err) {
             alert("Network error while reporting breach.");
         } finally {
             btn.disabled = false;
-            btn.textContent = 'Report Breach & Notify Principals';
+            btn.textContent = previewed ? 'Report Breach & Notify Principals' : 'Preview Message';
         }
     });
 

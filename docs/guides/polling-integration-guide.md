@@ -130,7 +130,7 @@ A list of notifications:
 
 `notification_type` takes the values listed in the [Webhook Integration Guide](webhook-integration-guide.md#notification-types).
 
-`messages` holds the text the DPO set for that type. It is `null` if the DPO set none. It may hold more languages than the policy uses. Send the person one message, in the language they prefer, not all of them.
+`messages` holds the text the DPO set for that type. It is `null` if the DPO set none. A breach notification is different: its text also carries the details of that breach, so send it as it is. It may hold more languages than the policy uses. Send the person one message, in the language they prefer, not all of them.
 
 ### Marking a notification handled
 

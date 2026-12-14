@@ -869,6 +869,23 @@
         else alert((result && result.message) || 'Could not revoke the nomination.');
     }
 
+    // A long outcome, such as the summary given on an access request, is opened and can be downloaded.
+    function outcomeHtml(r) {
+        const text = `<div style="white-space:pre-wrap;">${esc(r.outcome_note)}</div>`;
+        if (r.outcome_note.length <= 200 && !r.outcome_note.includes('\n')) return text;
+        return `<details><summary style="cursor:pointer;color:#0f766e;font-weight:600;">Read</summary>${text}
+            <button style="background:none;border:none;color:#0f766e;font-weight:600;cursor:pointer;padding:0;font-size:0.75rem;" onclick="downloadOutcome(${jsArg(r.request_id)})">Download</button></details>`;
+    }
+    function downloadOutcome(id) {
+        const r = rightsList.find(x => x.request_id === id);
+        if (!r) return;
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([r.outcome_note], { type: 'text/plain;charset=utf-8' }));
+        a.download = r.reference_number + '.txt';
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
     function renderRightsView(area) {
         const rows = rightsList.length === 0
             ? `<tr><td colspan="6" style="text-align:center;padding:40px;color:#64748b;font-style:italic;">You have not made any requests yet.</td></tr>`
@@ -886,7 +903,7 @@
                     <td style="color:#64748b;">${esc(formatTimestamp(r.submission_timestamp).split(',')[0])}</td>
                     <td style="color:#64748b;">${deadline}</td>
                     <td>${getStatusBadge(r.status)}</td>
-                    <td style="color:#475569;font-size:0.8rem;">${r.outcome_note ? esc(r.outcome_note) : (open ? '<span style="color:#94a3b8;">In progress</span>' : '')}${complain ? '<div style="margin-top:6px;">' + complain + '</div>' : ''}</td>
+                    <td style="color:#475569;font-size:0.8rem;">${r.outcome_note ? outcomeHtml(r) : (open ? '<span style="color:#94a3b8;">In progress</span>' : '')}${complain ? '<div style="margin-top:6px;">' + complain + '</div>' : ''}</td>
                 </tr>`;
             }).join('');
 

@@ -514,7 +514,11 @@
   function button(key) { return label('buttons', key); }
   function direction() { return RTL.indexOf(state.lang.toLowerCase().split('-')[0]) > -1 ? 'rtl' : 'ltr'; }
 
+  // Own names for Eighth Schedule languages that browsers often lack, or give only in English.
+  var OWN_NAMES = { brx: 'बड़ो', doi: 'डोगरी', kok: 'कोंकणी', mai: 'मैथिली', mni: 'ꯃꯩꯇꯩꯂꯣꯟ', sat: 'ᱥᱟᱱᱛᱟᱲᱤ' };
   function languageName(code) {
+    var own = OWN_NAMES[code.toLowerCase().split('-')[0]];
+    if (own) return own;
     try { return new Intl.DisplayNames([code], { type: 'language' }).of(code) || code; } catch (e) { return code; }
   }
 

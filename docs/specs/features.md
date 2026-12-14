@@ -90,7 +90,7 @@ For: fiduciary applications, which record it; the DPO and Auditor, who review it
 For: Data Principals; the DPO; Operators, for the items assigned to them.
 
 - An evaluation rights portal: sign in with a one-time code, view and manage consents and their history.
-- Access and correction requests (s.11, s.12), with a reference number, assignment, outcome and optional deadline. The DPO sees where the person's data lives: apps, purposes and RoPA entries.
+- Access and correction requests (s.11, s.12), with a reference number, assignment, outcome and optional deadline. The DPO sees where the person's data lives: apps, purposes and RoPA entries. For an access request the CMS drafts the summary of data, use and recipients. The DPO checks it, and the person reads and downloads it in My Rights.
 - Erasure requests.
 - A withdrawal or erasure by the DPO needs a written reason and the person's grievance or rights request reference. Both go into the audit log with who acted. The DPO can log the person's request there and then, and read its reference out to them.
 - Nominations (s.14). Contact details are encrypted, and masked for the DPO.
@@ -109,12 +109,14 @@ For: DPO; Operators; Data Processors.
 - A processor can report a legal duty to keep data.
 - Time-bound legal holds, with a written reason. Deferred purges resume when the hold ends. A hold placed while a purge is being raised still holds that purge, including the DPO's manual-review entry.
 - A person's own erasure is always a full erasure, even for a purpose an older closure set to de-identify.
-- The CMS's own records on erasure. Principal IDs are opaque, so the ID stays on consent records, purge requests, grievances, requests and the audit log, as proof of notice, consent and erasure (s.6(10)). Free text and files about the person are cleared: grievance subjects, descriptions, attachments and feedback comments, rights request descriptions, nominee details and guardian proof. Open grievances and requests are cleared when they close. Nothing is cleared while a legal hold is active. The CMS clears its own copies at once; it does not wait for the Apps to confirm their purges. Each clearing is audited, with counts only.
+- The CMS's own records on erasure. Principal IDs are opaque, so the ID stays on consent records, purge requests, grievances, requests and the audit log, as proof of notice, consent and erasure (s.6(10)). Free text and files about the person are cleared: grievance subjects, descriptions, attachments and feedback comments, rights request descriptions and access summaries, nominee details and guardian proof. Open grievances and requests are cleared when they close. Nothing is cleared while a legal hold is active. The CMS clears its own copies at once; it does not wait for the Apps to confirm their purges. Each clearing is audited, with counts only.
 
 ## Breach management
 
 For: DPO.
 
+- Each affected person's message says what happened, what it may mean, what is being done, how to stay safe and whom to contact (r.7(1)). The DPO previews it before sending.
+- The Board report holds location, impact, cause, who caused it, measures and prevention (r.7(2)). These can be filled in as the investigation goes.
 - Report a breach, with configurable breach types.
 - Notify the people affected, entered on screen or uploaded as a CSV file.
 - Track the deadlines for people and for the Board (72 hours by default), with countdowns and alerts.
@@ -125,6 +127,7 @@ For: DPO.
 
 For: DPO, Auditor and Admin.
 
+- Viewing personal data is logged: who viewed, what they opened, when and the principal ID, for console users and connected systems. A list is one entry. Downloads of exports and breach reports are included. The data itself is not copied into the log.
 - A security alert when failed logins pass a threshold in 15 minutes: an audit entry, a log line and a banner on the admin dashboard.
 - An append-only, hash-chained audit ledger. Search it, and verify the chain on demand; a daily job also verifies it.
 - A daily checkpoint of the ledger, shown to the DPO with a download to keep outside the CMS.

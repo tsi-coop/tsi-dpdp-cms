@@ -614,7 +614,7 @@ Then upgrade:
 
 1. Back up.
 2. Stop the application. Leave the database running.
-3. Apply `db/40` to `db/47`, in order. Each is safe to run again.
+3. Apply `db/40` to `db/48`, in order. Each is safe to run again.
 4. Deploy the new version. Do not start the old one again: it cannot change consent records after `db/42`, and as `tsi_app` it sees no rows after `db/47`.
 5. Give the application its own database account: [Step 4b](#step-4b-give-the-application-its-own-database-account). It is optional, but [organisation separation](#organisation-separation) works only with it.
 

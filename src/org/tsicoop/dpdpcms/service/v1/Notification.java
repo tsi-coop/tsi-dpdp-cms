@@ -354,7 +354,9 @@ public class Notification implements Action {
         ResultSet rs = null;
         PoolDB pool = new PoolDB();
 
-        StringBuilder sqlBuilder = new StringBuilder("SELECT n.id, n.recipient_type, n.recipient_id, n.fiduciary_id, n.notification_type, n.created_at, n.read_at, t.messages " +
+        StringBuilder sqlBuilder = new StringBuilder("SELECT n.id, n.recipient_type, n.recipient_id, n.fiduciary_id, n.notification_type, n.created_at, n.read_at, " +
+                // A breach notice carries that incident's details, saved with it; other types take the current template.
+                "CASE WHEN n.breach_id IS NOT NULL THEN COALESCE(n.message_snapshot, t.messages) ELSE t.messages END AS messages " +
                 "FROM notifications n LEFT JOIN notification_message_templates t ON t.fiduciary_id = n.fiduciary_id AND t.notification_type = n.notification_type WHERE 1=1");
         List<Object> params = new ArrayList<>();
 

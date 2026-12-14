@@ -1,5 +1,6 @@
 package org.tsicoop.dpdpcms.framework;
 
+import org.tsicoop.dpdpcms.util.ViewLog;
 import org.tsicoop.dpdpcms.util.AppVersion;
 import org.tsicoop.dpdpcms.util.Env;
 import jakarta.servlet.*;
@@ -212,6 +213,7 @@ public class InterceptingFilter implements Filter {
             if (!AccessControl.check(req, res, "job", "download_file")) return;
             try (OrgScope.Scope org = operatorScope(req)) {
                 new Job().post(req, res);
+                ViewLog.record(req, res, "job", "download_file");
             }
             return;
         }
@@ -420,6 +422,7 @@ public class InterceptingFilter implements Filter {
                 boolean validRequest = action.validate(method, req, res);
                 if (validRequest) {
                     action.post(req, res);
+                    ViewLog.record(req, res, serviceName, func);
                 }
             }
         } catch (Exception e) { // Catch any other unexpected exceptions

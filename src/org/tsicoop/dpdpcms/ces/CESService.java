@@ -881,6 +881,10 @@ public class CESService {
         try {
             pool = new PoolDB();
             conn = pool.getConnection();
+            // An affected person is told about the breach itself, not only the template (r.7(1)).
+            if (breachId != null && "PRINCIPAL".equals(recipientType)) {
+                messages = org.tsicoop.dpdpcms.util.BreachMessage.forBreach(conn, UUID.fromString(fiduciaryId), recipientId, breachId, messages);
+            }
             stmt = conn.prepareStatement(sql);
             stmt.setString(1, recipientType);
             stmt.setString(2, recipientId);

@@ -217,7 +217,13 @@
               "sd",
               "ks",
               "sa",
-              "ur"
+              "ur",
+              "brx",
+              "doi",
+              "kok",
+              "mai",
+              "mni",
+              "sat"
             ],
             "description": "Mandatory ISO 639-1 language code for the policy content (lowercase, e.g. 'en', 'ta')."
           }

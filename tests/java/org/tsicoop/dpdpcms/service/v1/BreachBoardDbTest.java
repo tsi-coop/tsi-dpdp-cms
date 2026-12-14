@@ -66,7 +66,8 @@ class BreachBoardDbTest {
 
     private static String report(Instant detectedAt) throws Exception {
         Call k = breach(body("_func", "report_breach", "fiduciary_id", fid.toString(), "title", "Test breach " + UUID.randomUUID().toString().substring(0, 6),
-                "description", "d", "detected_at", detectedAt.toString(), "actionable_steps", "Change your password."), dpoEmail);
+                "description", "d", "detected_at", detectedAt.toString(), "actionable_steps", "Change your password.",
+                "location", "Mumbai", "consequences", "Phishing calls.", "risk_measures", "Access closed."), dpoEmail);
         assertEquals(201, k.status, k.out.toString());
         return (String) k.json().get("id");
     }

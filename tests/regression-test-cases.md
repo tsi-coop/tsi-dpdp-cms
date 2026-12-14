@@ -391,6 +391,22 @@ Steps: Open Reports and choose Notification Log: the End Date locks to the Start
 Expected Result: The two-day `create_job` call is refused with `400` (one day at a time) and no job is queued. The one-day export has one row per notification on that day, for this fiduciary only, with `created_at`, `recipient_type`, `recipient`, `notification_type`, `read_at`, `breach_id` (breach notifications only), `message_en` and `message_all_languages`. The earlier rows keep the old wording and the new row has the new wording. Rows created before the upgrade have empty message columns.
 Last Verified: not yet run
 
+### TC-DPO-23: Breach message and Board report
+Type: UI / API · Priority: Critical
+Preconditions: `db/48_breach_details.sql` applied; an active policy with a contact; a breach message template; a Notification webhook.
+Steps: As DPO report a breach: fill every box and choose Preview Message. Change a box, preview again, then report. Open the breach, fill in cause, who caused it and prevention, save, and download both reports. Report one with a CSV of people.
+Expected Result: Nothing is sent by the preview. Each person's message, on the webhook and on polling, has the template followed by what happened, when, the effects, the measures, the safety steps and the contact. The reports hold the saved details, and empty ones say not yet recorded. CSV recipients get the same message.
+Automated: `BreachMessageDbTest` (screen steps, webhook and CSV are manual).
+Last Verified: not yet run
+
+### TC-DPO-22: Viewing personal data is logged
+Type: UI / API · Priority: High
+Preconditions: A DPO, a principal with a consent record and a grievance, an API key, and a finished export job.
+Steps: As DPO open the Principals list, that principal's history, the grievance, and download the export. Read the principal's history with the API key. As the principal, view the same in My Rights. Try a read that is refused. Wait three minutes, then filter the Audit screen by Personal Data Viewed.
+Expected Result: One entry for each of the DPO's and the key's views, naming the user or app, what was opened and the principal ID, or `(list)`. None for the principal's own views or the refused read. No entry holds the data viewed.
+Automated: `ViewLogDbTest` (screen steps are manual).
+Last Verified: not yet run
+
 ### TC-DPO-21: Load consents given before the Act
 Type: UI / API · Priority: High
 Preconditions: An active policy with a consent purpose, a child-restricted purpose and a legal-obligation purpose; a DPO, an Operator and an Auditor; a Notification webhook.
@@ -510,6 +526,14 @@ Type: UI · Priority: Critical
 Steps: Tab through login + dashboard without a mouse; open/close both modals via Escape and Tab-cycling; run a screen reader through the save/error flows.
 Expected Result: All interactive elements reachable in logical order; modals trap focus and restore it on close; status changes are announced via `aria-live`. Full detail: v0.5.2 accessibility work (RELEASE_NOTES.md).
 Last Verified: v0.5.4 · 2026-10-27 · partial - automated half passes: 3 role=tab, modal role=dialog aria-modal=true, Tab x12 keeps focus inside the dialog, Escape closes it and focus returns to the trigger button, aria-live status regions present (save banners, verify result). The screen-reader pass (announcements on save/error) was NOT run - it needs a human with a screen reader
+
+### TC-RTS-13: Summary for an access request (Section 11)
+Type: UI / API · Priority: High
+Preconditions: A person with a consent for a purpose whose RoPA entry names a processor and a transfer abroad, a purpose they withdrew, and a policy with a legal-obligation purpose.
+Steps: Submit an access request. In DPO Console → Rights open it and choose Draft summary. Edit the text and mark it Fulfilled. Sign in to the portal as that person, open it, and download it. Then erase the person.
+Expected Result: The draft lists each purpose with its basis, the choice and date, kinds of data, how long they are kept, recipients and transfers. The person sees the text line by line and can download it. The activity log does not hold the text. After erasure the text is cleared.
+Automated: `RightsDbTest` (the screens are manual).
+Last Verified: not yet run
 
 ### TC-RTS-12: Verifiable parental consent (Section 9)
 Type: UI · Priority: High

@@ -16,7 +16,7 @@ import java.util.UUID;
  * The decision (v0.7): the CMS keeps the person's opaque ID on consent records, purge requests and audit entries, as proof
  * of notice, consent and erasure (DPDP s.6(10)). It does not pseudonymise them. What it clears is free text and files that
  * can hold the person's details: grievance subjects, descriptions, attachments and feedback comments; rights request
- * descriptions; nominee details; guardian proof. The rows stay, with the ID, reference, dates and status, so the record
+ * descriptions and the summaries given on access requests; nominee details; guardian proof. The rows stay, with the ID, reference, dates and status, so the record
  * still shows the request existed and how it was handled.
  *
  * Open grievances and rights requests are left alone until they close, so the DPO can still handle them; closing one
@@ -67,9 +67,10 @@ public final class ErasureScrub {
                     "AND (description IS DISTINCT FROM ? OR feedback_comment IS NOT NULL OR COALESCE(attachments::text, '[]') <> '[]')",
                     ERASED_TEXT, ERASED_TEXT, userId, fiduciaryId, ERASED_TEXT);
             out.rightsRequests = update(conn,
-                    "UPDATE rights_requests SET description = ?, last_updated_at = NOW() " +
-                    "WHERE user_id = ? AND fiduciary_id = ? AND status IN ('FULFILLED', 'REJECTED') AND description IS DISTINCT FROM ?",
-                    ERASED_TEXT, userId, fiduciaryId, ERASED_TEXT);
+                    "UPDATE rights_requests SET description = ?, outcome_note = CASE WHEN type = 'ACCESS' AND outcome_note IS NOT NULL THEN ? ELSE outcome_note END, last_updated_at = NOW() " +
+                    "WHERE user_id = ? AND fiduciary_id = ? AND status IN ('FULFILLED', 'REJECTED') " +
+                    "AND (description IS DISTINCT FROM ? OR (type = 'ACCESS' AND outcome_note IS NOT NULL AND outcome_note IS DISTINCT FROM ?))",
+                    ERASED_TEXT, ERASED_TEXT, userId, fiduciaryId, ERASED_TEXT, ERASED_TEXT);
             out.nominations = update(conn, "DELETE FROM nominations WHERE user_id = ? AND fiduciary_id = ?", userId, fiduciaryId);
             out.guardianProofs = update(conn,
                     "UPDATE parental_verification_logs SET proof_metadata = '{}'::jsonb " +

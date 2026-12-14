@@ -3,6 +3,7 @@ package org.tsicoop.dpdpcms.service.v1;
 import org.tsicoop.dpdpcms.util.AppVersion;
 import org.tsicoop.dpdpcms.util.BoardIntimation;
 import org.tsicoop.dpdpcms.util.BreachDeadline;
+import org.tsicoop.dpdpcms.util.BreachMessage;
 import org.tsicoop.dpdpcms.framework.*;
 import org.tsicoop.dpdpcms.util.Constants;
 import org.tsicoop.dpdpcms.ces.CESService;
@@ -97,11 +98,15 @@ public class Breach implements Action {
                     JSONArray explicitUserIds = (JSONArray) input.get("affected_user_ids");
                     String affectedUserIdsCsv = (String) input.get("affected_user_ids_csv");
                     String breachCategory = (String) input.get("breach_category");
+                    String location = (String) input.get("location");
+                    String consequences = (String) input.get("consequences");
+                    String riskMeasures = (String) input.get("risk_measures");
 
                     if (fiduciaryId == null || title == null || title.isEmpty() || description == null || description.isEmpty()
-                            || detectedAtStr == null || detectedAtStr.isEmpty() || actionableSteps == null || actionableSteps.isEmpty()) {
+                            || detectedAtStr == null || detectedAtStr.isEmpty() || actionableSteps == null || actionableSteps.isEmpty()
+                            || isBlank(location) || isBlank(consequences) || isBlank(riskMeasures)) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request",
-                                "'fiduciary_id', 'title', 'description', 'detected_at', and 'actionable_steps' are required for 'report_breach'.", req.getRequestURI());
+                                "'fiduciary_id', 'title', 'description', 'detected_at', 'location', 'consequences', 'risk_measures' and 'actionable_steps' are required for 'report_breach'.", req.getRequestURI());
                         return;
                     }
 
@@ -120,8 +125,15 @@ public class Breach implements Action {
                             ? Constants.NOTIF_BREACH + "_" + breachCategory.trim().toUpperCase().replaceAll("[^A-Z0-9_]", "_")
                             : Constants.NOTIF_BREACH;
 
+                    // What each person would be sent, for the DPO to read first. Nothing is recorded or sent.
+                    if (Boolean.TRUE.equals(input.get("dry_run"))) {
+                        OutputProcessor.send(res, HttpServletResponse.SC_OK, previewMessage(fiduciaryId, notificationType,
+                                new BreachMessage.Facts(description, detectedAt.toInstant(), consequences, riskMeasures, actionableSteps)));
+                        return;
+                    }
+
                     JSONObject output = reportBreach(fiduciaryId, title, description, detectedAt, severity, actionableSteps,
-                            affectedPurposeId, affectedPolicyId, affectedDataCategories, explicitUserIds, affectedUserIdsCsv, notificationType, loginUserId);
+                            location, consequences, riskMeasures, affectedPurposeId, affectedPolicyId, affectedDataCategories, explicitUserIds, affectedUserIdsCsv, notificationType, loginUserId);
                     OutputProcessor.send(res, HttpServletResponse.SC_CREATED, output);
                     break;
                 }
@@ -176,6 +188,20 @@ public class Breach implements Action {
                             && rejectIfNotOwnFiduciary(UUID.fromString((String) targetBreach.get("fiduciary_id")), loginUserId, req, res)) return;
                     updateBreachStatus(UUID.fromString(id), status, resolutionNotes, loginUserId, appId);
                     OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); put("message", "Breach status updated."); }});
+                    break;
+                }
+
+                case "update_breach_details": {
+                    if (InputProcessor.rejectIfOperator(req, res)) return;
+                    String id = (String) input.get("id");
+                    JSONObject target = id == null || id.isEmpty() ? null : getBreachFromDb(UUID.fromString(id));
+                    if (target == null) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_NOT_FOUND, "Not Found", "Breach incident not found.", req.getRequestURI());
+                        return;
+                    }
+                    if (rejectIfNotOwnFiduciary(UUID.fromString((String) target.get("fiduciary_id")), loginUserId, req, res)) return;
+                    updateBreachDetails(target, input, loginUserId);
+                    OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); }});
                     break;
                 }
 
@@ -284,7 +310,8 @@ public class Breach implements Action {
      * surfaces automatically via Notification.java's existing list_notifications JOIN.
      */
     private JSONObject reportBreach(UUID fiduciaryId, String title, String description, Timestamp detectedAt,
-                                     String severity, String actionableSteps, String affectedPurposeId, String affectedPolicyId,
+                                     String severity, String actionableSteps, String location, String consequences, String riskMeasures,
+                                     String affectedPurposeId, String affectedPolicyId,
                                      JSONArray affectedDataCategories, JSONArray explicitUserIds, String affectedUserIdsCsv,
                                      String notificationType, UUID loginUserId) throws SQLException {
         Set<String> affectedUserIds = new LinkedHashSet<>();
@@ -304,8 +331,9 @@ public class Breach implements Action {
         UUID breachId = null;
 
         String sqlInsert = "INSERT INTO breach_incidents (fiduciary_id, title, description, detected_at, affected_purpose_id, affected_policy_id, " +
-                "affected_data_categories, actionable_steps, severity, affected_principal_count, created_by_user_id, notification_type, notification_deadline, board_notification_deadline) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
+                "affected_data_categories, actionable_steps, severity, affected_principal_count, created_by_user_id, notification_type, notification_deadline, board_notification_deadline, " +
+                "location, consequences, risk_measures) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id";
         Timestamp notificationDeadline = BreachDeadline.deadlineFor(detectedAt, getDeadlineHours(fiduciaryId));
 
         try {
@@ -325,6 +353,9 @@ public class Breach implements Action {
             pstmt.setString(12, notificationType);
             pstmt.setTimestamp(13, notificationDeadline);
             pstmt.setTimestamp(14, notificationDeadline); // the Board has its own record, tracked from the moment of the report
+            pstmt.setString(15, location.trim());
+            pstmt.setString(16, consequences.trim());
+            pstmt.setString(17, riskMeasures.trim());
 
             rs = pstmt.executeQuery();
             if (rs.next()) {
@@ -607,11 +638,72 @@ public class Breach implements Action {
         return result;
     }
 
+    /** Fields the DPO may fill in or correct as the investigation goes; also the column names. */
+    private static final String[] DETAILS = {"description", "location", "consequences", "risk_measures", "cause", "responsible_findings", "prevention"};
+
+    private static boolean isBlank(String s) { return s == null || s.trim().isEmpty(); }
+
+    private JSONObject previewMessage(UUID fiduciaryId, String notificationType, BreachMessage.Facts facts) throws SQLException {
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            JSONObject templates = null;
+            try (PreparedStatement p = conn.prepareStatement("SELECT messages::text FROM notification_message_templates WHERE fiduciary_id = ? AND notification_type = ?")) {
+                p.setObject(1, fiduciaryId); p.setString(2, notificationType);
+                try (ResultSet r = p.executeQuery()) {
+                    if (r.next() && r.getString(1) != null) templates = (JSONObject) new org.json.simple.parser.JSONParser().parse(r.getString(1));
+                }
+            } catch (org.json.simple.parser.ParseException e) {
+                throw new SQLException("Could not read the breach message template: " + e.getMessage(), e);
+            }
+            JSONObject out = new JSONObject();
+            out.put("dry_run", true);
+            out.put("messages", BreachMessage.compose(conn, fiduciaryId, null, templates, facts));
+            return out;
+        } finally {
+            pool.cleanup(null, null, conn);
+        }
+    }
+
+    /** Changes what is given; messages already sent stay as they were. */
+    @SuppressWarnings("unchecked")
+    private void updateBreachDetails(JSONObject breach, JSONObject input, UUID loginUserId) throws SQLException {
+        UUID id = UUID.fromString((String) breach.get("id")), fiduciaryId = UUID.fromString((String) breach.get("fiduciary_id"));
+        JSONObject changed = new JSONObject();
+        for (String field : DETAILS) {
+            if (!(input.get(field) instanceof String)) continue;
+            String value = ((String) input.get(field)).trim();
+            if (value.isEmpty() && "description".equals(field)) continue; // a breach always has one
+            if (!value.equals(breach.get(field) == null ? "" : breach.get(field))) changed.put(field, value);
+        }
+        if (changed.isEmpty()) return;
+        List<String> sets = new ArrayList<>();
+        for (Object field : changed.keySet()) sets.add(field + " = ?"); // names come from DETAILS only
+        PoolDB pool = new PoolDB();
+        Connection conn = null;
+        try {
+            conn = pool.getConnection();
+            try (PreparedStatement p = conn.prepareStatement("UPDATE breach_incidents SET " + String.join(", ", sets) + ", last_updated_at = NOW() WHERE id = ?")) {
+                int i = 1;
+                for (Object field : changed.keySet()) p.setString(i++, (String) changed.get(field));
+                p.setObject(i, id);
+                p.executeUpdate();
+            }
+        } finally {
+            pool.cleanup(null, null, conn);
+        }
+        changed.put("breach_id", id.toString());
+        new Audit().logEventAsync(loginUserId != null ? getOperatorEmail(loginUserId) : "SYSTEM", fiduciaryId,
+                Constants.SERVICE_TYPE_DPO_CONSOLE, loginUserId, "BREACH_DETAILS_UPDATED", changed.toJSONString());
+    }
+
     private JSONObject getBreachFromDb(UUID id) throws SQLException {
         JSONObject breach = null;
         String sql = "SELECT id, fiduciary_id, title, description, detected_at, reported_at, affected_purpose_id, affected_policy_id, " +
                 "affected_data_categories, actionable_steps, severity, status, resolution_notes, affected_principal_count, notification_type, " +
-                "notification_deadline, responded_at, board_notification_deadline, board_notified_at, board_reference " +
+                "notification_deadline, responded_at, board_notification_deadline, board_notified_at, board_reference, " +
+                "location, consequences, risk_measures, cause, responsible_findings, prevention " +
                 "FROM breach_incidents WHERE id = ?";
 
         PoolDB pool = new PoolDB();
@@ -625,6 +717,7 @@ public class Breach implements Action {
             rs = pstmt.executeQuery();
             if (rs.next()) {
                 breach = mapBreachRow(rs);
+                for (String field : DETAILS) breach.put(field, rs.getString(field));
             }
         } finally {
             pool.cleanup(rs, pstmt, conn);
@@ -794,6 +887,13 @@ public class Breach implements Action {
             document.add(new Paragraph("INTERIM REPORT: the incident is still " + status + "; the details below may change.", bodyFont));
         }
 
+        java.util.function.BiConsumer<String, String> section = (heading, field) -> {
+            String value = (String) breach.get(field);
+            document.add(new Paragraph(heading, headingFont));
+            document.add(new Paragraph(value == null || value.isBlank() ? "Not yet recorded." : value, bodyFont));
+            document.add(new Paragraph(" "));
+        };
+
         if (!actionReport) {
             document.add(new Paragraph("Detected At: " + breach.get("detected_at"), bodyFont));
             document.add(new Paragraph("Reported At: " + breach.get("reported_at"), bodyFont));
@@ -815,6 +915,11 @@ public class Breach implements Action {
             document.add(new Paragraph("Extent", headingFont));
             document.add(new Paragraph("Data Principals affected: " + breach.get("affected_principal_count"), bodyFont));
             document.add(new Paragraph(" "));
+
+            section.accept("Location", "location");
+            section.accept("Likely Impact", "consequences");
+            section.accept("Events, Circumstances and Reasons", "cause");
+            section.accept("Findings on Who Caused It", "responsible_findings");
         } else {
             if (breach.get("notification_deadline") != null) {
                 document.add(new Paragraph("Principal Notification Deadline: " + breach.get("notification_deadline") + " (" + breach.get("deadline_state") + ")", bodyFont));
@@ -828,6 +933,9 @@ public class Breach implements Action {
             document.add(new Paragraph("Affected Data Principals Notified", headingFont));
             document.add(new Paragraph("Count notified: " + breach.get("affected_principal_count"), bodyFont));
             document.add(new Paragraph(" "));
+
+            section.accept("Measures to Reduce the Risk", "risk_measures");
+            section.accept("Measures to Prevent Recurrence", "prevention");
 
             document.add(new Paragraph("Actionable Steps Communicated to Affected Principals", headingFont));
             document.add(new Paragraph(String.valueOf(breach.get("actionable_steps")), bodyFont));

@@ -47,6 +47,18 @@
     },
     "breach_category": {
       "type": "string"
+    },
+    "location": {
+      "type": "string"
+    },
+    "consequences": {
+      "type": "string"
+    },
+    "risk_measures": {
+      "type": "string"
+    },
+    "dry_run": {
+      "type": "boolean"
     }
   },
   "required": [
@@ -55,6 +67,9 @@
     "title",
     "description",
     "detected_at",
-    "actionable_steps"
+    "actionable_steps",
+    "location",
+    "consequences",
+    "risk_measures"
   ]
 }

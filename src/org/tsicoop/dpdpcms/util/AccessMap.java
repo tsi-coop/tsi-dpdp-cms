@@ -61,6 +61,7 @@ public final class AccessMap {
         m.put("breach.report_breach", "breaches:write");
         m.put("breach.set_breach_settings", "breaches:write");
         m.put("breach.update_breach_status", "breaches:write");
+        m.put("breach.update_breach_details", "breaches:write");
         m.put("compliance.assign_purge_request", "purges:manage");
         m.put("compliance.list_purge_groups", "purges:read");
         m.put("compliance.bulk_close_purges", "purges:manage");
@@ -160,6 +161,7 @@ public final class AccessMap {
         m.put("rights.list_nominations", "rights:read");
         m.put("rights.revoke_nomination", "rights:write");
         m.put("rights.get_rights_request", "rights:read");
+        m.put("rights.draft_access_summary", "rights:write");
         m.put("rights.list_rights_requests", "rights:read");
         m.put("rights.list_user_rights_requests", "rights:read");
         m.put("rights.submit_rights_request", "rights:write");

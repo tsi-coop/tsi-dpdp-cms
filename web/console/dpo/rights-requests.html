@@ -300,7 +300,7 @@
         </div>
 
         <h3 class="font-semibold text-lg mt-4 border-b pb-1">Outcome</h3>
-        <div id="outcome-recorded" class="hidden mt-2 p-2 bg-gray-50 rounded-md text-sm text-gray-700"></div>
+        <div id="outcome-recorded" class="hidden mt-2 p-2 bg-gray-50 rounded-md text-sm text-gray-700 whitespace-pre-wrap"></div>
         <form id="status-form" class="mt-3 space-y-3">
             <div>
                 <label for="new-status" class="block text-sm font-medium text-gray-700">Change status to</label>
@@ -312,6 +312,8 @@
             </div>
             <div>
                 <label for="outcome-note" class="block text-sm font-medium text-gray-700">Outcome note <span id="note-hint" class="text-gray-400 font-normal"></span></label>
+                <button type="button" id="draft-summary-btn" class="hidden mt-1 text-sm text-indigo-600 hover:text-indigo-900 font-medium">Draft summary</button>
+                <p id="draft-summary-hint" class="hidden text-xs text-gray-500">Check it and add what the CMS does not know. The person sees this text when you mark the request Fulfilled.</p>
                 <textarea id="outcome-note" rows="3" placeholder="Access: how and when the copy was delivered. Correction: what was corrected and which apps you told. Rejection: the reason." class="mt-1 block w-full p-2 border border-gray-300 rounded-md shadow-sm"></textarea>
             </div>
             <div class="modal-footer">
@@ -442,6 +444,17 @@
             `<div><p class="font-medium">Processing activities (ROPA) for those purposes</p>${ropa ? '<ul class="list-disc ml-5">' + ropa + '</ul>' : '<p class="text-gray-500">No active ROPA entry is linked to these purposes.</p>'}</div>`;
     }
 
+    async function draftSummary() {
+        const note = document.getElementById('outcome-note');
+        if (note.value.trim() && !confirm('Replace what is in the outcome note with a new draft?')) return;
+        const r = await api('draft_access_summary', { request_id: currentRequest.request_id });
+        if (!r.ok) { alert('Could not draft the summary: ' + ((r.data && r.data.message) || r.status)); return; }
+        note.value = r.data.summary;
+        note.rows = 18;
+        document.getElementById('draft-summary-hint').classList.remove('hidden');
+    }
+    document.getElementById('draft-summary-btn').addEventListener('click', draftSummary);
+
     function updateNoteHint() {
         const s = document.getElementById('new-status').value;
         document.getElementById('note-hint').textContent = (s === 'FULFILLED' || s === 'REJECTED') ? '(required, at least 10 characters)' : '(optional)';
@@ -472,6 +485,9 @@
         sel.querySelector('option[value="IN_PROGRESS"]').disabled = q.status !== 'NEW';
         sel.value = q.status === 'NEW' ? 'IN_PROGRESS' : 'FULFILLED';
         document.getElementById('outcome-note').value = '';
+        document.getElementById('outcome-note').rows = 3;
+        document.getElementById('draft-summary-btn').classList.toggle('hidden', q.type !== 'ACCESS');
+        document.getElementById('draft-summary-hint').classList.add('hidden');
         updateNoteHint();
 
         if (!IS_OPERATOR) {

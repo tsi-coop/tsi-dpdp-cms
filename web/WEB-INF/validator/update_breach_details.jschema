@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Fill in or correct what is known about a breach",
+  "type": "object",
+  "properties": {
+    "_func": { "type": "string" },
+    "id": { "type": "string" },
+    "fiduciary_id": { "type": "string" },
+    "description": { "type": "string" },
+    "location": { "type": "string" },
+    "consequences": { "type": "string" },
+    "risk_measures": { "type": "string" },
+    "cause": { "type": "string" },
+    "responsible_findings": { "type": "string" },
+    "prevention": { "type": "string" }
+  },
+  "required": ["_func", "id"]
+}
