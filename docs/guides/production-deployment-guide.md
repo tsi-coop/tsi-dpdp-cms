@@ -599,6 +599,45 @@ Docker
 
 Binary: back up, deploy the new WAR, then run each script with `psql -h <host> -U tsi_admin -d <db> -v ON_ERROR_STOP=1 -f db/<file>.sql` (the owner account) and restart Jetty.
 
+### Upgrading to v0.7 (from v0.6.2)
+
+First, check your integrations. These calls behave differently in v0.7:
+
+- A request body with a key given twice, with text after the JSON object, or that is not a JSON object gets `400`.
+- `record_parent_consent` and `link_user` need an API key. A principal's own token gets `403`.
+- A child, or a person with a lawful guardian, cannot give consent or ask for erasure with their own sign-in. Withdrawal still works. Your application acts for the parent or guardian with its API key.
+- A withdrawal or erasure by console staff needs a written reason and the person's grievance or rights request reference.
+- The audit entry for a withdrawal or erasure is an object with `consent_record_id` and `consents`, not a list.
+- Webhooks are sent only to public addresses, and redirects are not followed.
+
+Then upgrade:
+
+1. Back up.
+2. Stop the application. Leave the database running.
+3. Apply `db/40` to `db/47`, in order. Each is safe to run again.
+4. Deploy the new version. Do not start the old one again: it cannot change consent records after `db/42`, and as `tsi_app` it sees no rows after `db/47`.
+5. Give the application its own database account: [Step 4b](#step-4b-give-the-application-its-own-database-account). It is optional, but [organisation separation](#organisation-separation) works only with it.
+
+On a Docker install, `./scripts/db-migrate.sh 40` does steps 1 to 3 ([scripts](../../scripts/README.md)). By hand:
+
+```bash
+set -a; source .env; set +a
+for f in db/4[0-7]_*.sql; do
+  docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < "$f"
+done
+```
+
+(Binary: `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f db/<file>.sql` for each.)
+
+Afterwards:
+
+- Consent records. The database now refuses to change or delete them. A manual correction has to start a transaction and run `SET LOCAL tsi.consent_change = 'on';`.
+- Audit. The Audit screen has a Daily checkpoints page. Download the list now and then, and keep it outside the CMS. A nightly check compares consent records with their audit entries.
+- Alerts. Point your uptime monitor at `/healthz`, and watch the logs for `[SECURITY_ALERT]`.
+- Webhooks. Set `WEBHOOK_ALLOWED_HOSTS` to the hosts your Apps receive webhooks on.
+- Erasures made before v0.7. Their free text and files are not cleared automatically. They are cleared only if one of the person's items closes later, or a hold on them ends.
+- Exports. An export that cannot be written now shows as failed. On Docker, check [Step 4](#step-4-fix-the-reports-folder-permissions-once).
+
 ### Upgrading to v0.6.2 (from v0.6.1)
 
 1. Back up.

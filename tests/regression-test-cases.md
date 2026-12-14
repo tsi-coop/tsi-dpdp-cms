@@ -39,6 +39,7 @@ How it was run:
 8. [Purge Lifecycle (End-to-End)](#8-purge-lifecycle-end-to-end)
 9. [Cross-Cutting / Non-Functional](#9-cross-cutting--non-functional)
 10. [v0.6 additions](#10-v06-additions)
+11. [v0.7 additions](#11-v07-additions)
 
 ---
 
@@ -1284,3 +1285,112 @@ Steps: With a webhook set for the NOTIFICATION category, record a "yes" under ve
 Expected Result: `reconsent_needed` is `false` under 1.0. Under 2.0 it is `true` with `reconsent_why` `CHANGED` and the active version `2.0`, while `consent_granted` stays `true`. Exactly one `policy_reconsent_required` delivery is recorded for 2.0, naming the policy, versions and purposes and no principal. After the principal answers again it is `false`. Version 3.0 sends no event.
 Automated: `PolicyAdditionsDbTest.validationSaysWhenTheNoticeHasChangedAndOneEventGoesToTheFiduciary`; over HTTP, `tests/lifecycle-reconsent-check.sh`
 Last Verified: 2026-12-09 · pass (7 tests in the class; the HTTP script: 24 checks on a rebuilt container, covering give, validate, a changed version going live, `reconsent_needed`, `get_active_consent`, answering again, withdraw, erase, the compliance run that raises the purge requests and a wrong secret). The webhook delivery is recorded but was not received at a real endpoint. An erasure only flags the principal: its purge requests appear when the next compliance run executes (nightly, or run by the DPO), which the script queues itself
+
+---
+
+## 11. v0.7 additions
+
+Added for v0.7. Cases with an Automated line were run on 2026-12-14 as JUnit tests against PostgreSQL 15, as the owner and as
+`tsi_app` (434 tests, 0 failures). The `MFA_ENFORCE=true` run was not done.
+
+### TC-V07-01: Organisations are kept apart by the database
+Type: API · Priority: Critical
+Steps: Connected with the `tsi_app` account, query and change another organisation's rows with no organisation filter; then with no organisation set; then with all.
+Expected Result: Only the organisation's own rows are seen or changed; writing for another is refused; with none set there are no rows. Every table has a policy or is listed as global.
+Automated: `OrgScopeDbTest`; the full suite run as `tsi_app`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-02: The application behaves the same under row-level security
+Type: API · Priority: Critical
+Steps: Run two servers on one database, one as the owner and one as `tsi_app`, and send both the same read calls as each role, API key and principal.
+Expected Result: Answers within an organisation are identical. Another organisation's record ID gets `404` rather than `403` (`get_user` and `get_purge_request` answer an empty `200`).
+Last Verified: 2026-12-14 · pass (throwaway comparison script, over 30,000 calls on each server)
+
+### TC-V07-03: Row-level security can be switched off and on
+Type: Ops · Priority: Medium
+Steps: Run `scripts/rls-off.sql` as the owner, check that `tsi_app` sees every organisation, then run `db/47` again.
+Expected Result: Off: no policy applies. On: policies apply again.
+Last Verified: 
+
+### TC-V07-04: Consent records cannot be changed or deleted
+Type: API · Priority: Critical
+Steps: Try to update, delete and truncate `consent_records`.
+Expected Result: The database refuses, except the changes the CMS makes on purpose.
+Automated: `LifecycleSanityDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-05: Audit entries survive and agree with the records
+Type: API · Priority: Critical
+Steps: Give, withdraw and erase consent; note the day's checkpoint; run the record check.
+Expected Result: Each entry is saved with its record, checkpoints match the log, and the check reports no differences.
+Automated: `LifecycleSanityDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-06: The audit chain can be verified outside the app
+Type: Ops · Priority: High
+Steps: Run `scripts/verify-audit-chain.sh`, or restore a backup without `--live`.
+Expected Result: The script agrees with the app, and names the first broken row if there is one.
+Automated: `AuditChainScriptDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-07: Lawful guardian of a person with a disability
+Type: API · Priority: High
+Steps: Record a guardian, give consent as the guardian and as the person, then end the guardianship.
+Expected Result: Only the guardian's consent counts while it lasts, and it stops counting when it ends.
+Automated: `GuardianshipTest`, `LifecycleSanityDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-08: A child cannot consent with their own sign-in
+Type: API · Priority: Critical
+Steps: With a child's principal token, give consent, ask for erasure and withdraw.
+Expected Result: Consent and erasure are refused; withdrawal works.
+Automated: `LifecycleSanityDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-09: Staff withdrawal and erasure need a reason and a reference
+Type: API · Priority: High
+Steps: As DPO, withdraw and erase without them, with another person's reference, and with both.
+Expected Result: `400` without them; with them the audit entry keeps the reason, the reference and who acted.
+Automated: `StaffActionDbTest`, `StaffActionTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-10: Erasure clears the CMS's own free text and files
+Type: API · Priority: High
+Steps: Erase a person with grievances, attachments, requests and a nominee, with and without a legal hold.
+Expected Result: Free text and files are cleared, IDs and references stay, and a hold keeps everything until released.
+Automated: `ErasureScrubDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-11: Holds and purges do not race
+Type: API · Priority: High
+Steps: Place a legal hold while a purge is being raised, and the other way round.
+Expected Result: The purge is held.
+Automated: `ErasureEdgeCasesDbTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-12: Webhook targets
+Type: API · Priority: High
+Steps: Deliver to private, reserved and redirecting addresses, and to a host outside `WEBHOOK_ALLOWED_HOSTS`.
+Expected Result: Each is refused; no redirect is followed.
+Automated: `WebhookSenderTest`, `WebhookTargetRulesTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-13: Health check and failed-login alert
+Type: API · Priority: Medium
+Steps: Call `/healthz`; fail logins past the threshold.
+Expected Result: `200` with four words; one `SECURITY_ALERT` within 15 minutes.
+Automated: `MonitoringDbTest`, `MonitoringRulesTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-14: Strict JSON and safe CSV
+Type: API · Priority: Medium
+Steps: Send a repeated key and trailing text; export a value that starts with `=`.
+Expected Result: `400`; the value gets a leading apostrophe.
+Automated: `StrictJsonTest`, `CsvSafeTest`
+Last Verified: 2026-12-14 · pass (JUnit)
+
+### TC-V07-15: Changing the database encryption key
+Type: Ops · Priority: High
+Steps: Run `tests/rotate-db-key-test.sh`.
+Expected Result: Values read with the new key, and a failure changes nothing.
+Last Verified: 

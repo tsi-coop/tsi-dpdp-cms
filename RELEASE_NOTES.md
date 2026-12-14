@@ -1,47 +1,46 @@
 # Release Notes
 
-### v0.7 (in progress)
+### v0.7
 
 Upgrading
 
-- API request bodies are now parsed strictly. A body with a key given twice, with anything after the JSON object, or that is not a JSON object, gets `400` "The request body is not valid JSON". Before, the last copy of a key won and trailing text was ignored. Check that your integrations send clean JSON.
-- `record_parent_consent` and `link_user` now need an API key. A principal's own token gets `403`, since it could be used to mark another person as a child, or to take or switch off their consent.
-- A child, or a person with a lawful guardian, can no longer give consent or ask for erasure with their own sign-in (rights portal or wallet). Withdrawal still works. Your application acts for the parent or guardian with its API key.
-- Apply `db/40_guardianship.sql` and `db/41_guardian_actions.sql` before deploying.
-- Apply `db/42_consent_records_append_only.sql` after deploying the new version, not before. The database then refuses to change or delete consent records. A manual correction has to start a transaction and run `SET LOCAL tsi.consent_change = 'on';`.
-- Withdrawals, erasures, grievances and rights requests can record the parent or guardian who acted (optional `verification_log_id`). There is a new Guardian Actions Audit export.
-- When a child turns 18, your application can clear the mark with `mark_adult`.
-- Apply `db/45_audit_outbox.sql` before deploying. Without it, consent cannot be recorded.
-- A crash can no longer lose the audit entry for a consent, withdrawal or erasure.
-- The alerts about rights requests and closed purposes are now in all supported languages. Apply `db/46_alert_translations.sql`.
-- Production can now run the application with a database account that cannot change tables or triggers (production guide, Step 4b). Dev and demo setups are unchanged.
-- Organisations in a shared database are now also kept apart by the database itself. Apply `db/47_row_level_security.sql` and deploy the new version together, with the application stopped in between. An older version connecting as `tsi_app` would see no rows. It works when the application connects as `tsi_app`. See [Organisation separation](docs/guides/production-deployment-guide.md#organisation-separation).
-- `DB_ENCRYPTION_KEY` can now be changed with `scripts/rotate-db-key.sh`.
-- A nightly check compares consent records with their audit entries. Apply `db/44_record_checks.sql`.
-- Withdrawal and erasure through the wallet now write audit entries.
-- Erasure through the wallet now clears the CMS's own free text and files, and is recorded even when consent was already withdrawn.
-- The audit entry for a withdrawal or erasure is now an object with `consent_record_id` and `consents`, not a list.
-- The Audit screen has a Daily checkpoints page. Apply `db/43_audit_checkpoints.sql`.
-- An export that cannot be written is now shown as failed, not completed. On Docker, `scripts/db-migrate.sh 40` does this.
+- Back up, stop the application, apply `db/40` to `db/47` in order, then deploy. On Docker, `scripts/db-migrate.sh 40` applies them. See the [steps](docs/guides/production-deployment-guide.md#upgrading-to-v07-from-v062).
+- Check your integrations first. Request bodies are parsed strictly, and `record_parent_consent` and `link_user` now need an API key.
+- A child, or a person with a lawful guardian, can no longer give consent or ask for erasure with their own sign-in. Withdrawal still works.
+- A withdrawal or erasure by console staff now needs a reason and the person's grievance or rights request reference.
 
-Changes
+What's new
 
-- The audit entry for a guardian verification no longer copies `proof_metadata`. It points to the verification row by `verification_log_id`. The proof stays in that row, where it can be erased. Entries written before this still hold it. They are left as they are, because changing them would break the audit chain.
-- The DPO console's Grievances page shows each grievance's reference number, channel, attachments and the person's feedback. Attachments can be downloaded. Search finds a grievance by reference number.
-- A withdrawal or erasure by console staff (DPO or Admin) now needs a written reason and the person's grievance or rights request reference. Without them the call returns `400`. Both are kept in the audit entry with who acted. Apps and the Rights Portal are not affected.
-- Principals -> Initiate Erasure Request opens a form instead of a browser prompt. The DPO picks the person's grievance or request, or logs a new one there and then, and gets a reference to read out to the person.
-- On erasure, the CMS clears free text and files about the person from its own records: grievance subjects, descriptions, attachments and feedback comments, rights request descriptions, nominee details and guardian proof. The opaque principal ID stays as proof. Open items are cleared when they close, and nothing is cleared under a legal hold. People erased before v0.7 are not cleared automatically. Their content is cleared only if one of their items closes later, or a hold on them ends.
-- Fixed: a purge raised at the same moment a legal hold was placed could escape the hold and reach the App. Placing a hold and raising a purge now take turns per person. The DPO's manual-review entry (no linked App) now respects holds too.
-- New `scripts/verify-audit-chain.sh` recomputes the audit chain from the database, outside the app, and can walk through it row by row. The restore drill (`restore.sh` without `--live`) now runs it and fails if the backup's audit chain is not intact.
-- Webhook delivery is tighter. Each delivery connects to the exact address it checked, so a changed DNS answer cannot send it to an internal address. More non-public ranges are refused (IPv6 private, carrier NAT, reserved, and IPv6 forms of private IPv4). Redirects are never followed. The new optional `WEBHOOK_ALLOWED_HOSTS` limits webhooks to listed hosts.
-- New `/healthz` endpoint. It answers 200 when the database responds, the job scheduler has run in the last 15 minutes and the daily jobs are no more than 2 days behind, and 503 otherwise. The app container now has a Docker healthcheck that uses it.
-- A security alert is raised when failed logins reach `FAILED_LOGIN_ALERT_THRESHOLD` (default 20) within 15 minutes. It is written to the audit log as `SECURITY_ALERT`, printed as a `[SECURITY_ALERT]` log line, and shown on the admin dashboard.
-- Every console page, the rights portal and the tour pages were reviewed for output escaping. Values from the server are now escaped everywhere they are put into a page, including breach titles, user emails, policy and RoPA fields, and audit IDs. Values passed to buttons' click handlers are encoded as JavaScript strings, so a quote in a name can no longer break out.
-- CSV exports cannot carry spreadsheet formulas. In the report exports, the RoPA export and the breach page's list of people notified, a value that starts with `=`, `+`, `-` or `@` (after any spaces), or with a tab, gets a leading apostrophe. Plain numbers are left alone.
-- A malformed request body no longer writes a stack trace to the log.
-- A lawful guardian of a person with a disability can now be recorded and is enforced, apart from the rules for children. New functions: `record_guardian_consent` and `end_guardianship`. See the [Parental and Guardian Consent Guide](docs/guides/parental-consent-guide.md#persons-with-a-disability-who-have-a-lawful-guardian).
-- Pages no longer load scripts from other sites. The stylesheet, the QR code library and the spreadsheet library are now part of the application.
-- The Grievances page's search and status filter now work. Before, they changed nothing. The detail view also shows the type again.
+- Organisation separation. The database itself now keeps organisations apart (row-level security), where the application connects with its own account.
+- A restricted database account for production. It cannot change tables or triggers.
+- Consent records cannot be changed or deleted in the database.
+- Audit. The entry for a consent, withdrawal or erasure is saved with the record. Daily checkpoints, a nightly record check and a script that verifies the chain outside the app.
+- Lawful guardians. A person with a disability who has a guardian is now recorded and enforced.
+- Guardian actions. Withdrawals, erasures, grievances and rights requests can record who acted, with an audit export. An application can mark a child as adult at 18.
+- Erasure now also clears the CMS's own free text and files about the person.
+- Grievances in the DPO console show the reference number, channel, attachments and feedback.
+- Monitoring. A `/healthz` endpoint, a Docker healthcheck and an alert on repeated failed logins.
+- The database encryption key can be changed with a script.
+- Alerts about rights requests and closed purposes are in all supported languages.
+
+Security
+
+- Webhooks connect only to the address that was checked, never follow redirects, and can be limited to listed hosts.
+- Output is escaped on every page, and CSV exports cannot carry spreadsheet formulas.
+- Pages no longer load scripts from other sites.
+- A script lists what the application and database images contain, and their known vulnerabilities.
+
+Fixes
+
+- A purge raised while a legal hold was being placed could escape the hold.
+- A guardian's proof is no longer copied into new audit entries.
+- Wallet withdrawal and erasure now write audit entries.
+- The Grievances page's search and status filter now work.
+- A failed export is shown as failed.
+
+The details are in the guides: [Production Deployment](docs/guides/production-deployment-guide.md), [System Integration](docs/guides/system-integration-guide.md), [Parental Consent](docs/guides/parental-consent-guide.md), [Backup and Restore](docs/guides/backup-and-restore-guide.md) and [Webhook Integration](docs/guides/webhook-integration-guide.md).
+
+---
 
 ### v0.6.2
 

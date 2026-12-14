@@ -2,7 +2,7 @@
 
 TSI DPDP CMS is a self-hosted, open-source consent management system for India's DPDP Act, 2023. It publishes multilingual notices, captures and validates consent, handles Data Principal rights, erasure and breach intimation, and keeps a tamper-evident audit trail. It serves one Data Fiduciary, or many as isolated tenants.
 
-This document lists what is built, as of release v0.6.2. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
+This document lists what is built, as of release v0.7. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
 
 ## Contents
 
@@ -16,7 +16,6 @@ This document lists what is built, as of release v0.6.2. It is not legal advice.
 - [Audit, evidence and reporting](#audit-evidence-and-reporting)
 - [Integration and notifications](#integration-and-notifications)
 - [Evaluation and demonstrations](#evaluation-and-demonstrations)
-- [Known gaps](#known-gaps)
 
 ## Platform and access
 
@@ -34,6 +33,7 @@ For: Admin, and the DPO for their own team.
 - Two-step sign-in (TOTP), required in production for the Admin, DPO and Auditor. Sessions expire and can be revoked. Logins are rate-limited.
 - Account recovery with a Master Recovery Key.
 - White-labelling: `BRAND_NAME` rebrands the console, rights portal, tour and report footers.
+- Pages load no scripts from other sites. `scripts/sbom.sh` lists what the application and database images contain, and their known vulnerabilities.
 - A `/healthz` endpoint for Docker and uptime monitors. It checks the database, the job scheduler and the daily jobs.
 - Request bodies must be one JSON object, with each key once and nothing after it. Anything else gets a 400.
 - The console and rights portal escape every value they show. Exported CSV values cannot start a spreadsheet formula.
@@ -157,7 +157,3 @@ For: evaluators.
 - Illustrations of ideas built on the CMS: voice consent (Sarvam AI) and the DPDP Wallet.
 
 The rights portal and the parental consent page are evaluation aids. The parental consent demo uses a placeholder one-time code.
-
-## Known gaps
-
-What is missing or partial, in order of priority: [gaps.md](gaps.md).

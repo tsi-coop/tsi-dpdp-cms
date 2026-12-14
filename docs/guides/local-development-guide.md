@@ -113,7 +113,7 @@ Wait about 30 seconds.
 docker compose logs jetty_app | grep "Service started"
 ```
 
-> You should see something like `TSI DPDP CMS v0.6.0 Service started in local environment`.
+> You should see something like `TSI DPDP CMS v0.7.0 Service started in local environment`.
 
 If it does not appear, look at the end of the log with `docker compose logs --tail 40 jetty_app`. The error is usually a missing `.env` value from Step 2.
 
@@ -204,7 +204,7 @@ done
 
 (`db/03z_enc_key.sh` is skipped because you set the key by hand above. It exists for Docker only.)
 
-> Checkpoint: this prints `41` for v0.6.2. Later releases add tables.
+> Checkpoint: this prints `46` for v0.7. Later releases add tables.
 >
 > ```bash
 > psql -U tsi_admin -d tsi_cms -h localhost -tAc "select count(*) from information_schema.tables where table_schema='public'"
