@@ -7,6 +7,7 @@ package org.tsicoop.dpdpcms.util;
  *
  * Scope: consent records of principals the app has flagged MINOR (data_principal.age_category), and the current or
  * guardian-given records of persons with a lawful guardian (data_principal.guardianship_status).
+ * A record with no new "yes" and no reference (a withdrawal, an erasure) is not listed: it grants nothing, and the person may make it themselves.
  * It checks that a guardian reference exists and is consistent; it verifies no ages and no
  * guardians, and it cannot find minors the app never flagged.
  */
@@ -36,5 +37,9 @@ public final class MinorConsentAudit {
             "JOIN consent_records cr ON cr.user_id = dp.user_id AND cr.fiduciary_id = dp.fiduciary_id " +
             "LEFT JOIN parental_verification_logs l ON l.id = cr.verification_log_id " +
             "WHERE dp.fiduciary_id = ? AND (dp.age_category = '" + Constants.AGE_MINOR + "' " +
-            "OR (dp.guardianship_status IN ('PENDING', 'VERIFIED') AND (cr.verification_log_id IS NOT NULL OR cr.is_active_consent)))";
+            "OR (dp.guardianship_status IN ('PENDING', 'VERIFIED') AND (cr.verification_log_id IS NOT NULL OR cr.is_active_consent))) " +
+            // Only a new "yes" needs a guardian. A record that withdraws, erases, or just carries earlier choices forward gives
+            // nothing new, and the person may make it with their own sign-in. One that carries a reference is still checked.
+            "AND NOT (cr.verification_log_id IS NULL AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cr.data_point_consents) e " +
+            "WHERE e->>'consent_granted' = 'true' AND e->>'carried_from_record_id' IS NULL))";
 }

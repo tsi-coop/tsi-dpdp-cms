@@ -87,7 +87,7 @@ The usual order:
 }
 ```
 
-`child_principal_id`, `guardian_principal_id` and `verification_mechanism` are required. Without them the call returns `400 Parental Consent Failed`. On success it returns `201` with a `verification_log_id`. Put your provider's transaction reference in `verification_ref_id`. `proof_metadata` is stored as sent, in the verification row only. Keep it to references and hashes, not documents or ID numbers.
+`child_principal_id`, `guardian_principal_id`, `verification_mechanism`, `provider_name`, `verification_ref_id` and `proof_metadata` are all required. `proof_metadata` must be a JSON object. Without them the call returns `400`. On success it returns `201` with a `verification_log_id`. Put your provider's transaction reference in `verification_ref_id`. `proof_metadata` is stored as sent, in the verification row only. Keep it to references and hashes, not documents or ID numbers.
 
 2\. Link the identity (`link_user`). Only needed if the child started as an anonymous visitor:
 
@@ -208,7 +208,7 @@ DPO Console -> Principals -> Minor Consent Audit covers every principal marked `
 | Finding | Meaning | Usual cause |
 |---|---|---|
 | OK | There is a reference. Its log is for this child and this fiduciary, and its guardian matches the principal's `guardian_id`. | - |
-| Missing reference | The consent has no `verification_log_id`. | The guardian is still pending. Or the application did not send the reference. Or it marked the child after the consent was recorded. |
+| Missing reference | A consent (a "yes") has no `verification_log_id`. A record that only withdraws, or carries earlier choices forward, needs none and is not listed. | The guardian is still pending. Or the application did not send the reference. Or it marked the child after the consent was recorded. |
 | Reference mismatch | The reference points to a log for another child, fiduciary or guardian. | The wrong log ID was sent, or the guardian on file changed. |
 
 A finding is a question for the application owner. It is not an automatic breach. Recorded consents cannot be edited. To close a gap, record the consent again with the `verification_log_id` once the guardian is verified. Name any one purpose; the child's other choices stay. Or fix the integration and collect fresh consent with the reference.

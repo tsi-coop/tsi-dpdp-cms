@@ -1241,12 +1241,10 @@ components:
         Section 9 verifiable-parental-consent logging; see the Parental
         Consent Guide (docs/guides/parental-consent-guide.md) for the full
         flow. Needs an API key: a Principal JWT is refused with `403` (since
-        v0.7). The service does not validate individual fields itself, but
-        `child_principal_id`, `guardian_principal_id` and
-        `verification_mechanism` are NOT NULL in the database, so omitting
-        any of them makes the insert fail and the call returns 400
-        ("Parental Consent Failed"). Success is 201 with a
-        `verification_log_id`.
+        v0.7). All of `child_principal_id`, `guardian_principal_id`,
+        `verification_mechanism`, `provider_name`, `verification_ref_id` and
+        `proof_metadata` (a JSON object) are required; otherwise the call
+        returns 400. Success is 201 with a `verification_log_id`.
       properties:
         _func: { type: string, enum: [record_parent_consent] }
         child_principal_id: { type: string }
@@ -1255,11 +1253,9 @@ components:
         provider_name: { type: string }
         verification_ref_id: { type: string }
         proof_metadata:
-          description: Accepted as either a JSON object or a pre-serialized JSON string.
-          oneOf:
-            - type: object
-            - type: string
-      required: [_func]
+          description: A JSON object. Keep to references and results, not documents.
+          type: object
+      required: [_func, child_principal_id, guardian_principal_id, verification_mechanism, provider_name, verification_ref_id, proof_metadata]
 
     RecordGuardianConsentRequest:
       type: object

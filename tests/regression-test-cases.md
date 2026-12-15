@@ -1427,6 +1427,13 @@ Steps: Run `tests/rotate-db-key-test.sh`.
 Expected Result: Values read with the new key, and a failure changes nothing.
 Last Verified: 
 
+### TC-V07-17: The guardian audit ignores a person's own withdrawal
+Type: API · Priority: Medium
+Steps: For a child and for a person with a lawful guardian, record a consent without a reference, then a withdrawal of one purpose and an erasure without one. Read the Guardian Consent Audit.
+Expected Result: Only the consent is listed, as "Missing reference". The withdrawal and the erasure are not.
+Automated: `MinorConsentAuditDbTest`
+Last Verified: 2026-12-15 · pass (JUnit)
+
 ### TC-V07-16: DPO marks a child as adult
 Type: Console and API · Priority: High
 Steps: On Principals, mark a child as adult with no reason, then with a reason and reference. Try as an Operator.

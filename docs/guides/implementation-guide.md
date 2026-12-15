@@ -612,7 +612,7 @@ What the CMS gives you is a way to check afterwards. DPO Console -> Principals -
 | Finding | Meaning |
 |---|---|
 | OK | A reference is there. The verification log is for this child and this organisation, and its guardian matches the principal's `guardian_id`. |
-| Missing reference | The consent has no `verification_log_id`. |
+| Missing reference | A consent has no `verification_log_id`. A record that only withdraws, or carries earlier choices forward, needs none and is not listed. |
 | Reference mismatch | The reference points to a log for another child, another organisation or another guardian. |
 
 The panel lists the 100 most recent findings. It can be limited to active consents. For an auditor, Reports -> Minor Guardian Audit exports every consent record of every flagged minor as CSV, findings first, for the consent dates you choose. Pick a wide range to get everything.
