@@ -5,7 +5,9 @@
   "properties": {
     "_func": { "type": "string" },
     "fiduciary_id": { "type": "string" },
-    "user_id": { "type": "string" }
+    "user_id": { "type": "string" },
+    "reason": { "type": "string", "maxLength": 1000 },
+    "reference": { "type": "string" }
   },
   "required": ["_func", "user_id"]
 }

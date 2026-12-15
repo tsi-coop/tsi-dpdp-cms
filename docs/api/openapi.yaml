@@ -1290,7 +1290,8 @@ components:
       description: >-
         A child has turned 18. Needs an API key: a Principal JWT is refused.
         The mark as a child is cleared. Consent already given stays until it is
-        changed. `409` if the person is not recorded as a child.
+        changed. `409` if the person is not recorded as a child. The DPO can
+        also do this in the console, with a reason and a reference.
       properties:
         _func: { type: string, enum: [mark_adult] }
         user_id: { type: string }

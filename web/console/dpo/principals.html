@@ -329,6 +329,7 @@
             <h2 class="text-sm font-black text-slate-400 uppercase tracking-widest">Principal Compliance Status</h2>
             <div id="overall-status-badge" class="mt-2"></div>
         </div>
+        <button id="main-mark-adult-btn" data-write class="hidden bg-teal-600 text-white px-6 py-2.5 rounded-lg text-sm font-bold hover:bg-teal-700">Mark as adult</button>
         <button id="main-initiate-erasure-btn" data-write class="bg-red-600 text-white px-6 py-2.5 rounded-lg text-sm font-bold shadow-lg hover:bg-red-700 transition-all flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
             Initiate Erasure Request
@@ -367,11 +368,11 @@
     </div>
 </main>
 
-<!-- Erasure by staff: a written reason and the person's reference are required -->
+<!-- Erasure and marking as adult by staff: a written reason and the person's reference are required -->
 <div id="erasure-modal-overlay" class="modal-overlay">
     <div class="modal-content" style="max-width:640px">
-        <h2 class="text-2xl font-semibold text-red-700 mb-1">Erase this person's data</h2>
-        <p class="text-sm text-gray-600 mb-4">Principal: <code id="erasure-principal" class="text-gray-800"></code>. Every purpose is withdrawn and purge requests go to each App. This cannot be undone.</p>
+        <h2 id="erasure-title" class="text-2xl font-semibold text-red-700 mb-1">Erase this person's data</h2>
+        <p class="text-sm text-gray-600 mb-4">Principal: <code id="erasure-principal" class="text-gray-800"></code>. <span id="erasure-effect"></span></p>
         <form id="erasure-form" class="space-y-4 text-sm">
             <div>
                 <label for="erasure-reference" class="block font-medium text-gray-700">Reference</label>
@@ -530,6 +531,19 @@
         }
     }
 
+    function isDpo() { return localStorage.getItem('role') === 'DPO'; }
+
+    // The status card offers "Mark as adult" for a child; only a child's record has guardian_verification_status.
+    async function offerMarkAdult(userId) {
+        const btn = document.getElementById('main-mark-adult-btn');
+        btn.classList.add('hidden');
+        if (!isDpo()) return;
+        const r = await postJson(API_URL_CONSENT, 'get_active_consent', { "user_id": userId });
+        if (!r.ok || !r.data.guardian_verification_status) return;
+        btn.classList.remove('hidden');
+        btn.onclick = () => initiateMarkAdult(userId);
+    }
+
     function createRecentPrincipalRow(principal) {
         const row = document.createElement('tr');
         row.innerHTML = `
@@ -540,6 +554,7 @@
             <td class="px-4 py-3 text-sm">
                 <button class="view-recent-principal-btn text-indigo-600 hover:text-indigo-900 font-bold text-sm">View</button>
                 ${['PENDING', 'VERIFIED'].includes(principal.guardianship_status) ? '<button data-write class="end-guardianship-btn ml-3 text-red-600 hover:text-red-800 font-bold text-sm">End guardianship</button>' : ''}
+                ${principal.age_category === 'MINOR' && isDpo() ? '<button data-write class="mark-adult-btn ml-3 text-teal-700 hover:text-teal-900 font-bold text-sm">Mark as adult</button>' : ''}
             </td>
         `;
         const btn = row.querySelector('.view-recent-principal-btn');
@@ -549,6 +564,8 @@
         });
         const end = row.querySelector('.end-guardianship-btn');
         if (end) end.addEventListener('click', () => endGuardianship(principal.user_id));
+        const adult = row.querySelector('.mark-adult-btn');
+        if (adult) adult.addEventListener('click', () => initiateMarkAdult(principal.user_id));
         return row;
     }
 
@@ -647,6 +664,7 @@
         document.getElementById('nominee-card').classList.add('hidden');
         consentHistoryCard.classList.add('hidden');
         principalStatusCard.classList.add('hidden');
+        document.getElementById('main-mark-adult-btn').classList.add('hidden');
         consentTableBody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-gray-500">Searching...</td></tr>`;
         searchMessage.classList.add('hidden');
 
@@ -691,6 +709,7 @@
                 principalDisplayId.textContent = principalIdentifier;
                 consentHistoryCard.classList.remove('hidden');
                 loadNominees(principalIdentifier);
+                offerMarkAdult(principalIdentifier);
             } else {
                 consentTableBody.innerHTML = `<tr><td colspan="7" class="p-4 text-center text-gray-500">No records found.</td></tr>`;
                 recentPrincipalsCard.classList.remove('hidden');
@@ -757,6 +776,25 @@
 
     const NEW_REQUEST = '__new__';
     let erasureUserId = null;
+    let staffAction = null;
+
+    // The two actions that share the reason and reference form.
+    const STAFF_ACTIONS = {
+        erase: {
+            title: "Erase this person's data", button: 'Erase data',
+            effect: 'Every purpose is withdrawn and purge requests go to each App. This cannot be undone.',
+            example: 'For example: the person called and asked us to delete their account and data.',
+            func: 'erasure_request', extra: { "language_selected": "en" }, type: 'ERASURE_REQUEST', subject: 'Request to erase my data',
+            done: 'Erasure recorded.', failed: 'The erasure could not be recorded.'
+        },
+        adult: {
+            title: 'Mark as adult', button: 'Mark as adult',
+            effect: 'Check first that they are 18 or over. The blocks on tracking and targeted ads stop, and they can use their own sign-in like any adult. Consent their parent gave stays until it is changed. This screen cannot mark them as a child again.',
+            example: 'For example: the person asked, and we checked their age against our enrolment record.',
+            func: 'mark_adult', extra: {}, type: 'GENERAL_COMPLAINT', subject: 'I am 18 or over',
+            done: 'Marked as an adult.', failed: 'The person could not be marked as an adult.'
+        }
+    };
 
     async function postJson(url, func, extra) {
         const response = await fetch(url, {
@@ -786,8 +824,16 @@
         return list;
     }
 
-    async function initiateErasurePurge(userId) {
+    function initiateErasurePurge(userId) { return openStaffForm('erase', userId); }
+    function initiateMarkAdult(userId) { return openStaffForm('adult', userId); }
+
+    async function openStaffForm(action, userId) {
+        staffAction = STAFF_ACTIONS[action];
         erasureUserId = userId;
+        document.getElementById('erasure-title').textContent = staffAction.title;
+        document.getElementById('erasure-effect').textContent = staffAction.effect;
+        document.getElementById('erasure-submit-btn').textContent = staffAction.button;
+        document.getElementById('erasure-reason').placeholder = staffAction.example;
         document.getElementById('erasure-principal').textContent = userId;
         document.getElementById('erasure-reason').value = '';
         document.getElementById('erasure-error').classList.add('hidden');
@@ -820,7 +866,7 @@
 
     async function submitErasure(event) {
         event.preventDefault();
-        const userId = erasureUserId;
+        const userId = erasureUserId, action = staffAction;
         const reason = document.getElementById('erasure-reason').value.trim();
         let reference = document.getElementById('erasure-reference').value;
         document.getElementById('erasure-error').classList.add('hidden');
@@ -831,27 +877,29 @@
         try {
             if (reference === NEW_REQUEST) {
                 const g = await postJson('/api/v1/grievance', 'submit_grievance', {
-                    "user_id": userId, "type": "ERASURE_REQUEST", "subject": "Request to erase my data",
+                    "user_id": userId, "type": action.type, "subject": action.subject,
                     "description": reason, "channel": document.getElementById('erasure-channel').value
                 });
                 if (!g.ok || !g.data.reference_number) throw new Error(g.data.message || 'The request could not be logged.');
                 reference = g.data.reference_number;
                 // Keep the new reference selected, so a retry does not log a second grievance.
                 const sel = document.getElementById('erasure-reference');
-                sel.insertAdjacentHTML('afterbegin', `<option value="${esc(reference)}">${esc(reference)} - Request to erase my data (NEW)</option>`);
+                sel.insertAdjacentHTML('afterbegin', `<option value="${esc(reference)}">${esc(reference)} - ${esc(action.subject)} (NEW)</option>`);
                 sel.value = reference;
                 toggleNewRequest();
             }
-            const e = await postJson(API_URL_CONSENT, 'erasure_request', {
-                "user_id": userId, "language_selected": "en", "reason": reason, "reference": reference
+            const e = await postJson(API_URL_CONSENT, action.func, {
+                "user_id": userId, ...action.extra, "reason": reason, "reference": reference
             });
-            if (!e.ok || e.data.success === false) throw new Error(e.data.message || 'The erasure could not be recorded.');
+            if (!e.ok || e.data.success === false) throw new Error(e.data.message || action.failed);
             const done = document.getElementById('erasure-done');
-            done.innerHTML = `Erasure recorded. Reference for the person: <strong class="text-lg">${esc(reference)}</strong>`;
+            done.innerHTML = `${esc(action.done)} Reference for the person: <strong class="text-lg">${esc(reference)}</strong>`;
             done.classList.remove('hidden');
             btn.classList.add('hidden');
             document.getElementById('erasure-cancel-btn').textContent = 'Close';
             loadConsentHistory(userId);
+            loadRecentPrincipals();
+            loadMinorAudit();
         } catch (err) {
             erasureError(err.message);
             btn.disabled = false;

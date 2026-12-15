@@ -17,7 +17,7 @@ What's new
 - Consent records cannot be changed or deleted in the database.
 - Audit. The entry for a consent, withdrawal or erasure is saved with the record. Daily checkpoints, a nightly record check and a script that verifies the chain outside the app.
 - Lawful guardians. A person with a disability who has a guardian is now recorded and enforced.
-- Guardian actions. Withdrawals, erasures, grievances and rights requests can record who acted, with an audit export. An application can mark a child as adult at 18.
+- Guardian actions. Withdrawals, erasures, grievances and rights requests can record who acted, with an audit export. An application, or the DPO, can mark a child as adult at 18.
 - Erasure now also clears the CMS's own free text and files about the person.
 - Grievances in the DPO console show the reference number, channel, attachments and feedback.
 - Monitoring. A `/healthz` endpoint, a Docker healthcheck and an alert on repeated failed logins.

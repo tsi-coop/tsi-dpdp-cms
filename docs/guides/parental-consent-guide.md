@@ -182,6 +182,14 @@ The CMS records what your application says. It cannot tell who was at your scree
 
 The CMS holds no date of birth. Your application sends `mark_adult` with the `user_id`, using its API key. The restrictions on children then stop, and the person can use their own sign-in like any adult.
 
+If the person asks the organisation before your application has sent it, the DPO can do it in the console:
+
+1. Check their age.
+2. Open Principals and find the person. Click Mark as adult.
+3. Give a reason and the reference of their grievance or rights request. You can log a new one there.
+
+Only the DPO can do this. The audit log keeps who did it, the reason and the reference. The screen cannot mark the person as a child again.
+
 The parent's consent stays until it is changed. You can then get a new consent from the new adult, and record it without a `verification_log_id`.
 
 The person leaves the Guardian Consent Audit. The records and the parent's verification are kept.
@@ -208,7 +216,7 @@ A finding is a question for the application owner. It is not an automatic breach
 ## 5. Limits worth knowing
 
 - Only principals marked `MINOR` are covered. `ADULT` is the default. A child your application never marks does not show up in the audit, and looks like an adult to the CMS.
-- Only your application can mark a child, through `record_parent_consent` or `is_minor: true`. The CMS never changes a stored `MINOR` back to `ADULT`. When a child comes of age, that has to be handled on purpose; there is no call for it yet.
+- Only your application can mark a child, through `record_parent_consent` or `is_minor: true`. The CMS never changes a stored `MINOR` to `ADULT` on its own. See [When a child turns 18](#when-a-child-turns-18).
 - Consent before verification is accepted but held. It shows as "Missing reference" until it is recorded again with the reference. `validate_consent` refuses it until the guardian is verified.
 - "Verified" means your application says so. The CMS checks that the reference exists and fits. It does not check that the guardian was really verified. Running the DigiLocker check is up to you (see [Is an OTP enough?](#is-an-otp-enough-for-verifiable-consent)).
 

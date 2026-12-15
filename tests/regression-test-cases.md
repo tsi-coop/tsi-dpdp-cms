@@ -1426,3 +1426,10 @@ Type: Ops · Priority: High
 Steps: Run `tests/rotate-db-key-test.sh`.
 Expected Result: Values read with the new key, and a failure changes nothing.
 Last Verified: 
+
+### TC-V07-16: DPO marks a child as adult
+Type: Console and API · Priority: High
+Steps: On Principals, mark a child as adult with no reason, then with a reason and reference. Try as an Operator.
+Expected Result: `400` without both. With both, the person is an adult and the audit log names the DPO, reason and reference. Operator gets `403`.
+Automated: `StaffActionDbTest`
+Last Verified: 2026-12-15 · pass (JUnit)

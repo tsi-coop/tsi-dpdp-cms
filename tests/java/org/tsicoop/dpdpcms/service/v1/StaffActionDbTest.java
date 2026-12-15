@@ -40,18 +40,24 @@ class StaffActionDbTest {
         UUID app = UUID.randomUUID(); key = UUID.randomUUID();
         sql("INSERT INTO apps (id, fiduciary_id, name, dpo_activation) VALUES (?, ?, ?, 'ACTIVE')", app, fid, "app" + app.toString().substring(0, 8));
         sql("INSERT INTO api_keys (id, key_value, fiduciary_id, app_id, status) VALUES (?, ?, ?, ?, 'ACTIVE')", key, new PasswordHasher().hashPassword(SECRET), fid, app);
-        dpoEmail = "sa-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
-        PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null;
-        try {
-            ps = c.prepareStatement("INSERT INTO operators (id, name, email_plaintext, email_enc, email_hmac, password_hash, role, status, fiduciary_id, created_at, last_updated_at) VALUES (uuid_generate_v4(), ?, ?, " + DbEncryption.ENCRYPT + ", " + DbEncryption.HMAC + ", 'x', 'DPO', 'ACTIVE', ?, NOW() - interval '1 hour', NOW())");
-            int i = 1; ps.setString(i++, "dpo-" + UUID.randomUUID().toString().substring(0, 8)); ps.setString(i++, dpoEmail);
-            i = DbEncryption.bindEncrypt(ps, i, dpoEmail); i = DbEncryption.bindHmac(ps, i, dpoEmail);
-            ps.setObject(i, fid); ps.executeUpdate();
-        } finally { pool.cleanup(null, ps, c); }
+        dpoEmail = operator("DPO");
         dpoId = scalar("SELECT id::text FROM operators WHERE email_hmac = " + DbEncryption.HMAC, dpoEmail, DbEncryption.key());
         pol = "pol-" + UUID.randomUUID().toString().substring(0, 8);
         sql("INSERT INTO consent_policies (id, version, fiduciary_id, effective_date, status, jurisdiction, policy_content, created_at, last_updated_at) VALUES (?, '1', ?, NOW(), 'ACTIVE', 'IN', ?::jsonb, NOW(), NOW())", pol, fid,
                 "{\"en\":{\"grievance_redressal_info\":\"" + TestNotice.CONTACT + "\"}}");
+    }
+
+    /** A console user of this fiduciary with the given role; returns the email. */
+    private static String operator(String role) throws Exception {
+        String email = "sa-" + UUID.randomUUID().toString().substring(0, 8) + "@example.test";
+        PoolDB pool = new PoolDB(); Connection c = pool.getConnection(); PreparedStatement ps = null;
+        try {
+            ps = c.prepareStatement("INSERT INTO operators (id, name, email_plaintext, email_enc, email_hmac, password_hash, role, status, fiduciary_id, created_at, last_updated_at) VALUES (uuid_generate_v4(), ?, ?, " + DbEncryption.ENCRYPT + ", " + DbEncryption.HMAC + ", 'x', ?, 'ACTIVE', ?, NOW() - interval '1 hour', NOW())");
+            int i = 1; ps.setString(i++, "op-" + UUID.randomUUID().toString().substring(0, 8)); ps.setString(i++, email);
+            i = DbEncryption.bindEncrypt(ps, i, email); i = DbEncryption.bindHmac(ps, i, email);
+            ps.setString(i++, role); ps.setObject(i, fid); ps.executeUpdate();
+        } finally { pool.cleanup(null, ps, c); }
+        return email;
     }
 
     @BeforeEach void reset() { OperatorSessions.useDatabaseStore(); }
@@ -171,6 +177,44 @@ class StaffActionDbTest {
         Call k = call(true, body("_func", "withdraw_consent", "user_id", u, "policy_id", pol, "reason", REASON, "reference", ref), DPO);
         assertEquals(200, k.status, k.out.toString());
         assertEquals(ref, k.json().get("reference"));
+    }
+
+    /** A person an application has declared to be a child. */
+    private static String child() throws Exception {
+        String u = person();
+        sql("INSERT INTO data_principal (user_id, fiduciary_id, age_category, verification_status) VALUES (?, ?, 'MINOR', 'VERIFIED')", u, fid);
+        return u;
+    }
+    private static String ageOf(String u) throws Exception { return scalar("SELECT age_category FROM data_principal WHERE user_id = ? AND fiduciary_id = ?", u, fid); }
+
+    @Test
+    void theDpoNeedsAReasonAndReferenceToMarkAChildAsAdult() throws Exception {
+        String u = child(); String ref = grievanceOf(u);
+        assertEquals(400, call(true, body("_func", "mark_adult", "user_id", u, "reference", ref), DPO).status);
+        assertEquals(400, call(true, body("_func", "mark_adult", "user_id", u, "reason", REASON), DPO).status);
+        assertEquals("MINOR", ageOf(u), "nothing changed");
+
+        Call k = call(true, body("_func", "mark_adult", "user_id", u, "reason", REASON, "reference", ref), DPO);
+        assertEquals(200, k.status, k.out.toString());
+        assertEquals(ref, k.json().get("reference"));
+        assertEquals("ADULT", ageOf(u));
+        new Audit().logEvents();
+        String ctx = scalar("SELECT context_details FROM audit_logs WHERE audit_action = 'PRINCIPAL_MARKED_ADULT' AND user_id = ?", u);
+        JSONObject c = (JSONObject) new JSONParser().parse(ctx);
+        assertEquals(REASON, c.get("reason"));
+        assertEquals(ref, c.get("reference"));
+        assertEquals(dpoId, c.get("acted_by"));
+        assertEquals("DPO", c.get("acted_by_role"));
+    }
+
+    @Test
+    void anOperatorCannotMarkAChildAsAdult() throws Exception {
+        String u = child(); String ref = grievanceOf(u);
+        String email = operator("OPERATOR");
+        Consumer<Call> asOperator = c -> { JSONObject t = new JSONObject(); t.put("email", email); t.put("mfa", true); c.attrs.put(InputProcessor.AUTH_TOKEN, t); };
+        Call k = call(true, body("_func", "mark_adult", "user_id", u, "reason", REASON, "reference", ref), asOperator);
+        assertEquals(403, k.status, k.out.toString());
+        assertEquals("MINOR", ageOf(u));
     }
 
     @Test

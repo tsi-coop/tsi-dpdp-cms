@@ -4,7 +4,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Rules for a withdrawal or erasure that console staff (DPO, Admin) carry out for a data principal. The person did not
+ * Rules for a withdrawal, erasure or marking as adult that console staff carry out for a data principal. The person did not
  * act themselves, so the record must say why staff did: a written reason, and the reference of the person's grievance
  * (GRV-...) or rights request (RR-...) that the DPO can read out to them. Calls from the person (Rights Portal) and from
  * Apps (API key) are not affected.

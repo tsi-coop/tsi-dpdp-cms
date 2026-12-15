@@ -412,12 +412,27 @@ public class Consent implements Action {
                         return;
                     }
                     if (rejectIfOperatorNotOwnFiduciary(fiduciaryId, req, res)) return;
+                    // In the console only the DPO may, with a reason and the person's reference: it removes a child's protections.
+                    boolean byStaff = req.getAttribute(InputProcessor.AUTH_TOKEN) != null;
+                    if (byStaff && !"DPO".equalsIgnoreCase(InputProcessor.getVerifiedRole(req))) {
+                        OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Only the DPO can mark a child as an adult.", req.getRequestURI());
+                        return;
+                    }
+                    JSONObject adultNote = staffNote(input, userId, fiduciaryId, loginUserId, req, res);
+                    if (adultNote == REFUSED) return;
                     if (!markAdult(fiduciaryId, userId)) {
                         OutputProcessor.errorResponse(res, HttpServletResponse.SC_CONFLICT, "Conflict", "This person is not recorded as a child.", req.getRequestURI());
                         return;
                     }
-                    new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "PRINCIPAL_MARKED_ADULT", "no longer recorded as a child");
-                    OutputProcessor.send(res, HttpServletResponse.SC_OK, new JSONObject() {{ put("success", true); }});
+                    if (adultNote == null) {
+                        new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "PRINCIPAL_MARKED_ADULT", "no longer recorded as a child");
+                    } else {
+                        new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_DPO_CONSOLE, loginUserId, "PRINCIPAL_MARKED_ADULT", adultNote.toJSONString());
+                    }
+                    JSONObject adultOut = new JSONObject();
+                    adultOut.put("success", true);
+                    if (adultNote != null) adultOut.put("reference", adultNote.get("reference"));
+                    OutputProcessor.send(res, HttpServletResponse.SC_OK, adultOut);
                     break;
                 case "end_guardianship":
                     if (req.getAttribute(InputProcessor.AUTH_TOKEN) == null) {
@@ -641,7 +656,7 @@ public class Consent implements Action {
     private static final JSONObject REFUSED = new JSONObject();
 
     /**
-     * For a withdrawal or erasure by console staff: checks the written reason and the reference, which must be a grievance
+     * For a withdrawal, erasure or marking as adult by console staff: checks the written reason and the reference, which must be a grievance
      * or rights request of this principal at this fiduciary. Returns what goes into the audit entry; null when the caller is
      * not console staff (the person or an App); REFUSED when a 400 has been sent.
      */
