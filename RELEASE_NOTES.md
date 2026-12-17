@@ -2,6 +2,8 @@
 
 ### v0.7
 
+Video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).
+
 Upgrading
 
 - Back up, stop the application, apply `db/40` to `db/48` in order, then deploy. On Docker, `scripts/db-migrate.sh 40` applies them. See the [steps](docs/guides/production-deployment-guide.md#upgrading-to-v07-from-v062).
