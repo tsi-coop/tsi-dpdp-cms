@@ -599,6 +599,26 @@ Docker
 
 Binary: back up, deploy the new WAR, then run each script with `psql -h <host> -U tsi_admin -d <db> -v ON_ERROR_STOP=1 -f db/<file>.sql` (the owner account) and restart Jetty.
 
+### Upgrading to v0.7.1 (from v0.7)
+
+1. Back up.
+2. Stop the application. Leave the database running.
+3. Apply `db/49`. It is safe to run again.
+4. Deploy the new version.
+
+On a Docker install, `./scripts/db-migrate.sh 49` does steps 1 to 3 ([scripts](../../scripts/README.md)). By hand:
+
+```bash
+set -a; source .env; set +a
+docker compose exec -T postgres_db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 < db/49_app_many_policies.sql
+```
+
+(Binary: `psql -h <host> -U <user> -d <db> -v ON_ERROR_STOP=1 -f db/49_app_many_policies.sql`.)
+
+Do not start v0.7 again after `db/49`. It expects one link per audience.
+
+An App linked to more than one policy now names the `policy_id`, not the `audience`, when it calls `get_active_policy`. An App with one policy sends nothing extra.
+
 ### Upgrading to v0.7 (from v0.6.2)
 
 First, check your integrations. These calls behave differently in v0.7:

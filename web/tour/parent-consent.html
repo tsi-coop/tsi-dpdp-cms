@@ -78,7 +78,7 @@
             <div class="w-10 h-10 bg-amber-500 rounded-xl flex items-center justify-center text-white font-black text-xl italic">S</div>
             <h1 class="text-2xl font-black text-slate-900 tracking-tight">Sunrise Books</h1>
         </div>
-        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">Account for a customer under 18</p>
+        <p class="text-[10px] font-bold text-slate-600 uppercase tracking-[0.2em]">Account for a customer under 18</p>
     </div>
 
     <!-- Stepper Navigation -->
@@ -275,10 +275,10 @@
             div.innerHTML = `
                 <div class="flex justify-between items-start mb-2">
                     <div class="max-w-[85%]">
-                        <p class="font-bold text-slate-800 text-sm">${esc(p.name)}</p>
-                        <p class="text-[10px] text-slate-500 mt-1">${esc(p.description)}</p>
+                        <label for="check-${esc(p.id)}" id="name-${esc(p.id)}" class="block font-bold text-slate-800 text-sm">${esc(p.name)}</label>
+                        <p id="desc-${esc(p.id)}" class="text-[10px] text-slate-500 mt-1">${esc(p.description)}</p>
                     </div>
-                    <input type="checkbox" id="check-${esc(p.id)}" ${esc(p.is_mandatory_for_service ? 'checked disabled' : (notForChildren ? 'disabled' : 'checked'))}
+                    <input type="checkbox" id="check-${esc(p.id)}" aria-labelledby="name-${esc(p.id)}" aria-describedby="desc-${esc(p.id)}" ${esc(p.is_mandatory_for_service ? 'checked disabled' : (notForChildren ? 'disabled' : ''))}
                         class="w-5 h-5 rounded border-slate-300 text-teal-600 focus:ring-teal-500">
                 </div>
                 <div class="flex gap-2 mt-3">
@@ -287,7 +287,7 @@
                 </div>
             `;
             container.appendChild(div);
-            learnerChoices[p.id] = !notForChildren;
+            learnerChoices[p.id] = !!p.is_mandatory_for_service;
         });
     }
 

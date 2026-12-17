@@ -535,10 +535,28 @@ Expected Result: The draft lists each purpose with its basis, the choice and dat
 Automated: `RightsDbTest` (the screens are manual).
 Last Verified: not yet run
 
+### TC-RTS-14: Portal dialogs replace the browser confirm and alert
+Type: UI · Priority: High
+Steps: In the rights portal, (1) withdraw a purpose that has an implication; (2) cancel at the impact dialog, then withdraw again and confirm; (3) press Escape at the dialog; (4) request erasure, cancel, then confirm; (5) revoke a nomination, cancel, then confirm; (6) press Withdraw Selected with nothing ticked; (7) force a failure (stop the CMS) and withdraw. Use the keyboard only for some of these, and a screen reader for (1).
+Expected Result: No browser confirm or alert box appears. The dialog lists each purpose with its consequence and the data we may keep, and is announced when it opens. Focus starts on Cancel, Tab and Shift+Tab stay inside, Escape cancels, and focus returns to the button that opened it. Cancel or Escape sends nothing. Confirm sends the one request. Nothing ticked shows an inline message in the withdraw window. A failure shows a dialog with OK.
+Last Verified: not yet run by hand. The dialog logic was run in headless Chrome against a stubbed API (26 checks, all passed).
+
+### TC-RTS-15: Consent toggles have labels, groups and announced results
+Type: UI · Priority: High
+Steps: With a screen reader and the keyboard only, open (1) the portal preference centre, (2) the widget's preference centre on a website, (3) the tour pages: parental consent, consent manager and wallet. Tab to each toggle. Click a purpose name in the portal. Save, then withdraw and request erasure in the portal.
+Expected Result: Each toggle is read with its purpose name, and with its description. The portal's purposes sit in a group named after the policy. In the portal, a required purpose shows an asterisk, the text "Required for service" and is read as required. Clicking a purpose name in the portal toggles it. A portal toggle shows a visible focus ring. Saving, withdrawing and requesting erasure are each announced once, in the portal, without moving focus. Saved preferences are the same as before the change.
+Last Verified: not yet run by hand. The portal part was run in headless Chrome against a stubbed API (13 checks, all passed). The widget and tour pages were checked for syntax only.
+
+### TC-RTS-16: Portal preference centre shows what each purpose involves
+Type: UI · Priority: Medium
+Steps: Open the portal preference centre for a policy whose purposes carry a legal basis, data categories, recipients and a retention text. Switch language. Open a policy with a purpose that has none of these.
+Expected Result: Each purpose lists Legal basis, Data used (category names, not ids), Shared with and Retention, under its description, without opening anything. The labels follow the policy's language when it provides them. A purpose with none of these shows no empty list. Policy text is shown as text, not as HTML.
+Last Verified: not yet run by hand. Run in headless Chrome against a stubbed API (6 checks, all passed).
+
 ### TC-RTS-12: Verifiable parental consent (Section 9)
 Type: UI · Priority: High
 Steps: Trigger the minor/guardian flow (age category `MINOR`) with guardian OTP identification (see the [Parental Consent Guide](../docs/guides/parental-consent-guide.md)).
-Expected Result: `record_parent_consent` logs the verification; consent then recorded against the child's principal ID with `verification_log_id` linked.
+Expected Result: `record_parent_consent` logs the verification; consent then recorded against the child's principal ID with `verification_log_id` linked. On the purposes screen no optional purpose is pre-ticked; required purposes are ticked and locked; purposes marked Not for children are unticked and locked. Authorising with nothing ticked records every optional purpose as not granted.
 Last Verified: v0.5.4 · 2026-10-27 · pass - tour parental-consent flow end to end (API calls: get_policy:200, record_parent_consent:201, link_user:200, record_consent:201): guardian OTP step -> 5 purposes -> record_parent_consent logged (02bf850d…), principal flagged MINOR|9990001111|VERIFIED, consent stored with verification_log_id linked and policy version 1.0
 
 ---

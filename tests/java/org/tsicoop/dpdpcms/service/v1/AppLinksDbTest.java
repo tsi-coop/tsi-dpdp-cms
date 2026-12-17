@@ -164,7 +164,7 @@ class AppLinksDbTest {
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.w("v1"))));
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust)));
         ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.web, o.w("v1"))));             // a visitor policy
-        ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1")), link("signed_in", o.cust, o.c("c2"))));   // one link
+        ok(400, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1")), link("signed_in", o.cust, o.c("c2"))));   // one policy named twice
         assertEquals("0", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", k.app), "a refused save changes nothing");
 
         ok(200, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1"), o.c("svc"))));
@@ -180,6 +180,34 @@ class AppLinksDbTest {
         new Audit().logEvents();
         assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'APP_LINKED'", o.id));
         assertEquals("1", scalar("SELECT COUNT(*)::text FROM audit_logs WHERE fiduciary_id = ? AND audit_action = 'APP_LINK_REMOVED'", o.id));
+    }
+
+    @Test
+    void anAppCanUsePurposesFromSeveralPolicies() throws Exception {
+        Org o = new Org();
+        String emp = "emp-" + UUID.randomUUID().toString().substring(0, 8);
+        addPolicy(o.id, emp, "1.0", "ACTIVE", "employee", "e1", "e2");
+        Key k = key(o);
+        ok(200, setLink(o, k.app, o.dpo, link("signed_in", o.cust, o.c("c1")), link("signed_in", emp, emp + "-e1")));
+        assertEquals("2", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", k.app));
+        assertEquals("2", scalar("SELECT COUNT(*)::text FROM app_purposes WHERE app_id = ?", k.app));
+        String u = user(), w = user();                                                  // one ID per persona, as the CMS requires
+        ok(201, record(k, u, o.cust, o.c("c1"), true));
+        ok(201, record(k, w, emp, emp + "-e1", true));
+        ok(403, record(k, w, emp, emp + "-e2", true));                                   // a purpose of a linked policy that was not ticked
+        ok(403, policyApi(body("_func", "get_policy", "policy_id", o.web), apiKeyCred(k.key)));   // a policy not linked
+        ok(200, policyApi(body("_func", "get_policy", "policy_id", emp), apiKeyCred(k.key)));
+        JSONObject active = body("_func", "get_active_policy", "fiduciary_id", o.id.toString(), "jurisdiction", "IN");
+        ok(400, policyApi(active, apiKeyCred(k.key)));                                   // which one?
+        active.put("policy_id", emp);
+        Call one = policyApi(active, apiKeyCred(k.key));
+        ok(200, one);
+        assertEquals(set(emp + "-e1"), purposeIds(one.json().get("policy_content"), "en"));
+        active.put("policy_id", o.web);
+        ok(403, policyApi(active, apiKeyCred(k.key)));
+        ok(200, setLink(o, k.app, o.dpo, link("signed_in", emp, emp + "-e1")));           // the set is replaced; the first policy leaves
+        assertEquals("1", scalar("SELECT COUNT(*)::text FROM app_policy_links WHERE app_id = ?", k.app));
+        assertEquals("2", scalar("SELECT COUNT(*)::text FROM consent_records WHERE fiduciary_id = ?", o.id), "consent records are never touched");
     }
 
     // ---- the DPO: activation ----

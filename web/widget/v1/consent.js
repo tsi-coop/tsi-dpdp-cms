@@ -693,12 +693,14 @@
       else {
         var value = shownValue(s, p.id);
         ui.initial[p.id] = value;
-        control = ui.toggles[p.id] = el('input', { type: 'checkbox', 'aria-label': p.name, checked: value, 'data-purpose': p.id });
+        control = ui.toggles[p.id] = el('input', { type: 'checkbox', 'aria-labelledby': 'name-' + p.id, checked: value, 'data-purpose': p.id });
       }
       var facts = purposeFacts(p);
-      return el('div', { 'class': 'card' }, [
-        el('div', { 'class': 'top' }, [el('h3', { text: p.name }), control]),
-        text(p.description, 'note'),
+      var note = text(p.description, 'note');
+      if (note) { note.id = 'note-' + p.id; if (control.setAttribute && control.tagName === 'INPUT') control.setAttribute('aria-describedby', note.id); }
+      return el('div', { 'class': 'card', role: 'group', 'aria-labelledby': 'name-' + p.id }, [
+        el('div', { 'class': 'top' }, [el('h3', { id: 'name-' + p.id, text: p.name }), control]),
+        note,
         facts ? el('details', {}, [el('summary', { text: words('details') }), facts]) : null
       ]);
     });

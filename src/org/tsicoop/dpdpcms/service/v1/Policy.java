@@ -800,7 +800,7 @@ public class Policy implements Action {
 
     /**
      * get_active_policy for an App linked to purposes: the active version of the linked policy, limited in every language
-     * to the App's purposes. An App with two links says which with 'audience'; 'purpose_ids' narrows the list further.
+     * to the App's purposes. An App with several links says which with 'policy_id'; 'purpose_ids' narrows the list further.
      */
     private void sendLinkedActivePolicy(JSONObject input, List<AppPurposes.Link> links, UUID fiduciaryId, String jurisdiction,
                                         HttpServletRequest req, HttpServletResponse res) throws SQLException {
@@ -808,17 +808,24 @@ public class Policy implements Action {
             OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "You may only read policies of your own fiduciary.", req.getRequestURI());
             return;
         }
-        Object audience = input.get("audience");
+        Object audience = input.get("audience"), wantedPolicy = input.get("policy_id");
         AppPurposes.Link chosen = null;
-        if (audience == null) {
+        if (wantedPolicy != null) {
+            for (AppPurposes.Link l : links) if (l.policyId.equals(wantedPolicy.toString())) chosen = l;
+            if (chosen == null) {
+                OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "This App is not linked to policy '" + wantedPolicy + "'.", req.getRequestURI());
+                return;
+            }
+        } else if (audience == null) {
             if (links.size() == 1) chosen = links.get(0);
         } else {
-            for (AppPurposes.Link l : links) if (l.audience.equals(audience)) chosen = l;
+            long same = links.stream().filter(l -> l.audience.equals(audience)).count();
+            if (same == 1) chosen = links.stream().filter(l -> l.audience.equals(audience)).findFirst().get();
         }
         final AppPurposes.Link link = chosen;
         if (link == null) {
-            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Name the 'audience' this App is linked for: " +
-                    links.stream().map(l -> l.audience).collect(java.util.stream.Collectors.joining(" or ")) + ".", req.getRequestURI());
+            OutputProcessor.errorResponse(res, HttpServletResponse.SC_BAD_REQUEST, "Bad Request", "Name the 'policy_id' you want. This App is linked to: " +
+                    links.stream().map(l -> l.policyId).collect(java.util.stream.Collectors.joining(", ")) + ".", req.getRequestURI());
             return;
         }
         Set<String> allowed = new LinkedHashSet<>(link.purposes);

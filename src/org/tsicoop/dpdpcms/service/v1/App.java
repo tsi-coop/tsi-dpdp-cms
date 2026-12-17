@@ -322,7 +322,7 @@ public class App implements Action {
     private static final String SETUP_COLUMNS = "app_type, dpo_activation, (dpo_reviewed_at IS NOT NULL) AS dpo_reviewed, " +
             "(SELECT string_agg(origin, ' ' ORDER BY origin) FROM app_origins o WHERE o.app_id = apps.id) AS origins, " +
             "(SELECT COUNT(*) FROM app_policy_links l WHERE l.app_id = apps.id) AS link_count, " +
-            "(SELECT string_agg(l.policy_id, ' ' ORDER BY l.audience DESC) FROM app_policy_links l WHERE l.app_id = apps.id) AS linked_policies";
+            "(SELECT string_agg(l.policy_id, ' ' ORDER BY l.audience DESC, l.policy_id) FROM app_policy_links l WHERE l.app_id = apps.id) AS linked_policies";
 
     private static void putSetup(JSONObject app, ResultSet rs) throws SQLException {
         app.put("app_type", rs.getString("app_type"));

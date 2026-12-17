@@ -1,5 +1,22 @@
 # Release Notes
 
+### v0.7.1
+
+Upgrading
+
+- Back up, stop the application, apply `db/49`, then deploy. On Docker, `scripts/db-migrate.sh 49` applies it. See the [steps](docs/guides/production-deployment-guide.md#upgrading-to-v071-from-v07).
+- Nothing changes for an existing App. Each App keeps its policy and purposes.
+- An App linked to more than one policy names the `policy_id` when it calls `get_active_policy`. Before, it named the `audience`.
+
+What's new
+
+- An App can use purposes from more than one policy of its organisation, for example one for customers and one for employees.
+- The parental consent demo no longer pre-ticks purposes. The guardian ticks each one.
+- The rights portal asks before a withdrawal, an erasure or a nomination revoke in a dialog, not a browser box. The withdrawal dialog lists what each purpose means, in the person's language. It works with the keyboard and is read out by a screen reader.
+- Each consent toggle in the rights portal, the widget and the tour pages has a visible name that a screen reader reads. The portal groups the purposes and marks required ones. Saves, withdrawals and erasure requests are announced.
+- The rights portal shows each purpose's legal basis, data used, recipients and retention.
+- Contrast and heading fixes found by an automated accessibility check (axe).
+
 ### v0.7
 
 Video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).

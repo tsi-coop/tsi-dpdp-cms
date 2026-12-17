@@ -57,7 +57,6 @@ public final class AppLinkStore {
         if ("website".equals(appType)) return "A website App takes its notice from the 'online_visitor' policy and has no purpose link.";
         if ("walkin_desk".equals(appType)) return "A walk-in desk App uses the 'offline_visitor' policy and has no purpose link.";
         JSONArray given = (JSONArray) links;
-        if (given.size() > 1) return "An App has one link.";
         PoolDB pool = new PoolDB(); Connection conn = null;
         JSONArray summary = new JSONArray();
         boolean replaced;
@@ -82,7 +81,7 @@ public final class AppLinkStore {
                     if (!w.inPolicy.contains(String.valueOf(id))) return "Purpose '" + id + "' is not in policy '" + w.policyId + "'.";
                     w.purposes.add(String.valueOf(id));
                 }
-                if (wanted.put(w.audience, w) != null) return "An App has one link.";
+                if (wanted.put(w.policyId, w) != null) return "Policy '" + w.policyId + "' is named twice.";
             }
             conn.setAutoCommit(false);
             try {
@@ -94,8 +93,8 @@ public final class AppLinkStore {
                         i.executeUpdate();
                     }
                     for (String purpose : w.purposes) {
-                        try (PreparedStatement i = conn.prepareStatement("INSERT INTO app_purposes (app_id, audience, purpose_id) VALUES (?, ?, ?)")) {
-                            i.setObject(1, appId); i.setString(2, w.audience); i.setString(3, purpose);
+                        try (PreparedStatement i = conn.prepareStatement("INSERT INTO app_purposes (app_id, audience, policy_id, purpose_id) VALUES (?, ?, ?, ?)")) {
+                            i.setObject(1, appId); i.setString(2, w.audience); i.setString(3, w.policyId); i.setString(4, purpose);
                             i.executeUpdate();
                         }
                     }
@@ -179,7 +178,7 @@ public final class AppLinkStore {
                 c.put("personas", array(PersonaRules.personasOf(wrap(p.block))));
                 choices.add(c);
             }
-            try (PreparedStatement p = conn.prepareStatement("SELECT audience, policy_id, seen_purpose_ids::text, linked_by, linked_at FROM app_policy_links WHERE app_id = ? ORDER BY audience")) {
+            try (PreparedStatement p = conn.prepareStatement("SELECT audience, policy_id, seen_purpose_ids::text, linked_by, linked_at FROM app_policy_links WHERE app_id = ? ORDER BY audience DESC, policy_id")) {
                 p.setObject(1, appId);
                 try (ResultSet r = p.executeQuery()) {
                     while (r.next()) {
@@ -197,8 +196,8 @@ public final class AppLinkStore {
                         }
                         link.put("new_purposes", array(added));
                         JSONArray chosen = new JSONArray();
-                        try (PreparedStatement q = conn.prepareStatement("SELECT purpose_id FROM app_purposes WHERE app_id = ? AND audience = ? ORDER BY purpose_id")) {
-                            q.setObject(1, appId); q.setString(2, r.getString(1));
+                        try (PreparedStatement q = conn.prepareStatement("SELECT purpose_id FROM app_purposes WHERE app_id = ? AND policy_id = ? ORDER BY purpose_id")) {
+                            q.setObject(1, appId); q.setString(2, r.getString(2));
                             try (ResultSet pr = q.executeQuery()) {
                                 while (pr.next()) chosen.add(pr.getString(1));
                             }

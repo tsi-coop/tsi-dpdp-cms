@@ -44,16 +44,16 @@ public final class AppPurposes {
         try {
             conn = pool.getConnection();
             p = conn.prepareStatement("SELECT l.audience, l.policy_id, a.purpose_id FROM app_policy_links l " +
-                    "LEFT JOIN app_purposes a ON a.app_id = l.app_id AND a.audience = l.audience WHERE l.app_id = ? ORDER BY l.audience DESC, a.purpose_id");
+                    "LEFT JOIN app_purposes a ON a.app_id = l.app_id AND a.policy_id = l.policy_id WHERE l.app_id = ? ORDER BY l.audience DESC, l.policy_id, a.purpose_id");
             p.setObject(1, appId);
             r = p.executeQuery();
-            Map<String, Link> byAudience = new LinkedHashMap<>();
+            Map<String, Link> byPolicy = new LinkedHashMap<>();
             while (r.next()) {
                 String audience = r.getString(1), policyId = r.getString(2);
-                Link l = byAudience.computeIfAbsent(audience, k -> new Link(k, policyId, new LinkedHashSet<>()));
+                Link l = byPolicy.computeIfAbsent(policyId, k -> new Link(audience, k, new LinkedHashSet<>()));
                 if (r.getString(3) != null) l.purposes.add(r.getString(3));
             }
-            out.addAll(byAudience.values());
+            out.addAll(byPolicy.values());
             return out;
         } finally {
             pool.cleanup(r, p, conn);

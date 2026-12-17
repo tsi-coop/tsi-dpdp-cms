@@ -232,9 +232,8 @@
         </div>
     </dialog>
     <template id="help-choose">
-        <p>Choose the notice (policy) whose people this App deals with, then untick the purposes the App has nothing to do with. The App will be able to read and record only what stays ticked.</p>
+        <p>Tick the purposes this App uses. They can come from more than one policy, for example one for customers and one for employees. The App will be able to read and record only what is ticked.</p>
         <p>Visitor notices are not offered: websites and walk-in desks use them as they are.</p>
-        <p>An App takes one policy. A system that serves two kinds of people, such as customers and employees, needs two Apps.</p>
     </template>
     <template id="help-collects">
         <p>A walk-in desk uses your offline visitor policy in full, so there is nothing to choose. Read what it will collect and how long each item is kept.</p>
@@ -277,27 +276,37 @@
 
     function take(data) {
         App = data;
-        const l = App.links[0];
-        Choice = { policy: l ? l.policy_id : '', purposes: new Set(l ? l.purpose_ids : []), added: l ? l.new_purposes : [], saved: l ? l.policy_id : '' };
+        // What is ticked: policy id -> set of purpose ids. Saved is the same shape, to tell what changed.
+        Choice = { ticked: {}, added: {}, saved: {} };
+        App.links.forEach(l => { Choice.ticked[l.policy_id] = new Set(l.purpose_ids); Choice.saved[l.policy_id] = [...l.purpose_ids].sort().join(); Choice.added[l.policy_id] = l.new_purposes; });
     }
-    /** The policy and purposes picked on screen, or null while nothing usable is picked. */
+    /** What is ticked on screen as a list of { policy, purposes }, or null while nothing is ticked. */
     function chosen() {
-        const policy = isDesk() ? App.visitor_policy : policyOf(Choice.policy);
-        if (!policy) return null;
-        const purposes = policy.purposes.filter(p => isDesk() || Choice.purposes.has(p.id));
-        return purposes.length ? { policy, purposes } : null;
+        if (isDesk()) {
+            const policy = App.visitor_policy;
+            return policy && policy.purposes.length ? [{ policy, purposes: policy.purposes }] : null;
+        }
+        const out = [];
+        App.policies.forEach(policy => {
+            const t = Choice.ticked[policy.policy_id];
+            const purposes = t ? policy.purposes.filter(p => t.has(p.id)) : [];
+            if (purposes.length) out.push({ policy, purposes });
+        });
+        return out.length ? out : null;
     }
     function changed() {
         if (isDesk()) return false;
-        const l = App.links[0], now = chosen();
-        return !l ? !!now : !now || now.policy.policy_id !== l.policy_id || now.purposes.map(p => p.id).sort().join() !== [...l.purpose_ids].sort().join();
+        const now = {};
+        (chosen() || []).forEach(c => now[c.policy.policy_id] = c.purposes.map(p => p.id).sort().join());
+        const was = Choice.saved, a = Object.keys(now), b = Object.keys(was);
+        return a.length !== b.length || a.some(id => now[id] !== was[id]);
     }
 
     const purposeText = p => `<b>${esc(p.name || p.id)}</b> ${p.consent_based ? '' : '<span class="text-xs text-slate-500">(not based on consent)</span>'}`;
     const purposeDetail = p => `<span class="block text-xs text-slate-600">${esc(p.description)}</span>
         ${p.retention ? `<span class="block text-xs text-slate-500">Kept: ${esc(p.retention)}</span>` : ''}`;
-    const readOnly = c => `<h3 class="font-bold text-slate-800 mb-1">What it collects: ${esc(c.policy.title || c.policy.policy_id)} (v${esc(c.policy.version)})</h3>
-        ${c.purposes.map(p => `<div class="py-2 border-b border-slate-100">${purposeText(p)}${purposeDetail(p)}</div>`).join('')}`;
+    const readOnly = list => list.map(c => `<h3 class="font-bold text-slate-800 mt-3 mb-1">What it collects: ${esc(c.policy.title || c.policy.policy_id)} (v${esc(c.policy.version)})</h3>
+        ${c.purposes.map(p => `<div class="py-2 border-b border-slate-100">${purposeText(p)}${purposeDetail(p)}</div>`).join('')}`).join('');
 
     function renderChoose() {
         const box = $('choose');
@@ -306,25 +315,18 @@
             box.innerHTML = c ? readOnly(c) : '<p class="text-slate-600">Nothing to show until an offline visitor policy is published.</p>';
             return;
         }
-        const policy = policyOf(Choice.policy);
-        const gone = Choice.policy && !policy ? `<p class="text-red-700 mt-1">The linked policy '${esc(Choice.policy)}' has no active version. Choose another.</p>` : '';
-        box.innerHTML = `<label class="block font-bold text-slate-800 mb-1" for="policy">Policy</label>
-            <select id="policy" class="w-full max-w-lg p-2 border border-gray-300 rounded-md">
-                <option value="">Choose a policy</option>
-                ${App.policies.map(p => `<option value="${esc(p.policy_id)}" ${esc(p.policy_id === Choice.policy ? 'selected' : '')}>${esc(p.title || p.policy_id)} (${esc(p.policy_id)} v${esc(p.version)})</option>`).join('')}
-            </select>${gone}
-            <div class="mt-2">${!policy ? '' : policy.purposes.map(p => `<div class="py-2 border-b border-slate-100">
-                <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-purpose="${esc(p.id)}" ${esc(Choice.purposes.has(p.id) ? 'checked' : '')}>
-                <span>${purposeText(p)} ${Choice.policy === Choice.saved && Choice.added.includes(p.id) ? '<span class="text-[10px] font-black uppercase text-amber-700">New in this version</span>' : ''}
-                ${purposeDetail(p)}</span></label></div>`).join('')}</div>`;
-        $('policy').addEventListener('change', () => {
-            Choice.policy = $('policy').value;
-            const picked = policyOf(Choice.policy);
-            Choice.purposes = new Set(picked ? picked.purposes.map(p => p.id) : []); // every purpose starts selected; the DPO deselects
-            renderChoose();
-        });
+        const gone = Object.keys(Choice.ticked).filter(id => !policyOf(id)).map(id => `<p class="text-red-700 mb-2">The linked policy '${esc(id)}' has no active version. It is dropped when you save.</p>`).join('');
+        box.innerHTML = gone + (App.policies.length ? App.policies.map(policy => {
+            const id = policy.policy_id, t = Choice.ticked[id] || new Set();
+            return `<fieldset class="mb-4"><legend class="font-bold text-slate-800">${esc(policy.title || id)} <span class="text-xs font-normal text-slate-500">${esc(id)} v${esc(policy.version)}${policy.personas && policy.personas.length ? ', for ' + esc(policy.personas.join(', ')) : ''}</span></legend>
+                ${policy.purposes.map(p => `<div class="py-2 border-b border-slate-100">
+                <label class="flex items-start gap-2"><input type="checkbox" class="mt-1" data-policy="${esc(id)}" data-purpose="${esc(p.id)}" ${esc(t.has(p.id) ? 'checked' : '')}>
+                <span>${purposeText(p)} ${(Choice.added[id] || []).includes(p.id) ? '<span class="text-[10px] font-black uppercase text-amber-700">New in this version</span>' : ''}
+                ${purposeDetail(p)}</span></label></div>`).join('')}</fieldset>`;
+        }).join('') : '<p class="text-slate-600">There is no active policy to choose from. Publish one under Policies.</p>');
         box.querySelectorAll('[data-purpose]').forEach(b => b.addEventListener('change', () => {
-            if (b.checked) Choice.purposes.add(b.dataset.purpose); else Choice.purposes.delete(b.dataset.purpose);
+            const t = Choice.ticked[b.dataset.policy] || (Choice.ticked[b.dataset.policy] = new Set());
+            if (b.checked) t.add(b.dataset.purpose); else t.delete(b.dataset.purpose);
         }));
     }
 
@@ -368,7 +370,7 @@
         if (STEPS[i][0] === 'activate') renderSummary();
     }
     function go(i) {
-        if (i > 0 && !isDesk() && !chosen()) return alert('Choose a policy and at least one purpose.');
+        if (i > 0 && !isDesk() && !chosen()) return alert('Tick at least one purpose.');
         showStep(i);
     }
     $('next').addEventListener('click', () => go(Step + 1));
@@ -387,7 +389,7 @@
     async function saveChoice() {
         if (!changed()) return true;
         const c = chosen();
-        const r = await api('set_app_link', { links: [{ policy_id: c.policy.policy_id, purpose_ids: c.purposes.map(p => p.id) }] });
+        const r = await api('set_app_link', { links: c.map(x => ({ policy_id: x.policy.policy_id, purpose_ids: x.purposes.map(p => p.id) })) });
         if (!r.ok) alert('Could not save: ' + why(r));
         else take(r.data);
         return r.ok;
@@ -427,7 +429,7 @@
             return $('load-error').classList.remove('hidden');
         }
         take(r.data);
-        STEPS = [['choose', isDesk() ? 'What it collects' : 'Policy and purposes'], ['activate', 'Review and activate']];
+        STEPS = [['choose', isDesk() ? 'What it collects' : 'Purposes'], ['activate', 'Review and activate']];
         $('page').classList.remove('hidden');
         render();
     })();

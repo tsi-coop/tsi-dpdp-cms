@@ -295,14 +295,14 @@ One webhook per new version. When a policy version that asks anyone to answer ag
 
 ### Apps linked to purposes
 
-The DPO can link your App to a policy and some of its purposes (DPO console -> Apps). For example, a lending app and an insurance app can each take their own part of the customer policy. Website Apps and visitor policies are not linked. Until the DPO links an App, nothing changes.
+The DPO can link your App to one or more policies and some of their purposes (DPO console -> Apps). For example, a lending app and an insurance app can each take their own part of the customer policy. An App for customers and staff can take purposes from a customer policy and an employee policy. Website Apps and visitor policies are not linked. Until the DPO links an App, nothing changes.
 
 Once it is linked, calls with that App's key behave as below. You send nothing extra: the CMS knows the App from the key.
 
 | Call | Linked App |
 |---|---|
-| `get_policy`, `get_active_policy` | The linked policy, with `data_processing_purposes` in every language cut down to your purposes. Another policy gets `403`. |
-| `list_active_policies` | Only the linked policy. |
+| `get_policy`, `get_active_policy` | A linked policy, with `data_processing_purposes` in every language cut down to your purposes. For `get_active_policy`, an App with several links sends `policy_id` to say which. A policy that is not linked gets `403`. |
+| `list_active_policies` | Only the linked policies. |
 | `record_consent` | A purpose you are not linked to, or another policy, gets `403`, and nothing is recorded. Purposes you do not name keep their earlier choice. |
 | `link_user` | `409` if the visitor's consent is under a policy your App is not linked to. |
 | `get_active_consent` | Says which of the App's purposes need an answer (above). |

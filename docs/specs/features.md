@@ -2,7 +2,7 @@
 
 TSI DPDP CMS is a self-hosted, open-source consent management system for India's DPDP Act, 2023. It publishes multilingual notices, captures and validates consent, handles Data Principal rights, erasure and breach intimation, and keeps a tamper-evident audit trail. It serves one Data Fiduciary, or many as isolated tenants.
 
-This document lists what is built, as of release v0.7. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
+This document lists what is built, as of release v0.7.1. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
 
 ## Contents
 
@@ -64,7 +64,7 @@ For: Data Principals, through the fiduciary's own applications; fiduciary and pr
 - Link an anonymous visitor to a signed-in user.
 - Preview what a withdrawal will mean, then withdraw.
 - Ask everyone again after a policy change, with a reason. Consent checks return `reconsent_needed`, and the fiduciary's webhook gets one `policy_reconsent_required` event per version.
-- Link an App to a policy and chosen purposes, so it reads and records only those.
+- Link an App to one or more policies and chosen purposes, so it reads and records only those.
 - Hosted website widget: one script tag, no backend and no API key. It provides the banner, preference centre and script blocking from the live `online_visitor` policy.
 - Google Consent Mode: the DPO maps each purpose to Google's consent types. The web team adds a Tag Manager template, or one tag before the widget.
 - A reference banner, preference centre and privacy page for websites with their own backend.

@@ -50,17 +50,23 @@
 
         /* Toggle switches */
         .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px; background: #f8fafc; }
-        .toggle-row.mandatory { opacity: 0.7; }
+        .toggle-row.mandatory { background: #f1f5f9; }
+        .toggle-row.mandatory .toggle-switch, .toggle-row.closed .toggle-switch { opacity: 0.6; }
         .toggle-switch { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
         .toggle-switch input { opacity: 0; width: 0; height: 0; }
         .toggle-slider { position: absolute; inset: 0; background-color: #cbd5e1; border-radius: 24px; cursor: pointer; transition: .3s; }
         .toggle-slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: .3s; }
         input:checked + .toggle-slider { background-color: var(--tsi-primary); }
+        .toggle-switch input:focus-visible + .toggle-slider { outline: 3px solid #f59e0b; outline-offset: 2px; }
+        .purpose-facts { margin: 8px 0 6px; font-size: 0.75rem; color: #475569; }
+        .purpose-facts dt { font-weight: 700; color: #334155; }
+        .purpose-facts dd { margin: 0 0 4px; }
+        .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
         input:checked + .toggle-slider:before { transform: translateX(20px); }
         input:disabled + .toggle-slider { cursor: not-allowed; }
 
         /* Purpose details */
-        .purpose-desc { font-size: 0.8rem; color: #64748b; margin-top: 2px; }
+        .purpose-desc { font-size: 0.8rem; color: #475569; margin-top: 2px; }
 
         /* Success banner */
         .success-banner { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; padding: 12px 16px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; margin-bottom: 20px; display: none; }
@@ -179,9 +185,25 @@
             <button id="withdraw-select-all" style="background:none;border:none;font-size:0.75rem;color:var(--tsi-primary);font-weight:700;cursor:pointer;text-decoration:underline;">Deselect All</button>
         </div>
         <div id="withdraw-purpose-list" style="max-height:340px;overflow-y:auto;"></div>
+        <div id="withdraw-error" role="alert" style="display:none;color:#b91c1c;font-size:0.8rem;margin-top:10px;"></div>
         <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px;">
             <button id="withdraw-cancel-btn" style="background:#f8fafc;border:1px solid #e2e8f0;color:#475569;padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.875rem;">Cancel</button>
             <button id="withdraw-submit-btn" class="btn-warn" style="padding:9px 18px;font-size:0.875rem;">Withdraw Selected</button>
+        </div>
+    </div>
+</div>
+
+<!-- Always present, so a screen reader announces the text when it changes. -->
+<div id="sr-status" class="sr-only" role="status" aria-live="polite"></div>
+
+<!-- Message and confirmation dialog. Replaces the browser confirm() and alert(). -->
+<div id="msg-modal" class="modal-overlay" style="display:none;" role="alertdialog" aria-modal="true" aria-labelledby="msg-modal-heading" aria-describedby="msg-modal-body">
+    <div class="modal-content" style="max-width:520px;">
+        <h2 id="msg-modal-heading" style="margin:0 0 12px;font-size:1.1rem;font-weight:700;color:var(--tsi-dark);"></h2>
+        <div id="msg-modal-body" style="font-size:0.875rem;color:#334155;line-height:1.6;"></div>
+        <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:22px;">
+            <button id="msg-modal-cancel" style="background:#f8fafc;border:1px solid #e2e8f0;color:#475569;padding:9px 18px;border-radius:8px;cursor:pointer;font-weight:600;font-size:0.875rem;">Cancel</button>
+            <button id="msg-modal-ok" class="btn-primary"></button>
         </div>
     </div>
 </div>
@@ -214,7 +236,57 @@
         lastFocusedBeforeModal = null;
     }
 
+    // A dialog in place of confirm() and alert(). Both return a promise, so callers must await them.
+    // bodyHtml must already be escaped. A confirmation focuses Cancel first, so Enter does not act by accident.
+    let msgResolve = null;
+
+    function finishMsg(value) {
+        const modal = document.getElementById('msg-modal');
+        if (modal.style.display !== 'flex') return;
+        closeModal(modal);
+        const done = msgResolve;
+        msgResolve = null;
+        if (done) done(value);
+    }
+
+    function showMsgDialog(opts) {
+        return new Promise(resolve => {
+            if (msgResolve) msgResolve(false);
+            msgResolve = resolve;
+            const modal = document.getElementById('msg-modal');
+            const cancelBtn = document.getElementById('msg-modal-cancel');
+            const okBtn = document.getElementById('msg-modal-ok');
+            document.getElementById('msg-modal-heading').textContent = opts.title;
+            document.getElementById('msg-modal-body').innerHTML = opts.bodyHtml;
+            okBtn.textContent = opts.okLabel;
+            okBtn.className = opts.danger ? 'btn-danger' : 'btn-primary';
+            cancelBtn.style.display = opts.cancelLabel ? '' : 'none';
+            if (opts.cancelLabel) cancelBtn.textContent = opts.cancelLabel;
+            openModal(modal, opts.cancelLabel ? cancelBtn : okBtn);
+        });
+    }
+
+    function askConfirm(title, bodyHtml, okLabel, danger) {
+        return showMsgDialog({ title: title, bodyHtml: bodyHtml, okLabel: okLabel, cancelLabel: 'Cancel', danger: !!danger });
+    }
+
+    // Says something to screen readers without showing anything. The text is cleared first so a repeat is heard again.
+    function announce(message) {
+        const live = document.getElementById('sr-status');
+        live.textContent = '';
+        setTimeout(() => { live.textContent = message; }, 50);
+    }
+
+    function notify(message, title) {
+        return showMsgDialog({ title: title || 'Notice', bodyHtml: '<p style="margin:0;">' + esc(message) + '</p>', okLabel: 'OK' });
+    }
+
+    document.getElementById('msg-modal-ok').addEventListener('click', () => finishMsg(true));
+    document.getElementById('msg-modal-cancel').addEventListener('click', () => finishMsg(false));
+
     function getVisibleModal() {
+        const msg = document.getElementById('msg-modal');
+        if (msg && msg.style.display === 'flex') return msg;
         const detail = document.getElementById('detail-modal');
         const withdraw = document.getElementById('withdraw-modal');
         if (detail && detail.style.display === 'flex') return detail;
@@ -226,7 +298,7 @@
         const modal = getVisibleModal();
         if (!modal) return;
         if (e.key === 'Escape') {
-            closeModal(modal);
+            if (modal.id === 'msg-modal') finishMsg(false); else closeModal(modal);
             return;
         }
         if (e.key === 'Tab') {
@@ -370,21 +442,38 @@
         const lc = currentLangContent;
         if (!lc) { area.innerHTML = '<p style="color:#64748b;text-align:center;padding:40px;">Policy content unavailable.</p>'; return; }
 
+        // What the policy says about each purpose: legal basis, data used, who gets it, how long it is kept.
+        // The labels are the policy's own (in the chosen language) when it carries them.
+        const factLabels = Object.assign({ legal_basis: 'Legal basis', data_used: 'Data used', shared_with: 'Shared with', retention: 'Retention' }, lc.widget_labels || {});
+        const dataNames = {};
+        (lc.data_categories_details || []).forEach(d => { dataNames[d.id] = d.name; });
+        const factsHtml = p => {
+            const rows = [
+                ['legal_basis', p.legal_basis],
+                ['data_used', (p.data_categories_involved || []).map(id => dataNames[id] || id).join(', ')],
+                ['shared_with', (p.recipients_or_third_parties || []).join(', ')],
+                ['retention', p.retention_policy]
+            ].filter(r => r[1]);
+            if (rows.length === 0) return '';
+            return '<dl class="purpose-facts">' + rows.map(r => `<dt>${esc(factLabels[r[0]] || r[0])}</dt><dd>${esc(r[1])}</dd>`).join('') + '</dl>';
+        };
+
         let purposeHtml = (lc.data_processing_purposes || []).map(p => {
             const isClosed = closedPurposes.has(p.id);
             // A closed purpose is shown as closed and cannot be turned on; declining it is the only state left.
             const checked = isClosed ? false : (existingPrefs[p.id] !== undefined ? existingPrefs[p.id] : p.is_mandatory_for_service);
             const disabled = (p.is_mandatory_for_service || isClosed) ? 'disabled' : '';
             return `
-            <div class="toggle-row ${esc(p.is_mandatory_for_service ? 'mandatory' : '')}" style="${isClosed ? 'opacity:0.7;' : ''}">
+            <div class="toggle-row ${esc(p.is_mandatory_for_service ? 'mandatory' : '')} ${isClosed ? 'closed' : ''}">
                 <div style="flex:1;padding-right:16px;">
-                    <div style="font-weight:700;font-size:0.875rem;color:#1e293b;">${esc(p.name)}</div>
-                    <div class="purpose-desc">${esc(p.description || '')}</div>
+                    <label for="toggle-${esc(p.id)}" id="lbl-${esc(p.id)}" style="display:block;font-weight:700;font-size:0.875rem;color:#1e293b;">${esc(p.name)}${p.is_mandatory_for_service ? ' <span aria-hidden="true">*</span>' : ''}</label>
+                    <div class="purpose-desc" id="desc-${esc(p.id)}">${esc(p.description || '')}</div>
+                    ${factsHtml(p)}
                     ${isClosed ? '<span style="font-size:0.65rem;font-weight:800;text-transform:uppercase;color:#b45309;">Closed: no longer offered, your consent for it has ended</span>'
                                : (p.is_mandatory_for_service ? '<span style="font-size:0.65rem;font-weight:800;text-transform:uppercase;color:#0e7490;">Required for service</span>' : '')}
                 </div>
                 <label class="toggle-switch">
-                    <input type="checkbox" id="toggle-${esc(p.id)}" aria-label="${esc(p.name)}" ${checked ? 'checked' : ''} ${disabled}>
+                    <input type="checkbox" id="toggle-${esc(p.id)}" aria-describedby="desc-${esc(p.id)}" ${p.is_mandatory_for_service ? 'aria-required="true"' : ''} ${checked ? 'checked' : ''} ${disabled}>
                     <span class="toggle-slider"></span>
                 </label>
             </div>`;
@@ -393,7 +482,7 @@
         let langOptions = langs.map(l => `<option value="${esc(l)}" ${l === currentLang ? 'selected' : ''}>${esc(l.toUpperCase())}</option>`).join('');
 
         area.innerHTML = `
-            <div id="save-success" class="success-banner" role="status" aria-live="polite">Your consent preferences have been saved.</div>
+            <div id="save-success" class="success-banner" aria-hidden="true">Your consent preferences have been saved.</div>
 
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
                 <div>
@@ -406,13 +495,17 @@
                 </div>
             </div>
 
-            <div id="purposes-list">${purposeHtml}</div>
+            <fieldset id="purposes-list" style="border:0;padding:0;margin:0;min-width:0;">
+                <legend class="sr-only">${esc(lc.title || 'Consent Preferences')}: choose the purposes you agree to</legend>
+                ${purposeHtml}
+            </fieldset>
+            <p style="font-size:0.75rem;color:#64748b;margin:8px 0 0;"><span aria-hidden="true">*</span> Required for the service. It cannot be switched off.</p>
 
             <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;">
                 <button class="btn-primary" onclick="savePreferences()">Save My Preferences</button>
             </div>
 
-            <div id="save-success-bottom" class="success-banner" role="status" aria-live="polite" style="margin-top:16px;margin-bottom:0;">Your consent preferences have been saved.</div>
+            <div id="save-success-bottom" class="success-banner" aria-hidden="true" style="margin-top:16px;margin-bottom:0;">Your consent preferences have been saved.</div>
         `;
     }
 
@@ -456,9 +549,11 @@
 
         const banners = [document.getElementById('save-success'), document.getElementById('save-success-bottom')].filter(Boolean);
         if (result && (result.success || result.consent_record_id || result.id)) {
+            announce('Your consent preferences have been saved.');
             banners.forEach(banner => { banner.style.display = 'block'; });
             setTimeout(() => { banners.forEach(banner => { banner.style.display = 'none'; }); }, 4000);
         } else {
+            announce((result && result.message) || 'Failed to save preferences. Please try again.');
             banners.forEach(banner => {
                 banner.style.display = 'block';
                 banner.style.background = '#fef2f2';
@@ -634,7 +729,7 @@
         const hasOptions = policyPurposesForVerify.length > 0;
         return `
             <div class="verify-box" style="margin-top:20px;">
-                <h3 style="margin:0 0 8px;font-size:0.875rem;font-weight:700;color:#1e293b;">Verify My Consent for a Purpose</h3>
+                <h2 style="margin:0 0 8px;font-size:0.875rem;font-weight:700;color:#1e293b;">Verify My Consent for a Purpose</h2>
                 <p style="margin:0 0 14px;font-size:0.8rem;color:#64748b;">Check whether your consent is currently active for a specific data processing purpose.</p>
                 <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                     ${hasOptions
@@ -725,6 +820,7 @@
         });
 
         const modal = document.getElementById('withdraw-modal');
+        document.getElementById('withdraw-error').style.display = 'none';
         document.getElementById('withdraw-modal-title').textContent = policyTitle || policyId;
         modal.dataset.policyId = policyId;
 
@@ -770,12 +866,16 @@
         });
         const list = info && Array.isArray(info.implications) ? info.implications : [];
         if (list.length === 0) return true;
-        const lines = list.map(i => {
-            let t = '\u2022 ' + (i.name || i.purpose_id) + (i.mandatory ? ' (needed for the service)' : '') + '\n   ' + (i.consequence || '');
-            if (i.data_kept_after_withdrawal) t += '\n   Data we may keep: ' + i.data_kept_after_withdrawal;
-            return t;
+        // The wording of each consequence comes from the policy, in the person's language. The dialog text around it is English, like the rest of this page.
+        const items = list.map(i => {
+            let t = '<li style="margin-bottom:12px;"><strong>' + esc(i.name || i.purpose_id) + '</strong>' + (i.mandatory ? ' <em>(needed for the service)</em>' : '')
+                + '<br>' + esc(i.consequence || '');
+            if (i.data_kept_after_withdrawal) t += '<br><span style="color:#64748b;">Data we may keep: ' + esc(i.data_kept_after_withdrawal) + '</span>';
+            return t + '</li>';
         });
-        return confirm('Before you withdraw, please note:\n\n' + lines.join('\n\n') + '\n\nDo you want to withdraw your consent?');
+        return askConfirm('Before you withdraw, please note',
+            '<ul style="margin:0 0 6px;padding-left:20px;">' + items.join('') + '</ul><p style="margin:0;">Do you want to withdraw your consent?</p>',
+            'Withdraw consent', true);
     }
 
     async function withdrawConsent(policyId, purposeIds) {
@@ -786,21 +886,23 @@
         const result = await apiCall('/api/v1/client/consent', 'withdraw_consent', body);
         if (result && result.success) {
             await renderHistoryTab(document.getElementById('tab-content'));
+            announce('Your consent has been withdrawn.');
         } else {
-            alert('Withdrawal request failed. Please try again.');
+            await notify('Withdrawal request failed. Please try again.', 'Withdrawal failed');
         }
     }
 
     async function erasureRequest(policyId, policyTitle) {
         const label = policyTitle ? `"${policyTitle}"` : 'the selected policy';
-        if (!confirm(`Request COMPLETE erasure of your data under ${label}? This action is irreversible.`)) return;
+        if (!(await askConfirm('Request erasure', '<p style="margin:0;">Request complete erasure of your data under ' + esc(label) + '? This cannot be undone.</p>', 'Request erasure', true))) return;
         const body = { user_id: SESSION.userId, fiduciary_id: SESSION.fiduciaryId, language_selected: currentLang || 'en', reason: 'Erasure requested via My Privacy Dashboard.' };
         if (policyId) body.policy_id = policyId;
         const result = await apiCall('/api/v1/client/consent', 'erasure_request', body);
         if (result && result.success) {
             await renderHistoryTab(document.getElementById('tab-content'));
+            announce('Your erasure request has been submitted.');
         } else {
-            alert('Erasure request failed. Please try again.');
+            await notify('Erasure request failed. Please try again.', 'Erasure request failed');
         }
     }
 
@@ -863,10 +965,10 @@
     }
 
     async function revokeNomination(id) {
-        if (!confirm('Revoke this nomination? The nominee will no longer be recorded as your nominee.')) return;
+        if (!(await askConfirm('Revoke nomination', '<p style="margin:0;">The nominee will no longer be recorded as your nominee.</p>', 'Revoke nomination', true))) return;
         const result = await apiCall('/api/v1/client/rights', 'revoke_nomination', { nomination_id: id, user_id: SESSION.userId, fiduciary_id: SESSION.fiduciaryId });
         if (result && result.success) await renderRightsTab(document.getElementById('tab-content'));
-        else alert((result && result.message) || 'Could not revoke the nomination.');
+        else await notify((result && result.message) || 'Could not revoke the nomination.', 'Not revoked');
     }
 
     // A long outcome, such as the summary given on an access request, is opened and can be downloaded.
@@ -965,7 +1067,7 @@
                 </div>
                 <div style="overflow-x:auto;">
                     <table class="dash-table">
-                        <thead><tr><th>Nominee</th><th>Contact</th><th>Valid</th><th>Status</th><th></th></tr></thead>
+                        <thead><tr><th>Nominee</th><th>Contact</th><th>Valid</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody>${nominationRows()}</tbody>
                     </table>
                 </div>
@@ -1066,7 +1168,7 @@
             grievance_id: grievanceId, user_id: SESSION.userId, fiduciary_id: SESSION.fiduciaryId, rating: rating
         });
         if (result && result.success) await renderGrievanceTab(document.getElementById('tab-content'));
-        else alert((result && result.message) || 'Could not send feedback.');
+        else await notify((result && result.message) || 'Could not send feedback.', 'Feedback not sent');
     }
 
     // The policy's statement on complaining to the Data Protection Board (DPDP s.5(1)). A complaint there normally
@@ -1205,7 +1307,7 @@
                 } catch (e) { attachNote = 'Your complaint was submitted, but the attachment could not be read.'; }
             }
             await renderGrievanceTab(document.getElementById('tab-content'));
-            if (attachNote) alert(attachNote);
+            if (attachNote) await notify(attachNote, 'Complaint submitted');
         } else {
             errEl.textContent = (result && result.message) || 'Submission failed. Please try again.';
             errEl.style.display = 'block';
@@ -1344,10 +1446,13 @@
     });
     document.getElementById('withdraw-submit-btn').addEventListener('click', async () => {
         const selected = Array.from(_wModal.querySelectorAll('.withdraw-purpose-chk:checked')).map(el => el.value);
+        const wErr = document.getElementById('withdraw-error');
         if (selected.length === 0) {
-            alert('Please select at least one purpose to withdraw.');
+            wErr.textContent = 'Please select at least one purpose to withdraw.';
+            wErr.style.display = 'block';
             return;
         }
+        wErr.style.display = 'none';
         closeModal(_wModal);
         await withdrawConsent(_wModal.dataset.policyId, selected);
     });

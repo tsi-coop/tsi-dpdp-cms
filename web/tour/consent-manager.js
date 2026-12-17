@@ -277,7 +277,7 @@ function renderPreferenceCenter() {
         html += `
             <div style="padding:15px; border:1px solid #eee; border-radius:8px; margin-bottom:10px; background:#f9f9f9;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <strong style="color:#333;">${esc(p.name)}</strong>
+                    <label for="toggle-${esc(p.id)}" style="color:#333;font-weight:bold;">${esc(p.name)}</label>
                     ${p.is_mandatory_for_service ? '<span style="color:green; font-size:0.7rem; font-weight:bold;">MANDATORY</span>' : `
                         <input type="checkbox" id="toggle-${esc(p.id)}" style="width:20px; height:20px; cursor:pointer;">
                     `}

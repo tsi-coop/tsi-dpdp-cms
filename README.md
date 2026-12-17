@@ -23,7 +23,8 @@ For the full list of what it does, see [Features](docs/specs/features.md). To ch
 ## What's New
 
 - Interoperability proposal (early draft). A separate project proposing how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. TSI DPDP CMS does not implement it yet. [Read more](#consent-manager-interoperability)
-- [v0.7](RELEASE_NOTES.md) (latest release). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Consents given before the Act can be loaded, access requests get a drafted summary, and breach messages say what the Rules require. Upgrading from v0.6.2 needs database scripts `db/40` to `db/48`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md), or watch the video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).
+- [v0.7.1](RELEASE_NOTES.md) (latest release). An App can use purposes from more than one policy. The rights portal, the widget and the tour pages are easier to use with a keyboard or a screen reader. The parental consent demo no longer pre-ticks purposes. Upgrading from v0.7 needs database script `db/49`.
+- [v0.7](RELEASE_NOTES.md). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Consents given before the Act can be loaded, access requests get a drafted summary, and breach messages say what the Rules require. Upgrading from v0.6.2 needs database scripts `db/40` to `db/48`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md), or watch the video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).
 - [v0.6.2](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.2). A hosted website consent widget (one script tag, no backend) that can also tell Google Consent Mode what a visitor chose. The DPO now activates every App before its API key works. Also personas, legitimate uses (s.7) and the s.7 register, asking everyone again after a policy change, no tracking or targeted ads for children (s.9(3)), and the withdrawal route and Board complaint in every notice. Upgrading from v0.6.1 needs database scripts `db/29` to `db/39`, and every new integration needs DPO activation.
 - [v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1). A security patch for CVE-2026-114938 ("Java4Shell"), a Java flaw in Base64 decoding.
 - [v0.6](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6). Operator MFA, roles and tenant isolation, a tamper-evident audit ledger, consent capture evidence, access and correction requests, nominations, purpose lifecycle, legal holds, Board breach intimation, and guidance on opaque principal IDs. See [what's new and how to upgrade](RELEASE_NOTES.md), and the full version history there.
@@ -97,7 +98,7 @@ Pick the guide for your role:
 
 - Contributions and security: see [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md).
 - API spec: an OpenAPI 3.0 spec for the client API is at [`docs/api/openapi.yaml`](docs/api/openapi.yaml), with a viewer at `docs/api/index.html`.
-- Accessibility: the Data Principal rights portal (`web/rights`) has ARIA roles, live regions, keyboard focus handling, form labels, and WCAG-AA colour contrast.
+- Accessibility: the Data Principal rights portal (`web/rights`) has ARIA roles, live regions, keyboard focus handling, form labels, dialogs that trap focus, and WCAG-AA colour contrast. The widget and tour pages label every consent toggle. An automated check (axe) found no issues on the portal tabs or the widget. A manual check with a screen reader is still to be done.
 - Rate limiting: the principal OTP endpoints and the first-run setup endpoint are rate-limited, per target and per source IP.
 - Testing: see the [Testing](#testing) section below for the regression suite and load test.
 
@@ -147,7 +148,7 @@ Administrators can export configurations, audit logs and processing records in o
 
 ## Release Notes
 
-The v0.7 changes, and the database scripts to apply when upgrading, are under "v0.7" in [RELEASE_NOTES.md](RELEASE_NOTES.md). The previous release is [v0.6.2](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.2).
+The v0.7.1 and v0.7 changes, and the database scripts to apply when upgrading, are in [RELEASE_NOTES.md](RELEASE_NOTES.md). The previous release is [v0.7](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.7).
 
 See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the full version history.
 

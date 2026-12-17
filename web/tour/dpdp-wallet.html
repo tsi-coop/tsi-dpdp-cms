@@ -423,11 +423,11 @@
             row.className = "p-4 flex justify-between items-start gap-3";
             row.innerHTML = `
                 <div class="max-w-[70%]">
-                    <p class="text-xs font-black text-slate-800">${esc(p.name)}</p>
+                    <label for="gchk-${esc(p.id)}" class="block text-xs font-black text-slate-800">${esc(p.name)}</label>
                     <p class="text-[10px] text-slate-400 mt-1 italic leading-tight">${esc(p.description || '')}</p>
                     ${p.information_only ? '<p class="text-[8px] font-black text-slate-500 uppercase mt-1">For your information: not based on consent</p>' : (p.is_mandatory_for_service ? '<p class="text-[8px] font-black text-amber-600 uppercase mt-1">Required for service</p>' : '')}
                 </div>
-                ${p.information_only ? '' : `<input type="checkbox" class="grant-consent-chk w-5 h-5 accent-teal-700 mt-1 shrink-0" value="${esc(p.id)}" data-name="${esc(p.name)}" ${esc(p.is_mandatory_for_service ? 'checked disabled' : '')}>`}
+                ${p.information_only ? '' : `<input type="checkbox" id="gchk-${esc(p.id)}" class="grant-consent-chk w-5 h-5 accent-teal-700 mt-1 shrink-0" value="${esc(p.id)}" data-name="${esc(p.name)}" ${esc(p.is_mandatory_for_service ? 'checked disabled' : '')}>`}
             `;
             consentsList.appendChild(row);
         });
