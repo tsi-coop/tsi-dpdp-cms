@@ -33,7 +33,7 @@ A deliberate difference from the plan. The plan said to set `consent_mechanism` 
   * Send `is_minor: true` with `record_consent` when you know the person is a child. The CMS records them as a MINOR, with verification `PENDING` (audit event `MINOR_DECLARED_GUARDIAN_PENDING`). This can only restrict. `false`, or leaving it out, changes nothing. A stored MINOR is never changed back, and `link_user` still cannot set age fields.
   * For a MINOR whose verification is not `VERIFIED`, `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING`. It is not logged as a validation, because that table records which apps processed the data.
   * `record_parent_consent` sets `VERIFIED`. From then on the same consent passes. You need not record it again.
-  * A MINOR's consent without a verified `verification_log_id` is also noted as a `CONSENT_CAPTURE_WARNING`. It shows in the Minor Consent Audit (Principals page) until the consent is recorded again with the reference.
+  * A MINOR's consent without a verified `verification_log_id` is also noted as a `CONSENT_CAPTURE_WARNING`. It shows in the Guardian Consent Audit (Principals page) until the consent is recorded again with the reference.
   * Tracking, behavioural monitoring and targeted ads (DPDP s.9(3)). A child is a stored MINOR, or sent with `is_minor: true` or a `verification_log_id`. For a child:
     - a "yes" for a `child_restricted` purpose is refused with 403, and nothing is recorded (audit event `CHILD_RESTRICTED_REFUSED`);
     - `validate_consent` returns `reason: RESTRICTED_FOR_CHILD` for such a purpose, even for a "yes" recorded before the CMS knew the person was a child;

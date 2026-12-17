@@ -406,7 +406,7 @@ The guardian's check can take days, so the CMS accepts the child's consent befor
 - The CMS records the principal as a minor, with verification pending.
 - Until `record_parent_consent` verifies the guardian, `validate_consent` returns `consent_granted: false` with `reason: GUARDIAN_VERIFICATION_PENDING`. After that, the same consent passes. You need not record it again.
 - Always call `validate_consent` before processing. Do not process on a refusal.
-- The consent shows in the Minor Consent Audit as "Missing reference" until you record it again with the `verification_log_id`. Name any one purpose; the others stay.
+- The consent shows in the Guardian Consent Audit as "Missing reference" until you record it again with the `verification_log_id`. Name any one purpose; the others stay.
 
 The CMS records the reference and lets the DPO audit it. It does not check ages or guardians. It cannot know about a child your application never declares. The full flow, the audit view and the limits are in the [Parental Consent Guide](parental-consent-guide.md).
 

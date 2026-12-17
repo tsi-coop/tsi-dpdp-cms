@@ -607,7 +607,7 @@ The CMS does not decide who is a minor. It also does not stop consent being reco
 
 The application can send `is_minor: true` with the consent. The CMS then refuses it for processing (`validate_consent` returns `GUARDIAN_VERIFICATION_PENDING`) until the guardian is verified. Until the reference is recorded, the consent shows as "Missing reference" below. Follow it up with the application's owner.
 
-What the CMS gives you is a way to check afterwards. DPO Console -> Principals -> Minor Consent Audit shows, for every principal flagged `MINOR`, whether each consent record has a guardian reference that belongs to that child:
+What the CMS gives you is a way to check afterwards. DPO Console -> Principals -> Guardian Consent Audit shows, for every principal flagged `MINOR` or with a lawful guardian, whether each consent record has a guardian reference that belongs to that child:
 
 | Finding | Meaning |
 |---|---|
@@ -615,11 +615,11 @@ What the CMS gives you is a way to check afterwards. DPO Console -> Principals -
 | Missing reference | A consent has no `verification_log_id`. A record that only withdraws, or carries earlier choices forward, needs none and is not listed. |
 | Reference mismatch | The reference points to a log for another child, another organisation or another guardian. |
 
-The panel lists the 100 most recent findings. It can be limited to active consents. For an auditor, Reports -> Minor Guardian Audit exports every consent record of every flagged minor as CSV, findings first, for the consent dates you choose. Pick a wide range to get everything.
+The panel lists the 100 most recent findings. It can be limited to active consents. For an auditor, Reports -> Guardian Consent Audit exports every consent record of these principals as CSV, findings first, for the consent dates you choose. Pick a wide range to get everything.
 
 What it cannot tell you:
 
-- It only covers principals an application has flagged as `MINOR`. The default is `ADULT`.
+- It only covers principals an application has flagged as `MINOR`, or as having a lawful guardian. The default is `ADULT`.
 - It checks no one's age or identity.
 - Consents given before an application flagged the person show as "Missing reference". Review those with the integration's owner. Don't treat them as automatic breaches.
 

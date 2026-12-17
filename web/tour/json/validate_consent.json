@@ -1,0 +1,5 @@
+{
+  "_func": "validate_consent",
+  "user_id": "sat@sat.com",
+  "required_purpose_id": "purpose_account_management"
+}

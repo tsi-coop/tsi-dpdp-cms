@@ -754,7 +754,7 @@ paths:
       operationId: widgetScript
       security: []
       parameters:
-        - { name: app_id, in: query, required: false, description: The App ID, when `data-app-id` cannot be set., schema: { type: string, format: uuid } }
+        - { name: app_id, in: query, required: false, description: "The App ID, when `data-app-id` cannot be set.", schema: { type: string, format: uuid } }
       responses:
         "200":
           description: JavaScript.
@@ -1539,9 +1539,6 @@ components:
     SubmitGrievanceRequest:
       type: object
       x-tsi-scope: WRITE
-      description: >-
-        `language`, shown in the guide's own example, is read nowhere in
-        source - a dead field, harmless to send but with no effect.
       properties:
         verification_log_id:
           type: string
@@ -1564,7 +1561,6 @@ components:
           type: array
           items: { type: string }
           default: []
-        language: { type: string, deprecated: true, description: Accepted but never read by the server. }
         channel:
           type: string
           enum: [API_INTEGRATION, OPERATOR_CONSOLE, EMAIL, PHONE, IN_PERSON, POSTAL, OTHER]
@@ -2007,7 +2003,7 @@ components:
         user_id: { type: string }
         purpose_id: { type: string, description: "The purpose whose data is to be purged. After an erasure request this may be a purpose with legitimate_use_clause 7(a), which takes no consent choice." }
         fiduciary_id: { type: string, format: uuid }
-        app_id: { type: string, format: uuid, nullable: true, description: Null for an orphan request - no App validated, collected or is linked to this purpose. }
+        app_id: { type: string, format: uuid, nullable: true, description: "Null for an orphan request - no App validated, collected or is linked to this purpose." }
         app_name: { type: string, description: '"No Linked Processor" literal when app_id is null.' }
         trigger_event: { type: string, example: "ErasureRequest", description: "What raised it, e.g. ErasureRequest or RetentionPolicyExpiry." }
         status: { type: string, enum: [PURGE_INITIATED, PURGE_IN_PROGRESS, PURGE_COMPLETED, PURGE_FAILED, PURGE_CANCELLED, LEGAL_HOLD_APPLIED] }
@@ -2018,11 +2014,11 @@ components:
           type: string
           enum: [ERASE, DE_IDENTIFY]
           description: "What the processor should do. Every purge created by closing a purpose, or by an erasure request, is ERASE. A purge created earlier may still carry DE_IDENTIFY, which means: remove the link to the person but keep the data."
-        claimed_record_count: { type: integer, nullable: true, description: What the processor said it removed (a claim, not verified). }
-        confirmed_by: { type: string, nullable: true, description: The app or operator that confirmed it, taken from the credential. }
+        claimed_record_count: { type: integer, nullable: true, description: "What the processor said it removed (a claim, not verified)." }
+        confirmed_by: { type: string, nullable: true, description: "The app or operator that confirmed it, taken from the credential." }
         confirmed_by_type: { type: string, nullable: true, enum: [API_KEY, OPERATOR] }
         confirmed_at: { type: string, format: date-time, nullable: true }
         sla_overdue: { type: boolean, description: True when a completion deadline is configured and the purge is still unconfirmed past it. }
         legal_hold_id: { type: string, format: uuid, nullable: true }
-        processor_obligation_at: { type: string, format: date-time, nullable: true, description: When a processor reported that it must keep the data (its own statement, not verified). }
+        processor_obligation_at: { type: string, format: date-time, nullable: true, description: "When a processor reported that it must keep the data (its own statement, not verified)." }
         processor_obligation_note: { type: string, nullable: true }

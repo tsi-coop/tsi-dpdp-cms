@@ -47,7 +47,7 @@ Your application runs the DigiLocker flow. Once the guardian is verified as an a
 }
 ```
 
-- `verification_mechanism`: any short text, up to 50 characters. Use the same value every time (here `DIGILOCKER_TOKEN`). The audit and the Parent Consent export can then tell DigiLocker checks from OTP checks.
+- `verification_mechanism`: any short text, up to 50 characters. Use the same value every time (here `DIGILOCKER_TOKEN`). The audit and the Guardian Verification Log export can then tell DigiLocker checks from OTP checks.
 - `verification_ref_id`: the DigiLocker token reference, so the check can be traced later. Do not store access tokens, passwords or identity documents.
 - `proof_metadata`: the result and when it happened. Nothing more. Keep Aadhaar numbers and document contents out.
 - The rest of the flow does not change: `record_consent` with the `verification_log_id`.
@@ -196,14 +196,14 @@ The person leaves the Guardian Consent Audit. The records and the parent's verif
 
 ## 3. What the CMS stores
 
-- One `parental_verification_logs` row per verification: child, guardian, method, provider, reference, proof, fiduciary and time. Export it from Reports -> Parent Consent Log.
+- One `parental_verification_logs` row per verification: child, guardian, method, provider, reference, proof, fiduciary and time. Export it from Reports -> Guardian Verification Log.
 - On the principal (`data_principal`): `age_category`, `guardian_id` and `verification_status`.
 - On each consent record: the `verification_log_id` you sent.
 - An audit-trail entry for the verification. It holds the child, the guardian, the method and the `verification_log_id`, not `proof_metadata`. The audit trail cannot be changed, so the proof stays in the verification row, where it can be erased. Entries written before v0.7 still hold the proof. They are left as they are, because changing them would break the audit chain.
 
 ## 4. Auditing guardian references
 
-DPO Console -> Principals -> Minor Consent Audit covers every principal marked `MINOR`. For each consent record it shows whether there is a guardian reference that belongs to that child. Reports -> Minor Guardian Audit exports the same as CSV, problems first, for the dates you pick. Pick a wide range to see everything. The fiduciary's DPO, admins and operators can see the panel.
+DPO Console -> Principals -> Guardian Consent Audit covers every principal marked `MINOR`, and every person with a lawful guardian. The rest of this section speaks of a child. The same checks apply to both. For each consent record it shows whether there is a guardian reference that belongs to that child. Reports -> Guardian Consent Audit exports the same as CSV, problems first, for the dates you pick. Pick a wide range to see everything. The fiduciary's DPO, admins and operators can see the panel.
 
 | Finding | Meaning | Usual cause |
 |---|---|---|
@@ -215,7 +215,7 @@ A finding is a question for the application owner. It is not an automatic breach
 
 ## 5. Limits worth knowing
 
-- Only principals marked `MINOR` are covered. `ADULT` is the default. A child your application never marks does not show up in the audit, and looks like an adult to the CMS.
+- Only principals marked `MINOR`, or with a lawful guardian, are covered. `ADULT` is the default. A child your application never marks does not show up in the audit, and looks like an adult to the CMS.
 - Only your application can mark a child, through `record_parent_consent` or `is_minor: true`. The CMS never changes a stored `MINOR` to `ADULT` on its own. See [When a child turns 18](#when-a-child-turns-18).
 - Consent before verification is accepted but held. It shows as "Missing reference" until it is recorded again with the reference. `validate_consent` refuses it until the guardian is verified.
 - "Verified" means your application says so. The CMS checks that the reference exists and fits. It does not check that the guardian was really verified. Running the DigiLocker check is up to you (see [Is an OTP enough?](#is-an-otp-enough-for-verifiable-consent)).
@@ -227,7 +227,7 @@ A finding is a question for the application owner. It is not an automatic breach
 - [ ] Send the `verification_log_id` with every consent for that child.
 - [ ] Leave `child_restricted` purposes off the child's screen.
 - [ ] Keep identity documents out of `proof_metadata`.
-- [ ] After go-live, ask the DPO to check the Minor Consent Audit and resolve any findings.
+- [ ] After go-live, ask the DPO to check the Guardian Consent Audit and resolve any findings.
 
 ## 7. Related
 

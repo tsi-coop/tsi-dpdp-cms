@@ -705,7 +705,7 @@ After upgrading to v0.6, check:
 - MFA: every ADMIN, DPO and AUDITOR is asked to enrol an authenticator app at their next login (production). Tell them beforehand, and keep one ADMIN's phone details safe, since a lost authenticator needs another ADMIN to reset it.
 - Everyone must sign in again, because sessions use the new format.
 - Access control: role and tenant checks are enforced from the start. After a normal week of use, read the `ACCESS_DENIED` events in the audit page to catch any legitimate use that is being refused ([guide](../security/access-control-rollout.md)).
-- Minors: consent for a child is accepted before the guardian's verification arrives, but `validate_consent` refuses it until the guardian is verified. Follow up with the Minor Consent Audit on the Principals page and the `CONSENT_CAPTURE_WARNING` events until each has a verified guardian log.
+- Minors: consent for a child is accepted before the guardian's verification arrives, but `validate_consent` refuses it until the guardian is verified. Follow up with the Guardian Consent Audit on the Principals page and the `CONSENT_CAPTURE_WARNING` events until each has a verified guardian log.
 - Audit chain: the daily check writes its result to the audit page; the first run should report the chain as intact.
 - Security controls outside the CMS: fill in the table in [Key management](../security/KEY_MANAGEMENT.md) (disk encryption, encrypted backups, TLS, restore rehearsal).
 
