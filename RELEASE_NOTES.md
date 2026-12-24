@@ -4,7 +4,7 @@
 
 Security
 
-- Removed an email API key and two email addresses left in a test method in the code. The key is no longer active. Reported by Tridip Rong: [Security Fix 6](docs/security-fixes/6.md).
+- Removed an email API key and two email addresses left in a test method in the code. The key is no longer active. Reported by [Tridip Rong](https://github.com/TridipRong): [Security Fix 6](docs/security-fixes/6.md).
 
 ### v0.7.1
 
