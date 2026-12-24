@@ -2,7 +2,7 @@
 
 TSI DPDP CMS is a self-hosted, open-source consent management system for India's DPDP Act, 2023. It publishes multilingual notices, captures and validates consent, handles Data Principal rights, erasure and breach intimation, and keeps a tamper-evident audit trail. It serves one Data Fiduciary, or many as isolated tenants.
 
-This document lists what is built, as of release v0.7.1. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
+This document lists what is built, as of release v0.7.2. It is not legal advice. Counsel should confirm the provisions that apply and when they come into force.
 
 ## Contents
 

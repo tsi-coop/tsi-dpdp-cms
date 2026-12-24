@@ -23,7 +23,8 @@ For the full list of what it does, see [Features](docs/specs/features.md). To ch
 ## What's New
 
 - Interoperability proposal (early draft). A separate project proposing how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. TSI DPDP CMS does not implement it yet. [Read more](#consent-manager-interoperability)
-- [v0.7.1](RELEASE_NOTES.md) (latest release). An App can use purposes from more than one policy. The rights portal, the widget and the tour pages are easier to use with a keyboard or a screen reader. The parental consent demo no longer pre-ticks purposes. Upgrading from v0.7 needs database script `db/49`.
+- [v0.7.2](RELEASE_NOTES.md) (latest release). A security fix: an inactive email API key left in the code is removed. No database changes from v0.7.1.
+- [v0.7.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.7.1). An App can use purposes from more than one policy. The rights portal, the widget and the tour pages are easier to use with a keyboard or a screen reader. The parental consent demo no longer pre-ticks purposes. Upgrading from v0.7 needs database script `db/49`.
 - [v0.7](RELEASE_NOTES.md). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Consents given before the Act can be loaded, access requests get a drafted summary, and breach messages say what the Rules require. Upgrading from v0.6.2 needs database scripts `db/40` to `db/48`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md), or watch the video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).
 - [v0.6.2](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.2). A hosted website consent widget (one script tag, no backend) that can also tell Google Consent Mode what a visitor chose. The DPO now activates every App before its API key works. Also personas, legitimate uses (s.7) and the s.7 register, asking everyone again after a policy change, no tracking or targeted ads for children (s.9(3)), and the withdrawal route and Board complaint in every notice. Upgrading from v0.6.1 needs database scripts `db/29` to `db/39`, and every new integration needs DPO activation.
 - [v0.6.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.6.1). A security patch for CVE-2026-114938 ("Java4Shell"), a Java flaw in Base64 decoding.
@@ -135,6 +136,7 @@ Administrators can export configurations, audit logs and processing records in o
   - 0.5.1 fixed missing server-side login checks on the admin and DPO console pages and the first-run setup endpoint (CVE-2026-84840 / CVE-2026-84841).
   - 0.5.3 fixed the API checking request fields before the login, which let callers without a login discover parameter names (CVE-2026-108810, Low).
   - 0.6.1 worked around a heap out-of-bounds write in the bundled JDK's Base64 decoder (CVE-2026-114938, "Java4Shell") by turning off the faulty code path with a JVM flag, until the JDK is fixed.
+  - 0.7.2 removed an email API key left in a test method in the code. The key is no longer active. See [Security Fix 6](docs/security-fixes/6.md).
 
   See the [release notes](RELEASE_NOTES.md) for details, and [`SECURITY.md`](SECURITY.md) to report a vulnerability.
 * Community conduct. The [Code of Conduct](CODE_OF_CONDUCT.md) sets the expected behaviour and explains how to report harassment or abuse.
@@ -148,7 +150,7 @@ Administrators can export configurations, audit logs and processing records in o
 
 ## Release Notes
 
-The v0.7.1 and v0.7 changes, and the database scripts to apply when upgrading, are in [RELEASE_NOTES.md](RELEASE_NOTES.md). The previous release is [v0.7](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.7).
+The v0.7.2, v0.7.1 and v0.7 changes, and the database scripts to apply when upgrading, are in [RELEASE_NOTES.md](RELEASE_NOTES.md). The previous release is [v0.7.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.7.1).
 
 See [RELEASE_NOTES.md](RELEASE_NOTES.md) for the full version history.
 
