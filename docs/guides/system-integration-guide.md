@@ -1,9 +1,76 @@
 # System Integration Guide
 
-Document version: 1.1
+Document version: 1.2
 Audience: developers at Data Fiduciaries and Data Processors who connect their own backends to the client API.
 
 ---
+
+## Quickstart
+
+Record a choice, check it, and erase data when asked, with `curl`. The same calls run as one script in [`examples/backend/quickstart`](../../examples/backend/quickstart/).
+
+Before you start:
+
+- an App, with an API key that has the `READ`, `WRITE` and `PURGE` scopes;
+- a published policy. These calls use the purposes `customer_account` and `customer_analytics` from the [sample customer policy](../../examples/policy/website/website_customer_v1.json);
+- the DPO has [activated the App](#the-dpo-activates-your-app-first). Until then every call gets `403`.
+
+Set these once:
+
+```bash
+export CMS=http://localhost:8080
+export KEY=<api key>  SECRET=<api secret>
+export FIDUCIARY_ID=<fiduciary id>  POLICY_ID=<policy id>
+cms() { curl -s -X POST "$CMS/api/v1/client/$1" -H 'Content-Type: application/json' -H "X-API-Key: $KEY" -H "X-API-Secret: $SECRET" -d "$2"; echo; }
+```
+
+Step 1: get the notice, and show it to your user.
+
+```bash
+cms policy '{"_func":"get_active_policy","fiduciary_id":"'$FIDUCIARY_ID'","policy_id":"'$POLICY_ID'","jurisdiction":"IN"}'
+```
+
+Step 2: record what they chose. Use the `policy_version` you showed.
+
+```bash
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+cms consent '{"_func":"record_consent","user_id":"c-1001","policy_id":"'$POLICY_ID'","policy_version":"1.0",
+  "data_point_consents":[
+    {"data_point_id":"customer_account","consent_granted":true,"purpose_agreed_to":"Your Account","timestamp_updated":"'$NOW'"},
+    {"data_point_id":"customer_analytics","consent_granted":true,"purpose_agreed_to":"Account Analytics","timestamp_updated":"'$NOW'"}]}'
+```
+
+Step 3: check before each use of the data. Go ahead only if `consent_granted` is `true`.
+
+```bash
+cms consent '{"_func":"validate_consent","user_id":"c-1001","required_purpose_id":"customer_analytics"}'
+```
+
+Step 4: send a withdrawal when they change their mind. The check in step 3 now says `false`.
+
+```bash
+cms consent '{"_func":"withdraw_consent","user_id":"c-1001","policy_id":"'$POLICY_ID'","purpose_ids":["customer_analytics"]}'
+```
+
+Step 5: send an erasure request when they ask to be erased.
+
+```bash
+cms consent '{"_func":"erasure_request","user_id":"c-1001","policy_id":"'$POLICY_ID'"}'
+```
+
+Step 6: fetch your purge requests. The CMS raises them on its next nightly run. To see them sooner on a test install, the DPO opens Compliance and clicks Run Compliance Check.
+
+```bash
+cms compliance '{"_func":"list_purge_requests","status":"PURGE_INITIATED"}'
+```
+
+Step 7: erase the data in your system, then confirm each request with its `id`.
+
+```bash
+cms compliance '{"_func":"update_purge_status","id":"<id from step 6>","status":"PURGE_COMPLETED","details":"Analytics events deleted."}'
+```
+
+To be told of events as they happen, add [webhooks](webhook-integration-guide.md) or [polling](polling-integration-guide.md). How the CMS decides what to purge is in the [Compliance Engine Guide](compliance-engine-guide.md).
 
 ## 1. Overview
 
@@ -55,115 +122,11 @@ Ask only for the scopes your integration needs. A processor that only checks con
 
 ### Website consent widget
 
-For a website App, the CMS hosts the consent banner and the preference centre. For anonymous visitors, the website adds a script tag. It needs no API key and no backend. For [signed-in users](#signed-in-users), the website's backend makes one call.
-
-```html
-<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
-
-<!-- held back until the purpose may run -->
-<script type="text/plain" data-consent-category="purpose_analytics" src="analytics.js"></script>
-
-<!-- opens the preference centre; without such an element the widget shows its own button -->
-<a href="#" data-dpdp-open>Cookie settings</a>
-```
-
-`data-lang` sets the first language. Without it, the widget uses the page's `<html lang>`, then the browser's. `window.DPDPConsent` offers `open()`, `getPreferences()`, `hasConsent(id)`, `onChange(fn)` and `renderNotice(element)`. The event `dpdp:consent` fires when what may run changes. The script loads with `defer`, so use these from deferred scripts or after `DOMContentLoaded`. A working site is in [`examples/integration/website-widget`](../../examples/integration/website-widget/).
-
-How it behaves:
-
-- A "yes" runs a script only after the CMS has recorded it. An "off" applies at once. If the script had already run, the page reloads. The widget also clears the cookies and storage keys listed for that purpose in the widget settings. It cannot clear `HttpOnly` cookies or cookies of other domains. Saves that did not go through are tried again.
-- The widget fetches the current choices before gated scripts run. If the CMS does not answer in about 2 seconds, it uses a copy the CMS confirmed in the last 24 hours. Without one, optional scripts stay blocked. Purposes not based on consent still run.
-- The browser keeps the widget script for an hour. It may use that copy for one more day while it fetches a new one. If the CMS cannot be reached and the browser has no usable copy, the widget does not start and no gated script runs.
-- The widget and the website's own banner (its API key) are switched on and off separately. In DPO console -> Apps -> Manage, the website's first screen offers both routes. Each has its own set-up steps and its own Deactivate. To move to your own banner, activate the own-banner route, then deactivate the widget. To move back, do the reverse.
-- To a browser that already holds a choice, deactivating the widget or removing a web address looks like an outage. It can keep using its copy for up to 24 hours.
-- Content Security Policy: allow the CMS in `script-src` and `connect-src`. If you set a logo, add its host to `img-src`. No `unsafe-inline` is needed. A `nonce` on a held-back script is carried over.
-
-#### Setting it up, and the API behind it
-
-The widget shows the whole live policy of the persona `online_visitor`. To keep a purpose off the banner, leave it out of that policy. There is one such policy per organisation, and it names no other persona. A website App is not linked to purposes.
-
-Set-up:
-
-1. The administrator makes the App a website and adds its web addresses.
-2. The DPO publishes the `online_visitor` policy.
-3. The DPO opens Apps, chooses Manage on the App's row, then Set up widget under Hosted widget.
-4. The DPO follows the steps: notice; website details (the look, and the cookies to clear; a questionnaire collects these from the web team); languages; retention; preview; activate. Activating includes declaring that the site is not aimed at children.
-5. The DPO copies the script tag.
-
-The widget cannot be activated without that policy. Every language of the policy needs the widget's button and label texts, from the policy or the setup page.
-
-The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
-
-Anonymous visitor retention is off unless the DPO sets a period, of at least 365 days. Then, each day, visitors with no save or visit for that long are deleted with their consent records. A returning browser is asked again. If you keep visitor IDs elsewhere, expect them to stop working.
-
-The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application/json`, from a listed address:
-
-| `_func` | Request | Answer |
-|---|---|---|
-| `get_config` | `language` (optional); header `X-Widget-Token` if held | `policy`, `branding`, `cleanup`; with a token, `visitor`: choices, `needs_answer`, a renewed token |
-| `record_consent` | `choices: [{"purpose_id","granted"}]`, `policy_version`, `action` (`accept_all`, `essential_only`, `preferences`), `request_id` (new for each save, 16-64 characters), `language`; header `X-Widget-Token` after the first save | `choices`, `withdrawn`, `visitor_token` |
-| `get_consent` | header `X-Widget-Token` | `choices`, `policy_version`, `needs_answer` |
-
-```bash
-curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://www.example.com' -H 'Content-Type: application/json' \
-  -d '{"_func":"record_consent","choices":[{"purpose_id":"purpose_newsletter","granted":true}],"policy_version":"1.0","language":"en","action":"preferences","request_id":"a-new-random-value-0001"}'
-```
-
-- The server creates the visitor on the first save. Keep `visitor_token`. If it is lost, the browser becomes a new visitor.
-- Only consent purposes take a choice. Switching a "yes" off is a withdrawal. It is accepted even on an old `policy_version`. Other changes on an old version get `409`.
-- If a save mixes a withdrawal with something refused, the withdrawal still applies. The answer carries the refusal's status, `success: false` and `withdrawn`.
-- `401`: drop the token and start again. `403`: not allowed for this address, purpose or function. `429`: slow down.
-- The origin check stops other websites from using a visitor's browser. It cannot stop a script outside a browser from claiming a listed origin. So treat anonymous records as weak evidence.
-
-#### Signed-in users
-
-The widget serves visitors only. Collect signed-in users' consent in your registration and account pages, under the policy for their persona (customer, patient and so on). Use the [client API](#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
+For a website, the CMS can host the consent banner and the preference centre. The site adds one script tag, with no API key. See the [Website Guide](website-consent-banner-integration-guide.md#route-1-the-hosted-widget).
 
 #### Google Tag Manager and Google Consent Mode
 
-Many sites load analytics and ad tags through Google Tag Manager (GTM). The widget can tell Google tags what each visitor chose, using Google Consent Mode. Those tags then wait for consent, and stop when it is withdrawn. It is optional and switched on per website. A site that does not use it sees no change.
-
-The DPO, in the CMS console only. Under Apps -> Manage -> Set up widget, go to the Google tags step.
-
-- Tick that the website uses Google tags.
-- For each purpose, tick the Google consent types it controls: `analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`, `functionality_storage`, `personalization_storage`, `security_storage`. Or tick "No Google signal". Nothing is ticked for you.
-- A type is granted only when every purpose ticked for it is on. A type that no purpose controls stays denied. Security storage is granted unless you tick it.
-- The table below the mapping shows what Google would be told for Accept all, Reject all and each purpose alone.
-- The Embed code step then shows the instructions below.
-
-The web person, route 1: the Tag Manager template. The website's pages do not change. The site must already have the standard Tag Manager snippet. In Tag Manager (tagmanager.google.com), on the site's container:
-
-1. Go to Templates, New, and import the template the console offers (`/widget/v1/gtm/dpdp-consent-template.tpl` on your CMS).
-2. Add a tag of that type with the CMS address and the App ID. The console shows both. Fire it on Consent Initialization - All Pages. It sets every type to denied, then loads the adapter and the widget.
-3. For each existing tag, under Advanced Settings, Consent Settings, require the Google consent types it needs. Google's own tags already check theirs. Other tags need "Require additional consent for tag to fire".
-4. Give each of those tags a Custom Event trigger for `dpdp_consent_update`, next to its other triggers. A tag that fires only on All Pages is tried once, while consent is still denied. It is not tried again by itself.
-5. Submit and Publish the container. A saved but unpublished container has no tags. Then test in Preview mode, in a clean browser with ad blockers off. Google caches a published container for a few minutes.
-
-The web person, route 2: edit the pages instead. Put the adapter before the widget and before the Tag Manager snippet. The console's Embed code step gives these lines with the App ID filled in:
-
-```html
-<script src="https://cms.example.com/widget/v1/adapters/google.js"></script>
-<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
-<!-- the site's Google Tag Manager snippet -->
-```
-
-Do not use the template and these tags on the same page.
-
-What reaches Google:
-
-- At once: `consent default`, with every type `denied` (security storage `granted`) and `wait_for_update: 500`.
-- When the widget knows the choices, and each time they change: `consent update` with the mapped types, and the `dataLayer` event `dpdp_consent_update` with `{dpdp_consent: {<purpose id>: true|false}}`.
-- The widget's own rules still hold. A "yes" is sent only after the CMS has recorded it. An "off" applies at once. If the CMS cannot be reached and no choice confirmed in the last 24 hours is held, nothing is granted.
-
-Limits:
-
-- The CMS records what the visitor chose. The site's tags must respect it.
-- This does not control a tag that ignores Consent Mode, or a non-Google tag without its own consent setting in Tag Manager.
-- A script that has run cannot be undone. Google tags stop at the next event. A page reload removes the rest.
-- Server-side Tag Manager receives the signals. What it does with them is for the organisation to enforce and log.
-- The widget is not a Google-certified consent management platform.
-- It does not detect children. The DPO declares, when activating, that the website is not aimed at them.
-- The CMS does not scan for tags. Keep a list of every tag in the container and its consent setting. The web team questionnaire asks which tags the container holds.
+The widget can tell Google tags what each visitor chose. See [Google Tag Manager and Google Consent Mode](website-consent-banner-integration-guide.md#google-tag-manager-and-google-consent-mode).
 
 ### The DPO activates your App first
 
@@ -192,6 +155,8 @@ Each resource has one endpoint. The `_func` field in the JSON body picks the ope
 | Grievance | `POST /api/v1/client/grievance` |
 | Notification | `POST /api/v1/client/notification` |
 | Compliance (purge) | `POST /api/v1/client/compliance` |
+| Access, correction and nomination requests | `POST /api/v1/client/rights` |
+| Closed purposes | `POST /api/v1/client/purpose` |
 
 Always call the base path above. Anything added after it, such as `/api/v1/client/consent/validate`, is ignored. Only `_func` decides what runs.
 

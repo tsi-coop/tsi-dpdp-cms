@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * Walks the hosted consent widget through a real browser (headless Chrome over its debugging port), against a running
- * TEST instance and the example website in examples/integration/website-widget. No packages needed: Node 22+ and Chrome.
+ * TEST instance and the example website in examples/website/widget. No packages needed: Node 22+ and Chrome.
  *
  * Set-up: a website App whose address is SITE_URL, widget activated, with the cookies demo_analytics and demo_marketing
  * listed for clearing, and the sample website policy (examples/policy/website/website_visitor_v1.json) as the live
@@ -118,7 +118,7 @@ async function walk() {
   section('first visit');
   await reload();
   check(await until(inShadow(`return !!r.querySelector('.bar')`)), 'the banner is shown');
-  check(await until(`!!(window.demoRan && window.demoRan.essential)`), 'the script of an always-on purpose (mandatory, or not based on consent) runs');
+  check(!(await ran('essential')), 'a mandatory purpose that rests on consent waits for the choice too');
   check(!(await ran('analytics')) && !(await ran('marketing')), 'optional scripts do not run');
   check(await js(inShadow(`return getComputedStyle(r.querySelector('.bar')).position === 'fixed'`)), 'the widget is styled under the page\'s Content Security Policy');
   check(await js(inShadow(`const a = r.querySelector('#accept'), b = r.querySelector('#essential'); const s = n => { const c = getComputedStyle(n); return [c.backgroundColor, c.color, c.fontSize, c.padding, c.borderColor].join('|'); }; return s(a) === s(b)`)), 'accept and essential-only look the same');

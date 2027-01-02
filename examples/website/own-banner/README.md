@@ -9,7 +9,7 @@ A cookie and consent banner, preference centre and privacy notice for any websit
 | `index.html` | Demo page with the banner, a gated script and a "Cookie settings" link. |
 | `privacy.html` | Demo privacy notice page, built live from the published policy. |
 
-For a site with no backend, see [`../website-widget`](../website-widget/). It uses the widget the CMS hosts, for anonymous visitors.
+For a site with no backend, see [`../widget`](../widget/). It uses the widget the CMS hosts, for anonymous visitors.
 
 ## Which purposes the banner shows
 

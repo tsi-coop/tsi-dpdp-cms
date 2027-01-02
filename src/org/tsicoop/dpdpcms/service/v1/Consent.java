@@ -91,7 +91,10 @@ public class Consent implements Action {
             loginUserId = InputProcessor.getAuthenticatedUserId(req);
             // For apps
             appId = new ApiKey().getAppId(apiKey,apiSecret);
-            if(appId != null){
+            if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                serviceType = Constants.SERVICE_TYPE_PRINCIPAL;
+            }
+            else if(appId != null){
                 serviceType = Constants.SERVICE_TYPE_APP;
                 serviceId = appId;
             }
@@ -155,6 +158,8 @@ public class Consent implements Action {
                     if (input.get("ip_address") != null) claimedClient.put("ip_address", input.get("ip_address"));
                     if (input.get("session_id") != null) claimedClient.put("session_id", input.get("session_id"));
                     String clientMetadataJson = claimedClient.isEmpty() ? null : claimedClient.toJSONString();
+                    String recordedBy = Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))
+                            ? Constants.SERVICE_TYPE_PRINCIPAL : Constants.SERVICE_TYPE_APP;
                     String captureMechanism = CaptureMechanism.of(
                             Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt")), req.getHeader("X-API-Key") != null);
                     JSONArray dataPointConsents = (JSONArray) input.get("data_point_consents");
@@ -258,7 +263,7 @@ public class Consent implements Action {
                             PoolDB heldPool = new PoolDB(); Connection heldConn = heldPool.getConnection();
                             try { held = GuardianshipStore.heldYes(heldConn, fiduciaryId, userId, policyId); } finally { heldPool.cleanup(null, null, heldConn); }
                             if (!Guardianship.dropHeldYes(dataPointConsents, held).isEmpty()) {
-                                new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "OWN_CONSENT_REFUSED", "policy_id: " + policyId);
+                                new Audit().logEventAsync(userId, fiduciaryId, recordedBy, appId, "OWN_CONSENT_REFUSED", "policy_id: " + policyId);
                                 OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Consent not recorded: " + Guardianship.OWN_SIGN_IN_PROBLEM + ".", req.getRequestURI());
                                 return;
                             }
@@ -271,7 +276,7 @@ public class Consent implements Action {
                         for (Object o : dataPointConsents) grants |= Boolean.TRUE.equals(((JSONObject) o).get("consent_granted"));
                         String guardianProblem = Guardianship.recordProblem(declaredGuardian ? Guardianship.PENDING : guardianship.status, grants, ref[0], ref[1]);
                         if (guardianProblem != null) {
-                            new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "GUARDIAN_CONSENT_REFUSED", "policy_id: " + policyId);
+                            new Audit().logEventAsync(userId, fiduciaryId, recordedBy, appId, "GUARDIAN_CONSENT_REFUSED", "policy_id: " + policyId);
                             OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Consent not recorded: " + guardianProblem + ".", req.getRequestURI());
                             return;
                         }
@@ -284,7 +289,7 @@ public class Consent implements Action {
                         if (child) {
                             List<String> restricted = ChildRestriction.grantedAmong(ChildRestriction.restricted(policy), dataPointConsents);
                             if (!restricted.isEmpty()) {
-                                new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "CHILD_RESTRICTED_REFUSED",
+                                new Audit().logEventAsync(userId, fiduciaryId, recordedBy, appId, "CHILD_RESTRICTED_REFUSED",
                                         "policy_id: " + policyId + ", purposes: " + String.join(", ", restricted));
                                 OutputProcessor.errorResponse(res, HttpServletResponse.SC_FORBIDDEN, "Forbidden", "Consent not recorded: these purposes involve tracking, behavioural monitoring or targeted advertising, which may not be done to a child (DPDP Act s.9(3)), even with a guardian's consent: " + String.join(", ", restricted) + ". Send them as not granted.", req.getRequestURI());
                                 return;
@@ -295,7 +300,7 @@ public class Consent implements Action {
                         String minorProblem = MinorGuard.problem(storedAge, hasVerifiedGuardianLog(verificationLogId, userId, fiduciaryId));
                         if (minorProblem != null) {
                             JSONObject warn = new JSONObject(); warn.put("problems", new JSONArray() {{ add(minorProblem); }}); warn.put("policy_id", policyId);
-                            new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "CONSENT_CAPTURE_WARNING", warn.toJSONString());
+                            new Audit().logEventAsync(userId, fiduciaryId, recordedBy, appId, "CONSENT_CAPTURE_WARNING", warn.toJSONString());
                         }
 
                         // Dates, expiry and the earlier choices that stand are worked out inside the write transaction.
@@ -305,10 +310,10 @@ public class Consent implements Action {
                         // The application says this principal is a child whose guardian is not verified yet. This can only restrict:
                         // it never clears or downgrades a stored MINOR, and processing is refused until the guardian is verified.
                         if (Boolean.TRUE.equals(input.get("is_minor")) && markMinorPending(fiduciaryId, userId)) {
-                            new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "MINOR_DECLARED_GUARDIAN_PENDING", "policy_id: " + policyId);
+                            new Audit().logEventAsync(userId, fiduciaryId, recordedBy, appId, "MINOR_DECLARED_GUARDIAN_PENDING", "policy_id: " + policyId);
                         }
                         if (declaredGuardian && markGuardianPending(fiduciaryId, userId)) {
-                            new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, appId, "GUARDIAN_DECLARED_VERIFICATION_PENDING", "policy_id: " + policyId);
+                            new Audit().logEventAsync(userId, fiduciaryId, recordedBy, appId, "GUARDIAN_DECLARED_VERIFICATION_PENDING", "policy_id: " + policyId);
                         }
                         OutputProcessor.send(res, HttpServletResponse.SC_CREATED, output);
                     }
@@ -1798,7 +1803,9 @@ public class Consent implements Action {
             auditContext.put("consent_record_id", written.id.toString());
             auditContext.put("data_point_consents", dataPointConsents);
             if (captureMechanism != null) auditContext.put("capture_mechanism", captureMechanism);
-            new Audit().logWithin(conn, userId, fiduciaryId, "APP", appId, "CONSENT_GIVEN", auditContext.toJSONString());
+            new Audit().logWithin(conn, userId, fiduciaryId,
+                    CaptureMechanism.PRINCIPAL_PORTAL.equals(captureMechanism) ? Constants.SERVICE_TYPE_PRINCIPAL : Constants.SERVICE_TYPE_APP,
+                    appId, "CONSENT_GIVEN", auditContext.toJSONString());
 
             conn.commit(); // Commit transaction
 

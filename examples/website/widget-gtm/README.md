@@ -12,6 +12,6 @@ Set up first:
 1. In the DPO console, go to Apps -> Manage -> Set up widget. In the Google tags step, map each purpose to Google's consent types. Then activate.
 2. In your Tag Manager container, give each tag its consent settings and a Custom Event trigger for `dpdp_consent_update`.
 
-The full steps are in the [System Integration Guide](../../../docs/guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode).
+The full steps are in the [Website Guide](../../../docs/guides/website-consent-banner-integration-guide.md#google-tag-manager-and-google-consent-mode).
 
 This example uses the "edit the page" route. The page has the adapter and widget lines before the GTM snippet (see `index.html`). A site that imports the Tag Manager template instead leaves its pages unchanged. The template route needs an `https` CMS address, so you cannot try it against `http://localhost`.

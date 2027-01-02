@@ -158,7 +158,7 @@ Use `validate_consent` before you process. `get_active_consent` returns the reco
 
 The website widget cannot check a guardian. It refuses new consent for such a person and still takes withdrawals.
 
-A script that runs these calls is in [examples/integration/guardian-consent](../../examples/integration/guardian-consent/).
+A script that runs these calls is in [examples/backend/guardian](../../examples/backend/guardian/).
 
 ## What a child or a ward can do with their own sign-in
 
@@ -232,6 +232,6 @@ A finding is a question for the application owner. It is not an automatic breach
 ## 7. Related
 
 - [System Integration Guide](system-integration-guide.md): all the consent calls.
-- [Implementation Guide](implementation-guide.md): the audit view and exports for DPOs.
+- [DPO and Admin Guide](dpo-admin-guide.md): the audit view and exports for DPOs.
 - [OpenAPI spec](../api/openapi.yaml): `record_parent_consent`, `link_user`, `record_consent`.
 - [Regression test cases](../../tests/regression-test-cases.md): TC-RTS-12 (the flow) and TC-DPO-16a (the audit).

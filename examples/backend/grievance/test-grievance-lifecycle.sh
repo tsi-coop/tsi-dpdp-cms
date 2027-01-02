@@ -11,9 +11,10 @@
 # resulting notification.
 #
 # This is a synchronous, one-shot curl+jq tool, the same style as
-# examples/integration/scripts/consent/test-consent-lifecycle.sh.
+# examples/backend/consent/test-consent-lifecycle.sh.
 #
 # Requires: curl, jq.
+# The DPO must activate the App before its key works. Until then every call gets 403.
 #
 # Usage:
 #   BASE_URL=http://localhost:8080 API_KEY=<uuid> API_SECRET=<secret> \
@@ -133,7 +134,7 @@ do_submit() {
   "user_id": "$USER_ID",
   "type": "GENERAL_COMPLAINT",
   "subject": "test-grievance-lifecycle.sh check",
-  "description": "Automated check submitted by examples/integration/scripts/grievance/test-grievance-lifecycle.sh."
+  "description": "Automated check submitted by examples/backend/grievance/test-grievance-lifecycle.sh."
 }
 JSON
 )

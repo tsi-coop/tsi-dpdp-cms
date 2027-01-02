@@ -282,7 +282,7 @@ The limits of this conclusion. All three runs were on one local Docker instance 
 ## Widget Browser Walk-through
 
 `widget-browser-walkthrough.mjs` drives headless Chrome (Node 22+, no packages) through the hosted widget on
-[`examples/integration/website-widget`](../examples/integration/website-widget/) against a running test instance:
+[`examples/website/widget`](../examples/website/widget/) against a running test instance:
 first visit, keyboard only, withdrawal, an unreachable and a slow CMS, the 24-hour rule, languages, new policy
 versions, refusals and the Content Security Policy. The variables and the App set-up it expects are at the top of the
 file; parts whose inputs are missing are skipped.

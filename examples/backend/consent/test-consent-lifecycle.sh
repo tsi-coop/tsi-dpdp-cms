@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
 # Simple dev tool for exercising the consent lifecycle against a running instance:
 # give consent (record_consent), withdraw it (withdraw_consent), or initiate erasure
-# (erasure_request) -- one action at a time, or all three back-to-back. After each
+# (erasure_request) -- one action at a time, or all three back-to-back. After giving and
+# withdrawing it checks the answer of validate_consent. After each
 # action it confirms the matching notification landed for the principal via
 # list_notifications.
 #
 # This is a synchronous, one-shot curl+jq tool -- unlike the polling examples under
-# examples/integration/scripts/notifications/ and examples/integration/scripts/purge/, there's no need
+# examples/backend/notifications/ and examples/backend/purge/, there's no need
 # for a long-lived Java client just to fire a request and check the result.
 #
-# Requires: curl, jq.
+# Requires: curl, jq. The DPO must have activated the App, or every call gets 403.
+# PURPOSE_ID is a consent purpose of the policy (default customer_analytics, of the
+# sample policy examples/policy/website/website_customer_v1.json).
 #
 # Usage:
 #   BASE_URL=http://localhost:8080 API_KEY=<uuid> API_SECRET=<secret> POLICY_ID=<policy_id> \
@@ -59,6 +62,7 @@ API_KEY="${API_KEY:?Set API_KEY to an App API key (UUID)}"
 API_SECRET="${API_SECRET:?Set API_SECRET to that App API secret}"
 POLICY_ID="${POLICY_ID:?Set POLICY_ID to an active policy under this App fiduciary}"
 POLICY_VERSION="${POLICY_VERSION:-}"
+PURPOSE_ID="${PURPOSE_ID:-customer_analytics}"
 
 if [ -n "$USER_ID_ARG" ]; then
   USER_ID="$USER_ID_ARG"
@@ -131,6 +135,18 @@ check_notification() {
   FAIL_COUNT=$((FAIL_COUNT + 1))
 }
 
+# Asks validate_consent whether PURPOSE_ID may be used now, and compares with what is expected.
+check_consent() {
+  call_consent "validate_consent" "{\"_func\":\"validate_consent\",\"user_id\":\"$USER_ID\",\"required_purpose_id\":\"$PURPOSE_ID\"}" "200"
+  if [ "$(echo "$BODY" | jq -r .consent_granted)" = "$1" ]; then
+    echo "[OK]   consent_granted is $1 for $PURPOSE_ID"
+    PASS_COUNT=$((PASS_COUNT + 1))
+  else
+    echo "[FAIL] expected consent_granted $1 for $PURPOSE_ID: $BODY"
+    FAIL_COUNT=$((FAIL_COUNT + 1))
+  fi
+}
+
 do_give() {
   echo "Giving consent for USER_ID=$USER_ID ..."
   local payload now
@@ -143,14 +159,14 @@ do_give() {
   "policy_version": "$POLICY_VERSION",
   "language_selected": "en",
   "data_point_consents": [
-    {"data_point_id": "purpose_demo_alpha", "consent_granted": true,  "purpose_agreed_to": "Demo Purpose Alpha", "timestamp_updated": "$now"},
-    {"data_point_id": "purpose_demo_beta",  "consent_granted": false, "purpose_agreed_to": "Demo Purpose Beta",  "timestamp_updated": "$now"}
+    {"data_point_id": "$PURPOSE_ID", "consent_granted": true, "purpose_agreed_to": "$PURPOSE_ID", "timestamp_updated": "$now"}
   ]
 }
 JSON
 )
   call_consent "record_consent" "$payload" "201"
   check_notification "CONSENT_GIVEN notification" "CONSENT_GIVEN_NOTIFICATION"
+  check_consent true
 }
 
 do_withdraw() {
@@ -167,6 +183,7 @@ JSON
 )
   call_consent "withdraw_consent" "$payload" "200"
   check_notification "WITHDRAWAL_ACKNOWLEDGMENT notification" "WITHDRAWAL_ACKNOWLEDGMENT"
+  check_consent false
 }
 
 do_erase() {

@@ -101,6 +101,40 @@ class ConsentCaptureDbTest {
         return Long.parseLong(scalar("SELECT COUNT(*) FROM audit_logs WHERE audit_action = ? AND user_id = ?", action, user));
     }
 
+    // ---- who the audit log says did it ----
+    @Test
+    void whatAPersonDoesInThePortalIsLoggedAsTheirs() throws Exception {
+        String user = user();
+        Call given = call(body("_func", "record_consent", "user_id", user, "policy_id", policyId, "data_point_consents", choices("p1", true, "p2", true)), true, user);
+        new Consent().post(given.req, given.res);
+        assertTrue(given.status < 300, given.out.toString());
+        for (String func : new String[]{"withdraw_consent", "erasure_request"}) {
+            Call k = call(body("_func", func, "user_id", user, "policy_id", policyId), true, user);
+            new Consent().post(k.req, k.res);
+            assertTrue(k.status < 300, func + ": " + k.out);
+        }
+        Call grievance = call(body("_func", "submit_grievance", "user_id", user, "type", "OTHER", "subject", "Portal test", "description", "Please look into my account."), true, user);
+        new Grievance().post(grievance.req, grievance.res);
+        assertTrue(grievance.status < 300, grievance.out.toString());
+        Call rights = call(body("_func", "submit_rights_request", "type", "ACCESS", "description", "Please give me a copy of my data."), true, user);
+        new Rights().post(rights.req, rights.res);
+        assertTrue(rights.status < 300, rights.out.toString());
+        Call nomination = call(body("_func", "create_nomination", "nominee_name", "N Person", "nominee_contact", "n@example.test"), true, user);
+        new Rights().post(nomination.req, nomination.res);
+        assertTrue(nomination.status < 300, nomination.out.toString());
+
+        new Audit().logEvents();
+        String others = scalar("SELECT string_agg(audit_action || '=' || service_type, ', ') FROM audit_logs WHERE user_id = ? AND service_type <> 'PRINCIPAL_PORTAL'", user);
+        assertNull(others, "every entry is the person's own");
+        for (String action : new String[]{"CONSENT_GIVEN", "GRIEVANCE_SUBMITTED", "RIGHTS_REQUEST_SUBMITTED", "NOMINATION_CREATED"}) {
+            assertTrue(auditCount(action, user) > 0, action);
+        }
+        String app = user();
+        record(app, choices("p1", true));
+        assertEquals(1, auditCount("CONSENT_GIVEN", app));
+        assertEquals("APP", scalar("SELECT service_type FROM audit_logs WHERE audit_action = 'CONSENT_GIVEN' AND user_id = ?", app), "an application's call is still the app's");
+    }
+
     // ---- evidence ----
     @Test
     void evidenceIsWhatTheCmsObservedAndClaimsAreKeptApart() throws Exception {

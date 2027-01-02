@@ -13,7 +13,7 @@ Everything here is sample data. Use a test install, not production.
 | `website_customer_v1_1.json` | Card 11. Version 1.1 of the customer notice. Only the Account Analytics text changes. |
 | `seed_customers.py` | After card 7. Adds seven more customers, a grievance and a correction request. |
 | `affected-principals.csv` | Card 16. The customers affected by the breach. |
-| `../../integration/website-widget/` | Card 10. The sample website. |
+| `../../website/widget/` | Card 10. The sample website. |
 
 ## The organisation
 

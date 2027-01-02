@@ -6,6 +6,8 @@
 #   API_KEY=<uuid> API_SECRET=<secret> POLICY_ID=<policy_id> PURPOSE_ID=<purpose_id> \
 #   ./try-guardian-consent.sh
 #
+# The DPO must activate the App before its key works. Until then every call gets 403.
+#
 # BASE_URL defaults to http://localhost:8080. POLICY_ID is an active policy and PURPOSE_ID a consent purpose
 # of it, for example purpose_account_loyalty of examples/policy/retail/apna_mart_customer_v1.json.
 #

@@ -97,6 +97,11 @@ public class Rights implements Action {
             this.viaApiKey = principalSubject == null && role == null;
         }
         boolean isStaff() { return role != null; }
+        /** Who the audit log says did it. */
+        String auditType() {
+            if (isStaff()) return Constants.SERVICE_TYPE_DPO_CONSOLE;
+            return principalSubject != null ? Constants.SERVICE_TYPE_PRINCIPAL : Constants.SERVICE_TYPE_APP;
+        }
         boolean isAdmin() { return "ADMIN".equalsIgnoreCase(role); }
         boolean isOperatorRole() { return "OPERATOR".equalsIgnoreCase(role); }
         /** The principal this call is about: the token's subject, else the named user_id. */
@@ -194,7 +199,7 @@ public class Rights implements Action {
         out.put("dpo_contact", contact);
         OutputProcessor.send(res, 201, out);
 
-        new Audit().logEventAsync(userId, fiduciaryId, c.isStaff() ? Constants.SERVICE_TYPE_DPO_CONSOLE : Constants.SERVICE_TYPE_APP, null,
+        new Audit().logEventAsync(userId, fiduciaryId, c.auditType(), null,
                 "RIGHTS_REQUEST_SUBMITTED", "Ref: " + reference + " Type: " + type + " Channel: " + channel);
         try {
             new CESService().insertNotification("PRINCIPAL", userId, fiduciaryId.toString(), Constants.NOTIF_RIGHTS_SUBMITTED);
@@ -513,7 +518,7 @@ public class Rights implements Action {
         out.put("success", true); out.put("nomination_id", id); out.put("status", status);
         OutputProcessor.send(res, 201, out);
         // The audit text carries no nominee details (name and contact are personal data of a third party).
-        new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, null, "NOMINATION_CREATED", "Nomination: " + id);
+        new Audit().logEventAsync(userId, fiduciaryId, c.auditType(), null, "NOMINATION_CREATED", "Nomination: " + id);
     }
 
     private void listNominations(UUID fiduciaryId, Caller c, HttpServletResponse res, HttpServletRequest req) throws SQLException {
@@ -571,7 +576,7 @@ public class Rights implements Action {
         } finally { pool.cleanup(null, null, conn); }
         if (updated == 0) { OutputProcessor.errorResponse(res, 404, "Not Found", "No current nomination with that id.", req.getRequestURI()); return; }
         OutputProcessor.send(res, 200, new JSONObject() {{ put("success", true); }});
-        new Audit().logEventAsync(userId, fiduciaryId, Constants.SERVICE_TYPE_APP, null, "NOMINATION_REVOKED", "Nomination: " + id);
+        new Audit().logEventAsync(userId, fiduciaryId, c.auditType(), null, "NOMINATION_REVOKED", "Nomination: " + id);
     }
 
     /**

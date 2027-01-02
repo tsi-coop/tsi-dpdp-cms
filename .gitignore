@@ -4,8 +4,6 @@
 .env
 .help
 /server/.env
-/examples/integration/scripts/notifications/build/
-/examples/integration/scripts/purge/build/
 /tests/results.jtl
 /tests/report/
 /tests/jmeter.log

@@ -1,9 +1,17 @@
 # Webhook Integration Guide
 
-Document version: 1.2
+Document version: 1.3
 Applies to: TSI DPDP CMS v0.4.8 and later. Address checks came in v0.5.0; retries and the delivery list in v0.5.4.
 
 ---
+
+## In plain words
+
+A webhook is a call the CMS makes to your system when something happens. You give it a web address and a secret. The CMS sends each event to that address and signs it with the secret. Your system checks the signature, answers, and acts.
+
+For example, when the CMS asks for a customer's data to be erased, your system hears of it at once.
+
+Webhooks need a public `https` address. If you cannot offer one, use [polling](polling-integration-guide.md).
 
 ## 1. Overview
 
@@ -113,6 +121,8 @@ The `data.notification_type` field of a `notification_created` event says what k
 `EARLIER_CONSENT_NOTIFICATION`.
 
 You cannot pick single types. The `NOTIFICATION` category sends all of them. Your endpoint should branch on `data.notification_type`.
+
+Breach notices: the CMS raises `BREACH_NOTIFICATION` for each affected person, but holds no contact details. Your system must send the message to the person.
 
 ## 3. Payload Structure
 

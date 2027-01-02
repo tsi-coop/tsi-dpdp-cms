@@ -1,20 +1,141 @@
-# Website Consent Banner Integration Guide
+# Website Guide
 
-Document version: 1.2
-Audience: web developers who add a DPDP cookie and consent banner, and a privacy notice, to a public website.
+Document version: 2.0
+Audience: web developers who add a DPDP cookie and consent banner to a public website.
+
+Two ways to do it. Pick one. You can change later, or run both.
+
+| Choose | When |
+|---|---|
+| [Route 1: the hosted widget](#route-1-the-hosted-widget) | Anonymous visitors. A standard look is fine. One script tag, no backend, no API key. |
+| [Route 2: your own banner](#route-2-your-own-banner) | You need your own design or flow, signed-in users in the same banner, or choices that pass through your backend. |
 
 ---
 
-> Which route? Since v0.6.2 the CMS hosts a widget. It needs one script tag and no API key, and it serves anonymous visitors. See [Website consent widget](system-integration-guide.md#website-consent-widget). This guide covers the other route: your own banner, behind your own backend.
->
-> | Choose | When |
-> |---|---|
-> | Hosted widget | Anonymous visitors. A standard look is fine. You have no backend to spare. The DPO sets it up and activates it. |
-> | This guide | You need your own design or flow, signed-in users in the same banner, or choices that pass through your backend. The DPO activates the App's own-banner route (Apps -> Manage -> Own banner). No widget setup is needed. |
->
-> You can change route later. The widget and the own banner are switched on and off separately. A site can move from one to the other, or run both.
+## Route 1: the hosted widget
 
-## What this guide gets you
+Before you start, the DPO must:
+
+1. have published a policy for the persona `online_visitor`;
+2. have set up and activated the widget for your website App ([set-up steps](#setting-it-up-and-the-api-behind-it)).
+
+For a website App, the CMS hosts the consent banner and the preference centre. For anonymous visitors, the website adds a script tag. It needs no API key and no backend. For [signed-in users](#signed-in-users), the website's backend makes one call.
+
+```html
+<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
+
+<!-- held back until the purpose may run -->
+<script type="text/plain" data-consent-category="purpose_analytics" src="analytics.js"></script>
+
+<!-- opens the preference centre; without such an element the widget shows its own button -->
+<a href="#" data-dpdp-open>Cookie settings</a>
+```
+
+`data-lang` sets the first language. Without it, the widget uses the page's `<html lang>`, then the browser's. `window.DPDPConsent` offers `open()`, `getPreferences()`, `hasConsent(id)`, `onChange(fn)` and `renderNotice(element)`. The event `dpdp:consent` fires when what may run changes. The script loads with `defer`, so use these from deferred scripts or after `DOMContentLoaded`. A working site is in [`examples/website/widget`](../../examples/website/widget/).
+
+How it behaves:
+
+- A "yes" runs a script only after the CMS has recorded it. An "off" applies at once. If the script had already run, the page reloads. The widget also clears the cookies and storage keys listed for that purpose in the widget settings. It cannot clear `HttpOnly` cookies or cookies of other domains. Saves that did not go through are tried again.
+- The widget fetches the current choices before gated scripts run. If the CMS does not answer in about 2 seconds, it uses a copy the CMS confirmed in the last 24 hours. Without one, optional scripts stay blocked. Purposes not based on consent still run.
+- The browser keeps the widget script for an hour. It may use that copy for one more day while it fetches a new one. If the CMS cannot be reached and the browser has no usable copy, the widget does not start and no gated script runs.
+- The widget and the website's own banner (its API key) are switched on and off separately. In DPO console -> Apps -> Manage, the website's first screen offers both routes. Each has its own set-up steps and its own Deactivate. To move to your own banner, activate the own-banner route, then deactivate the widget. To move back, do the reverse.
+- To a browser that already holds a choice, deactivating the widget or removing a web address looks like an outage. It can keep using its copy for up to 24 hours.
+- Content Security Policy: allow the CMS in `script-src` and `connect-src`. If you set a logo, add its host to `img-src`. No `unsafe-inline` is needed. A `nonce` on a held-back script is carried over.
+
+### Setting it up, and the API behind it
+
+The widget shows the whole live policy of the persona `online_visitor`. To keep a purpose off the banner, leave it out of that policy. There is one such policy per organisation, and it names no other persona. A website App is not linked to purposes.
+
+Set-up:
+
+1. The administrator makes the App a website and adds its web addresses.
+2. The DPO publishes the `online_visitor` policy.
+3. The DPO opens Apps, chooses Manage on the App's row, then Set up widget under Hosted widget.
+4. The DPO follows the steps: notice; website details (the look, and the cookies to clear; a questionnaire collects these from the web team); languages; retention; preview; activate. Activating includes declaring that the site is not aimed at children.
+5. The DPO copies the script tag.
+
+The widget cannot be activated without that policy. Every language of the policy needs the widget's button and label texts, from the policy or the setup page.
+
+The same can be done through `/api/v1/admin/widget`: `get_widget`, `save_widget`, `preview_widget`, `activate_widget` (`"not_directed_at_children": true`), `deactivate_widget` and `get_snippet`.
+
+Anonymous visitor retention is off unless the DPO sets a period, of at least 365 days. Then, each day, visitors with no save or visit for that long are deleted with their consent records. A returning browser is asked again. If you keep visitor IDs elsewhere, expect them to stop working.
+
+The browser calls `POST /api/v1/widget/<app_id>` with `Content-Type: application/json`, from a listed address:
+
+| `_func` | Request | Answer |
+|---|---|---|
+| `get_config` | `language` (optional); header `X-Widget-Token` if held | `policy`, `branding`, `cleanup`; with a token, `visitor`: choices, `needs_answer`, a renewed token |
+| `record_consent` | `choices: [{"purpose_id","granted"}]`, `policy_version`, `action` (`accept_all`, `essential_only`, `preferences`), `request_id` (new for each save, 16-64 characters), `language`; header `X-Widget-Token` after the first save | `choices`, `withdrawn`, `visitor_token` |
+| `get_consent` | header `X-Widget-Token` | `choices`, `policy_version`, `needs_answer` |
+
+```bash
+curl -X POST https://cms.example.com/api/v1/widget/<app_id> -H 'Origin: https://www.example.com' -H 'Content-Type: application/json' \
+  -d '{"_func":"record_consent","choices":[{"purpose_id":"purpose_newsletter","granted":true}],"policy_version":"1.0","language":"en","action":"preferences","request_id":"a-new-random-value-0001"}'
+```
+
+- The server creates the visitor on the first save. Keep `visitor_token`. If it is lost, the browser becomes a new visitor.
+- Only consent purposes take a choice. Switching a "yes" off is a withdrawal. It is accepted even on an old `policy_version`. Other changes on an old version get `409`.
+- If a save mixes a withdrawal with something refused, the withdrawal still applies. The answer carries the refusal's status, `success: false` and `withdrawn`.
+- `401`: drop the token and start again. `403`: not allowed for this address, purpose or function. `429`: slow down.
+- The origin check stops other websites from using a visitor's browser. It cannot stop a script outside a browser from claiming a listed origin. So treat anonymous records as weak evidence.
+
+### Signed-in users
+
+The widget serves visitors only. Collect signed-in users' consent in your registration and account pages, under the policy for their persona (customer, patient and so on). Use the [client API](system-integration-guide.md#5-consent-collection) or an App linked to that policy. Visitor choices are not copied to the account.
+
+### Google Tag Manager and Google Consent Mode
+
+Many sites load analytics and ad tags through Google Tag Manager (GTM). The widget can tell Google tags what each visitor chose, using Google Consent Mode. Those tags then wait for consent, and stop when it is withdrawn. It is optional and switched on per website. A site that does not use it sees no change.
+
+The DPO, in the CMS console only. Under Apps -> Manage -> Set up widget, go to the Google tags step.
+
+- Tick that the website uses Google tags.
+- For each purpose, tick the Google consent types it controls: `analytics_storage`, `ad_storage`, `ad_user_data`, `ad_personalization`, `functionality_storage`, `personalization_storage`, `security_storage`. Or tick "No Google signal". Nothing is ticked for you.
+- A type is granted only when every purpose ticked for it is on. A type that no purpose controls stays denied. Security storage is granted unless you tick it.
+- The table below the mapping shows what Google would be told for Accept all, Reject all and each purpose alone.
+- The Embed code step then shows the instructions below.
+
+The web person, route 1: the Tag Manager template. The website's pages do not change. The site must already have the standard Tag Manager snippet. In Tag Manager (tagmanager.google.com), on the site's container:
+
+1. Go to Templates, New, and import the template the console offers (`/widget/v1/gtm/dpdp-consent-template.tpl` on your CMS).
+2. Add a tag of that type with the CMS address and the App ID. The console shows both. Fire it on Consent Initialization - All Pages. It sets every type to denied, then loads the adapter and the widget.
+3. For each existing tag, under Advanced Settings, Consent Settings, require the Google consent types it needs. Google's own tags already check theirs. Other tags need "Require additional consent for tag to fire".
+4. Give each of those tags a Custom Event trigger for `dpdp_consent_update`, next to its other triggers. A tag that fires only on All Pages is tried once, while consent is still denied. It is not tried again by itself.
+5. Submit and Publish the container. A saved but unpublished container has no tags. Then test in Preview mode, in a clean browser with ad blockers off. Google caches a published container for a few minutes.
+
+The web person, route 2: edit the pages instead. Put the adapter before the widget and before the Tag Manager snippet. The console's Embed code step gives these lines with the App ID filled in:
+
+```html
+<script src="https://cms.example.com/widget/v1/adapters/google.js"></script>
+<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="<app id>" defer></script>
+<!-- the site's Google Tag Manager snippet -->
+```
+
+Do not use the template and these tags on the same page.
+
+What reaches Google:
+
+- At once: `consent default`, with every type `denied` (security storage `granted`) and `wait_for_update: 500`.
+- When the widget knows the choices, and each time they change: `consent update` with the mapped types, and the `dataLayer` event `dpdp_consent_update` with `{dpdp_consent: {<purpose id>: true|false}}`.
+- The widget's own rules still hold. A "yes" is sent only after the CMS has recorded it. An "off" applies at once. If the CMS cannot be reached and no choice confirmed in the last 24 hours is held, nothing is granted.
+
+Limits:
+
+- The CMS records what the visitor chose. The site's tags must respect it.
+- This does not control a tag that ignores Consent Mode, or a non-Google tag without its own consent setting in Tag Manager.
+- A script that has run cannot be undone. Google tags stop at the next event. A page reload removes the rest.
+- Server-side Tag Manager receives the signals. What it does with them is for the organisation to enforce and log.
+- The widget is not a Google-certified consent management platform.
+- It does not detect children. The DPO declares, when activating, that the website is not aimed at them.
+- The CMS does not scan for tags. Keep a list of every tag in the container and its consent setting. The web team questionnaire asks which tags the container holds.
+
+---
+
+## Route 2: your own banner
+
+Your banner, behind your own backend. The DPO activates the App's own-banner route (Apps -> Manage -> Own banner). No widget setup is needed.
+
+### What you get
 
 A consent banner on your website, backed by TSI DPDP CMS:
 
@@ -34,7 +155,7 @@ Do the checkpoint at the end of each step before you move on.
 
 > It does not scan cookies. Consent is per purpose in your policy, such as "Analytics" or "Marketing", not per cookie. You describe your cookies as purposes in the policy. Then you tag the scripts that serve each purpose.
 
-### How it fits together
+#### How it fits together
 
 ```
 Browser (consent-banner.js)  ──►  Your backend (proxy)  ──►  TSI DPDP CMS
@@ -44,19 +165,19 @@ Browser (consent-banner.js)  ──►  Your backend (proxy)  ──►  TSI DPD
 
 Never put the API key and secret in page JavaScript. Anything in the browser is public, and the secret carries every permission the key has. Your backend calls the CMS. The browser only calls your two endpoints. The CMS also refuses `X-API-Secret` on browser requests from other sites.
 
-The example is in [`examples/integration/website-consent/`](../../examples/integration/website-consent/).
+The example is in [`examples/website/own-banner/`](../../examples/website/own-banner/).
 
 ---
 
-## Part 1: Try the demo
+### Part 1: Try the demo
 
-### Step 1: Have a running CMS
+#### Step 1: Have a running CMS
 
 You need the CMS running, with an admin account. If you don't have that yet, follow the [Local Development Guide](local-development-guide.md), or the [README](../../README.md#installation) for the quick route. This guide assumes the CMS is at `http://localhost:8080`.
 
 > Checkpoint: you can sign in to the console at <http://localhost:8080/console/>.
 
-### Step 2: Publish the sample website policy
+#### Step 2: Publish the sample website policy
 
 The example comes with a policy for a typical company website, in English and Hindi.
 
@@ -82,7 +203,7 @@ Write down the Policy ID. You need it in Step 4.
 
 > Checkpoint: the policy shows as Active on the Policies page.
 
-### Step 3: Create an API key for the website
+#### Step 3: Create an API key for the website
 
 1. Sign in as an ADMIN. Use Apps -> Add New App to add the website. Then go to API Keys.
 2. Create a key with the READ and WRITE scopes.
@@ -90,12 +211,12 @@ Write down the Policy ID. You need it in Step 4.
 
 > Checkpoint: you have a key (a UUID) and a secret, saved somewhere safe.
 
-### Step 4: Start the demo server
+#### Step 4: Start the demo server
 
 The demo has a small server that holds the key and secret and serves the page. It needs only Python 3. There is nothing to install.
 
 ```bash
-cd examples/integration/website-consent
+cd examples/website/own-banner
 CMS_BASE_URL=http://localhost:8080 \
 CMS_API_KEY=<your-key> CMS_API_SECRET=<your-secret> \
 POLICY_ID=<your-policy-id> \
@@ -106,7 +227,7 @@ Leave it running. You should see `Serving demo on http://127.0.0.1:8090`.
 
 > Checkpoint: in a second terminal, `curl http://localhost:8090/consent-api/policy` prints your policy as JSON. If you get an error about the key or secret, check Step 3 again.
 
-### Step 5: Use the banner
+#### Step 5: Use the banner
 
 1. Open <http://localhost:8090> in a private window, so no earlier choice is remembered.
 2. The banner appears. Click Manage preferences, switch Analytics on, and save.
@@ -116,7 +237,7 @@ Leave it running. You should see `Serving demo on http://127.0.0.1:8090`.
 
 > Checkpoint: the banner showed on the first visit and not after you chose. In the DPO console (Principals page), a visitor whose ID starts with `anon_` now has consent records for the purposes you switched.
 
-### Step 6 (optional): Try the sign-in flow
+#### Step 6 (optional): Try the sign-in flow
 
 Accept cookies. The page shows the visitor's anonymous ID and a Sign in button. Sign in with any email in the popup. The ID changes to the account ID. The page lists the calls the server made:
 
@@ -134,9 +255,9 @@ You have now seen the whole flow. Next, put it into your own site.
 
 ---
 
-## Part 2: Add it to your own site
+### Part 2: Add it to your own site
 
-### Step 1: Define your purposes and publish the policy
+#### Step 1: Define your purposes and publish the policy
 
 Start from the sample policy in Part 1. Replace the sample parts: the organisation name, the `sunrise-books.test` addresses, the DPO contact, processors, retention periods and safeguards. Remove the purposes you don't need, with their processors and data categories. Each purpose needs a fixed `id`, a `name`, a `description` and `is_mandatory_for_service`. Publish it as in Part 1, Step 2.
 
@@ -152,9 +273,9 @@ The notice must also say how to withdraw consent, with a link, how to complain t
 
 > Checkpoint: your policy is Active, and you have a list of the purpose IDs your scripts will use.
 
-### Step 2: Build two endpoints in your backend
+#### Step 2: Build two endpoints in your backend
 
-Create an API key as in Part 1, Step 3. Then add exactly two endpoints on your own site. `examples/integration/website-consent/proxy/server.py` does all of this in about 100 lines of plain Python. Port it to your stack.
+Create an API key as in Part 1, Step 3. Then add exactly two endpoints on your own site. `examples/website/own-banner/proxy/server.py` does all of this in about 100 lines of plain Python. Port it to your stack.
 
 Endpoint 1: `GET /consent-api/policy`
 
@@ -192,7 +313,7 @@ Your endpoint must:
 
 > Checkpoint: `curl` your policy endpoint and get the policy JSON. POST a consent with `"user_id": "someone@example.com"` and get a `400`. POST one with `"user_id": "anon_abcdefgh1234"` and get a `200`.
 
-### Step 3: Add the widget to your pages
+#### Step 3: Add the widget to your pages
 
 Copy `consent-banner.js` to your static files and include it on every page:
 
@@ -224,7 +345,7 @@ Good to know:
 
 > Checkpoint: open a page in a private window. The banner appears.
 
-### Step 4: Gate your third-party scripts
+#### Step 4: Gate your third-party scripts
 
 Change `type` to `text/plain` and add the purpose ID from your policy. The script runs only once that purpose is granted, or at page load if consent already exists:
 
@@ -244,9 +365,9 @@ DPDPConsent.onChange(function (prefs) {
 
 > Checkpoint: on a first visit, the Network tab shows no request to the analytics vendor. After you accept, it does.
 
-> Using Google Tag Manager? With your own banner, you tell Google what was chosen. Set Consent Mode to `denied` before the container loads. After the CMS records the choice, send a `consent update` and a `dataLayer` event. The hosted widget does this for you. See [Google Tag Manager and Google Consent Mode](system-integration-guide.md#google-tag-manager-and-google-consent-mode).
+> Using Google Tag Manager? With your own banner, you tell Google what was chosen. Set Consent Mode to `denied` before the container loads. After the CMS records the choice, send a `consent update` and a `dataLayer` event. The hosted widget does this for you. See [Google Tag Manager and Google Consent Mode](#google-tag-manager-and-google-consent-mode).
 
-### Step 5: Add a "Cookie settings" link (required)
+#### Step 5: Add a "Cookie settings" link (required)
 
 Withdrawing consent must be as easy as giving it. Add a link that is always there, for example in the footer. Any element with `data-dpdp-open` opens the preference centre:
 
@@ -256,7 +377,7 @@ Withdrawing consent must be as easy as giving it. Add a link that is always ther
 
 > Checkpoint: the link opens the preference centre with the saved choices.
 
-### Step 6: Add the privacy notice page
+#### Step 6: Add the privacy notice page
 
 Build the full notice from the same published policy: purposes, legal basis, data used, recipients, retention. Then the page cannot drift from what visitors agree to:
 
@@ -272,7 +393,7 @@ This notice is built from the policy's structure. It shows the rights summary, h
 
 > Checkpoint: the page lists every purpose in your policy.
 
-### Step 7: Handle anonymous and logged-in visitors
+#### Step 7: Handle anonymous and logged-in visitors
 
 The banner always sends a random `anon_<uuid>` ID, kept in the browser's localStorage. It is not truly anonymous. It is a lasting ID for that browser, so describe it as a cookie ID in your notice. The banner never sends an account ID. Your backend decides who the visitor is:
 
@@ -289,7 +410,7 @@ Use the same account ID your other systems use with the CMS, for example when th
 
 > Checkpoint: after login, new records use the account ID, and the earlier anonymous history is linked to it.
 
-### Step 8: Run the full test checklist
+#### Step 8: Run the full test checklist
 
 Before launch, check every item:
 
@@ -307,14 +428,14 @@ Before launch, check every item:
 
 ---
 
-## Limitations
+### Limitations
 
 - It does not find cookies or list them one by one.
 - Consent is kept per browser (localStorage). It does not follow the visitor to another device until they log in and you link the IDs.
 - A withdrawal is recorded in the CMS, but it cannot stop scripts already running in the browser.
 - Button labels come from the policy's optional `buttons` object (`accept_all`, `reject_all_non_essential`, `manage_preferences`). Otherwise they are in English. "Save my choices", "Close" and "Details" are always in English.
 
-## Common problems
+### Common problems
 
 | Problem | Likely cause and fix |
 |---|---|

@@ -1,5 +1,34 @@
 # Release Notes
 
+### v0.7.3
+
+This release is mainly about documentation and examples.
+
+Videos: [define and publish a policy](https://youtu.be/kaXTd7E5s6c), [consent banner](https://youtu.be/7xzBdNAP0lE), [connect your application](https://youtu.be/oGzvv4ECThY), [compliance engine](https://youtu.be/UMrzPrh95Cs).
+
+Upgrading
+
+- No database script. Deploy as usual.
+- Some examples have moved or changed. Check any script of yours that uses a path under `examples/`.
+
+Fixed
+
+- The audit log now shows `PRINCIPAL_PORTAL` for what a person does in the rights portal. Before, it showed `DPO_CONSOLE`, `APP` or `SYSTEM`. Older entries keep their label.
+
+Documentation
+
+- New guides for the [DPO and Admin](docs/guides/dpo-admin-guide.md) and the [compliance engine](docs/guides/compliance-engine-guide.md), and a [list of all documents](docs/README.md).
+- The README lists the guides in the order a new user needs them.
+- The Implementation Guide describes each field of the policy file, and the rules checked on upload.
+- The Website Guide now covers the hosted widget. The System Integration Guide starts with a quickstart.
+
+Examples
+
+- `examples/` is now arranged by [what you want to do](examples/README.md): `website/` and `backend/`.
+- A new [quickstart script](examples/backend/quickstart/) for the consent API.
+- The notification and purge samples are now in Python. They replace the Java ones.
+- The sample legal evidence report is removed.
+
 ### v0.7.2
 
 Security

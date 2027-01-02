@@ -228,6 +228,7 @@ async function run() {
   check((await row('Only "Website Analytics"')) === 'granted,denied,denied,denied,denied,denied,granted', 'and for analytics only', await row('Only "Website Analytics"'));
   await click('[data-g-purpose=purpose_newsletter][data-g-none]');
   await click('[data-g-purpose=purpose_contact_enquiry][data-g-none]');
+  await click('[data-g-purpose=purpose_site_essential][data-g-none]');
   await click('[data-g-purpose=purpose_newsletter][data-g-type=ad_storage]');
   check(await page.js('document.querySelector("[data-g-purpose=purpose_newsletter][data-g-none]").checked === false'), 'ticking a Google type clears "No Google signal" on that row');
   await click('[data-g-purpose=purpose_newsletter][data-g-none]');
@@ -344,7 +345,7 @@ async function run() {
   await hub();
   check((await text('#w-state')) === 'Active' && (await text('#w-main')) === 'Edit widget setup', 'the first screen shows the widget as active, with Edit widget setup', [await text('#w-state'), await text('#w-main')]);
   check((await text('#o-state')) === 'Not activated' && await dbState() === 'NOT_ACTIVATED', 'and the own banner (the API key) is not switched on by it', await text('#o-state'));
-  check((await text('#w-google')).includes('4 purpose(s) mapped'), 'and its card shows the Google tags set up', await text('#w-google'));
+  check((await text('#w-google')).includes('5 purpose(s) mapped'), 'and its card shows the Google tags set up', await text('#w-google'));
   await open(CMS + '/console/dpo/apps.html');
   check(await page.until(`document.querySelector('[data-widget-state="${appId}"]')?.textContent === 'Active'`) && (await ownState()) === 'Not activated', 'the list row agrees', [await widgetState(), await ownState()]);
 
@@ -415,23 +416,25 @@ async function run() {
   const other = addApp(APP_NAME + ' mobile', 'mobile');
   await review(other);
   await click('#next');
-  check((await text('#wizard-title')).includes('Step 1') && dialogs[dialogs.length - 1].includes('Choose a policy'), 'the next step waits for a choice');
-  const offered = await page.js('[...document.querySelectorAll("#policy option")].map(o => o.value).filter(Boolean)');
+  check((await text('#wizard-title')).includes('Step 1') && dialogs[dialogs.length - 1].includes('Tick at least one purpose'), 'the next step waits for a choice');
+  // One checkbox for each purpose, grouped by policy. Nothing is ticked for the DPO.
+  const offered = await page.js('[...document.querySelectorAll("[data-purpose]")].map(b => b.dataset.policy)');
   check(offered.includes(env.CUSTOMER_POLICY_ID) && !offered.includes(env.POLICY_ID), 'visitor policies are not offered', offered);
-  await set('#policy', env.CUSTOMER_POLICY_ID);
-  const boxes = await page.js('[...document.querySelectorAll("[data-purpose]")].map(b => b.checked)');
-  check(boxes.length > 1 && boxes.every(Boolean), 'every purpose of the chosen policy starts selected', boxes);
-  await click('[data-purpose]');
+  const ofCustomer = `[data-policy="${env.CUSTOMER_POLICY_ID}"]`;
+  const boxes = await page.js(`[...document.querySelectorAll('${ofCustomer}')].map(b => b.checked)`);
+  check(boxes.length > 1 && !boxes.some(Boolean), 'no purpose starts selected', boxes);
+  // Tick all but the first.
+  await page.js(`document.querySelectorAll('${ofCustomer}').forEach((b, i) => { if (i) b.click(); }); true`);
   await click('#next');
   check(sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`) === '0', 'nothing is saved before the final button');
   await shot('console-app-review');
   await click('#activate');
   check(await page.until(`location.pathname.endsWith('apps.html') && ${state(other)} === 'Active'`), 'activating saves the choice, activates and returns', dialogs.slice(-1));
   const linked = sql(`SELECT count(*) FROM app_purposes WHERE app_id='${other}';`);
-  check(linked === String(boxes.length - 1) && activation(other) === 'ACTIVE', 'the remaining purposes are the link', [linked, activation(other)]);
+  check(linked === String(boxes.length - 1) && activation(other) === 'ACTIVE', 'the ticked purposes are the link', [linked, activation(other)]);
   check(await page.until(`document.querySelector('[data-uses="${other}"]')?.textContent.includes('${boxes.length - 1} purpose')`), 'and the list says how many');
   await review(other);
-  await click('[data-purpose]');
+  await click(ofCustomer); // the one left out
   await click('#next');
   await click('#save');
   check(await page.until(`location.pathname.endsWith('apps.html') && document.querySelector('#activated')?.textContent.startsWith('Saved')`), 'a later change is saved from the same page', dialogs.slice(-1));
@@ -441,7 +444,7 @@ async function run() {
   // The example site is run from a copy whose embed code is reset to the placeholders the server fills in, so that an embed
   // pasted into the original index.html (as the README asks) does not point the test at another CMS or App.
   const siteDir = fs.mkdtempSync(path.join(os.tmpdir(), 'console-site-'));
-  fs.cpSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/integration/website-widget'), siteDir, { recursive: true });
+  fs.cpSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../examples/website/widget'), siteDir, { recursive: true });
   const index = path.join(siteDir, 'index.html');
   fs.writeFileSync(index, fs.readFileSync(index, 'utf8').replace(/<script src="[^"]*\/widget\/v1\/consent\.js" data-app-id="[^"]*"/, '<script src="https://cms.example.com/widget/v1/consent.js" data-app-id="YOUR-APP-ID"'));
   const server = path.join(siteDir, 'server.py');

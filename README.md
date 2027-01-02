@@ -23,9 +23,7 @@ For the full list of what it does, see [Features](docs/specs/features.md). To ch
 ## What's New
 
 - Interoperability proposal (early draft). A separate project proposing how Consent Managers, data fiduciaries and data processors can exchange consent and erasure evidence. TSI DPDP CMS does not implement it yet. [Read more](#consent-manager-interoperability)
-- [v0.7.2](RELEASE_NOTES.md) (latest release). A security fix: an inactive email API key left in the code is removed. No database changes from v0.7.1.
-- [v0.7.1](https://github.com/tsi-coop/tsi-dpdp-cms/releases/tag/v0.7.1). An App can use purposes from more than one policy. The rights portal, the widget and the tour pages are easier to use with a keyboard or a screen reader. The parental consent demo no longer pre-ticks purposes. Upgrading from v0.7 needs database script `db/49`.
-- [v0.7](RELEASE_NOTES.md). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Consents given before the Act can be loaded, access requests get a drafted summary, and breach messages say what the Rules require. Upgrading from v0.6.2 needs database scripts `db/40` to `db/48`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md), or watch the video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).
+- [v0.7.x](RELEASE_NOTES.md) (latest release: v0.7.3). The database now keeps organisations apart, and production gets a restricted database account. Consent records cannot be changed, audit evidence is stronger, lawful guardians of persons with a disability are enforced, and there is health monitoring. Consents given before the Act can be loaded, access requests get a drafted summary, and breach messages say what the Rules require. An App can use purposes from more than one policy. Upgrading from v0.6.2 needs database scripts `db/40` to `db/49`, and some calls behave differently. See [what's new and how to upgrade](RELEASE_NOTES.md), or watch the video: [What's new in TSI DPDP CMS 0.7](https://youtu.be/Er-GPXwL2EI).
 - Python port. [Intelehealth](https://intelehealth.org/), a tech nonprofit delivering quality healthcare where there is no doctor, now maintains a Python (FastAPI) port of TSI DPDP CMS for organisations that prefer a leaner Python stack. [Read more](#partners--community-ports)
 
 ## Learn More
@@ -75,22 +73,34 @@ The tour ends with Evaluation and Demonstrations: voice consent and the DPDP Wal
 
 ## Guides
 
-Pick the guide for your role:
+Done the tour? Now do it for your own organisation, in this order. All documents are listed in [docs](docs/README.md).
 
-| Your role | Guide | Covers |
-|---|---|---|
-| Compliance officers, DPOs, and the engineers who set up policies with them | [Implementation Guide](docs/guides/implementation-guide.md) | Data discovery, writing the RoPA and the JSON policy, the legal basis of each purpose, DPIA, publishing policies, and activating Apps (including the website widget) before they go live. |
-| Developers at Data Fiduciaries and Processors using the client API | [System Integration Guide](docs/guides/system-integration-guide.md) | Logins, permission scopes, DPO activation of your App, the hosted website widget, and the policy, consent, grievance and purge endpoints for recording consent and checking processing. |
-| Developers receiving notification and purge events | [Webhook Integration Guide](docs/guides/webhook-integration-guide.md)<br><br>[Client Polling Integration Guide](docs/guides/polling-integration-guide.md) | Webhooks for Notification, Purge and OTP events, signed with HMAC-SHA256, and polling, the reliable route that catches anything a webhook missed. |
-| DPOs, security reviewers and DevOps turning on the v0.6 safeguards | [Access control rollout](docs/security/access-control-rollout.md)<br><br>[Consent capture](docs/security/consent-capture.md)<br><br>[Access and correction requests](docs/security/rights-requests.md)<br><br>[Nominations and purpose lifecycle](docs/security/nominations-and-purpose-lifecycle.md)<br><br>[Erasure, retention and breach](docs/security/erasure-retention-breach.md) | How roles and tenant checks work, what consent evidence is kept, the rights workflows, legal holds, the Board deadline, and the settings for each. |
-| DevOps and security owners | [Key management](docs/security/KEY_MANAGEMENT.md)<br><br>[Log and record retention](docs/security/LOG_RETENTION.md) | Which secret protects what, what is lost if one goes missing, the infrastructure controls you need (disk encryption, TLS, backups), and how long each record is kept. |
-| Developers building from source | [Local Development Guide](docs/guides/local-development-guide.md) | What to install (JDK, Maven, Docker, Jetty) and how to build and run it, with or without Docker. |
-| DevOps and system administrators going to production | [Production Deployment Guide](docs/guides/production-deployment-guide.md) | Secrets, a non-root user, disk encryption, keeping the database private, offsite backups and upgrades, for Docker and Binary installs. |
-| DevOps and system administrators protecting the data | [Backup and Restore Guide](docs/guides/backup-and-restore-guide.md) | What to back up (database, reports, encrypted `.env` and signing keystore), scheduling, proving a backup restores, and disaster recovery, with the scripts in [`scripts/`](scripts/). |
-| Developers connecting a chatbot, IVR or helpline CRM | [Chatbot and Voice Helpline Integration Guide](docs/guides/chatbot-and-voice-integration-guide.md) | Diagrams, the chat and call flows, and the rules to follow: consent in plain code, a check before every tool, and one phone-hash ID across systems. |
-| Developers and DPOs handling children's data (Section 9) | [Parental Consent Guide](docs/guides/parental-consent-guide.md) | The calls for recording guardian consent, what the CMS stores, the Guardian Consent Audit, no tracking or targeted ads for children, and what the CMS does not check. |
-| Web teams who want the quickest cookie and consent banner | [Website consent widget](docs/guides/system-integration-guide.md#website-consent-widget) | One script tag served by the CMS, with no backend and no API key, for anonymous visitors. The DPO sets it up and activates it. A working sample is in [`examples/integration/website-widget`](examples/integration/website-widget/). Sites that load tags through Google Tag Manager: [Google Tag Manager and Consent Mode](docs/guides/system-integration-guide.md#google-tag-manager-and-google-consent-mode). |
-| Web developers adding a cookie and consent banner and privacy notice, with their own backend | [Website Consent Banner Integration Guide](docs/guides/website-consent-banner-integration-guide.md) | A banner and preference centre you host, script gating, a privacy notice built from the published policy, a backend that keeps API keys out of the browser, and linking anonymous visitors to accounts at login. A working example and a sample website policy and RoPA are in [`examples/integration/website-consent`](examples/integration/website-consent/), [`examples/policy/website`](examples/policy/website/) and [`examples/ropa/website`](examples/ropa/website/). |
+| Step | Guide | What you do | Video |
+|---|---|---|---|
+| 1. Define | [Implementation Guide](docs/guides/implementation-guide.md) | Find what data you collect and why. Write your RoPA and your policy. | [Define and publish](https://youtu.be/kaXTd7E5s6c) |
+| 2. Set up and test | [DPO and Admin Guide](docs/guides/dpo-admin-guide.md) | Add your organisation and users, publish the policy, activate Apps and test in the rights portal. Later: breaches, reports and exports. |  |
+| 3. Website | [Website Guide](docs/guides/website-consent-banner-integration-guide.md) | Add a consent banner: the hosted widget, or your own. | [Consent banner](https://youtu.be/7xzBdNAP0lE) |
+| 3. Application | [System Integration Guide](docs/guides/system-integration-guide.md) | Record consent, check it before use, and handle erasure. Starts with a quickstart. | [Connect your app](https://youtu.be/oGzvv4ECThY) |
+| 3. Events | [Webhook Guide](docs/guides/webhook-integration-guide.md), [Polling Guide](docs/guides/polling-integration-guide.md) | Receive notifications and purge requests in your systems. |  |
+| 4. Understand | [Compliance Engine Guide](docs/guides/compliance-engine-guide.md) | When data is due for erasure, retention, legal holds and purge requests. | [Compliance engine](https://youtu.be/UMrzPrh95Cs) |
+| 5. Go live | [Production Deployment](docs/guides/production-deployment-guide.md), [Backup and Restore](docs/guides/backup-and-restore-guide.md) | Secure the server, keep the database private, back up and upgrade. |  |
+
+Step 3 is for developers. Take the parts you need.
+
+### Special cases
+
+| If you | Guide |
+|---|---|
+| Handle children's data, or persons with a lawful guardian | [Parental Consent Guide](docs/guides/parental-consent-guide.md) |
+| Connect a chatbot, IVR or helpline CRM | [Chatbot and Voice Helpline Guide](docs/guides/chatbot-and-voice-integration-guide.md) |
+| Build the CMS from source | [Local Development Guide](docs/guides/local-development-guide.md) |
+
+### Security
+
+| Topic | Documents |
+|---|---|
+| Roles, consent evidence and rights | [Access control](docs/security/access-control-rollout.md), [Consent capture](docs/security/consent-capture.md), [Access and correction requests](docs/security/rights-requests.md), [Nominations and purpose lifecycle](docs/security/nominations-and-purpose-lifecycle.md), [Erasure, retention and breach](docs/security/erasure-retention-breach.md) |
+| Keys and records | [Key management](docs/security/KEY_MANAGEMENT.md), [Log and record retention](docs/security/LOG_RETENTION.md) |
 
 ## Standards
 

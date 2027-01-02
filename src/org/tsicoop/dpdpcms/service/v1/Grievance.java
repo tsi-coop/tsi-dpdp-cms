@@ -54,7 +54,9 @@ public class Grievance implements Action {
             String serviceType = "SYSTEM";
             UUID actorServiceId = ADMIN_FID_UUID;
 
-            if (appId != null) {
+            if (Boolean.TRUE.equals(req.getAttribute("auth_via_principal_jwt"))) {
+                serviceType = Constants.SERVICE_TYPE_PRINCIPAL;
+            } else if (appId != null) {
                 serviceType = Constants.SERVICE_TYPE_APP;
                 actorServiceId = appId;
             } else if (loginUserId != null) {

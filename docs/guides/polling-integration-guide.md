@@ -1,6 +1,6 @@
 # Client Polling Integration Guide
 
-Document version: 1.2
+Document version: 1.3
 Audience: developers who connect their systems to TSI DPDP CMS.
 
 ---
@@ -18,10 +18,12 @@ Two APIs work this way:
 
 Both use the same login as any other App call. The `X-API-Key` and `X-API-Secret` headers name one App. The CMS works out the fiduciary from it. You do not send a fiduciary ID, and you only see your own fiduciary's data.
 
+Breach notices: the CMS raises `BREACH_NOTIFICATION` for each affected person, but holds no contact details. Your system must send the message to the person.
+
 Sample clients for both are in this repository:
 
-- `examples/integration/scripts/notifications/NotificationListener.java`, run with `notification-listener.sh`;
-- `examples/integration/scripts/purge/PurgeHandler.java`, run with `purge-handler.sh`.
+- `examples/backend/notifications/notification-listener.py`;
+- `examples/backend/purge/purge-handler.py`.
 
 ### Polling vs. webhooks
 
@@ -83,7 +85,7 @@ Step 5: run it on a timer. Put steps 2 to 4 in a loop that runs every 30 seconds
 
 ```bash
 BASE_URL=$BASE_URL API_KEY=$API_KEY API_SECRET=$API_SECRET POLL_SECONDS=30 \
-  ./examples/integration/scripts/notifications/notification-listener.sh
+  python3 examples/backend/notifications/notification-listener.py
 ```
 
 The rest of this guide covers the response formats, the other purge statuses and the intervals.
@@ -217,18 +219,18 @@ Purge requests are not urgent like notifications. 30 seconds is fine. Every few 
 
 ## 4. Running the Reference Clients
 
-Both samples are single Java files. They are built outside the project's Maven module:
+Both samples are single Python files. They need Python 3.8 or later and nothing else.
 
 ```bash
 BASE_URL=http://localhost:8080 API_KEY=<uuid> API_SECRET=<secret> \
-POLL_SECONDS=10 ./examples/integration/scripts/notifications/notification-listener.sh
+POLL_SECONDS=10 python3 examples/backend/notifications/notification-listener.py
 
 BASE_URL=http://localhost:8080 API_KEY=<uuid> API_SECRET=<secret> \
-POLL_SECONDS=10 ./examples/integration/scripts/purge/purge-handler.sh
+POLL_SECONDS=10 python3 examples/backend/purge/purge-handler.py
 ```
 
-`NotificationListener` prints what it finds. A `[NOTIFY]` line stands in for the email, SMS or push a real system would send.
+The notification listener prints what it finds. A `[NOTIFY]` line stands in for the email, SMS or push a real system would send.
 
-`PurgeHandler` asks you, in the terminal, whether each purge has happened in your system. Then it reports the answer with `update_purge_status`.
+The purge handler asks you, in the terminal, whether each purge has happened in your system. Then it reports the answer with `update_purge_status`.
 
 Use them as a starting point, not as production code.

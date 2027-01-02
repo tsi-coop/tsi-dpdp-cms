@@ -73,6 +73,8 @@ public class Constants {
     public static final String SERVICE_TYPE_DPO_CONSOLE = "DPO_CONSOLE";
     public static final String SERVICE_TYPE_ADMIN_CONSOLE = "ADMIN_CONSOLE";
     public static final String SERVICE_TYPE_SYSTEM = "SYSTEM";
+    /** The person themselves, signed in to the rights portal. */
+    public static final String SERVICE_TYPE_PRINCIPAL = "PRINCIPAL_PORTAL";
 
     // Grievance Status
     public static final String GRIEVANCE_NEW = "NEW";
